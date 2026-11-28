@@ -79,6 +79,7 @@ function parsed(id, html) {
   parseCache.set(id, out);
   return out;
 }
+const emptySnip = (p) => p.atts.some((a) => a.kind === "img" && /^Schizzo/.test(a.name)) ? "Nota a mano" : p.atts.some((a) => a.kind === "img") ? "Immagine" : "Nessun contenuto";
 
 let toastTimer;
 function toast(msg) {
@@ -747,6 +748,7 @@ function renderSidebar() {
   const tags = [...allTags().keys()].sort((a, b) => a.localeCompare(b, "it"));
   $("#tagSuggest").innerHTML = tags.map((t) => `<option value="${esc(t)}"></option>`).join("");
   $("#btnNew").disabled = S.readOnly; $("#btnNew2").disabled = S.readOnly;
+  ["#btnSketch", "#btnSketch2", "#btnVoice", "#btnVoice2"].forEach((s) => ($(s).disabled = S.readOnly));
   applyLook();
   renderAcct();
 }
@@ -754,7 +756,7 @@ function renderSidebar() {
 function renderAcct() {
   const name = S.myName || "Quaderno";
   $("#acctName").textContent = name;
-  $("#acctAv").textContent = (name.trim()[0] || "Q").toUpperCase();
+  // the account button shows the Quaderno logo (icons/icon-192.png), not an initial
   const rail = app.classList.contains("rail");
   const b = $("#btnCollapse");
   b.innerHTML = ic(rail ? "i-expand" : "i-collapse");
@@ -812,7 +814,7 @@ function renderList() {
     return `<button class="card${n.id === S.activeId ? " active" : ""}" type="button" data-id="${esc(n.id)}">
       <span class="card-main">
         <span class="card-title">${paperColor(n) ? `<span class="ppdot pp-${paperColor(n)}" title="Sfondo colorato"></span>` : ""}${n.pinned ? ic("i-star") : ""}<span>${esc(n.title || "Senza titolo")}</span></span>
-        <span class="card-snip">${esc(p.text.slice(0, 220)) || "<em>Nessun contenuto</em>"}</span>
+        <span class="card-snip">${esc(p.text.slice(0, 220)) || `<em>${emptySnip(p)}</em>`}</span>
         <span class="card-meta">${meta.join("")}</span>
       </span>${thumb}</button>`;
   }).join("");
@@ -917,6 +919,12 @@ function renderEditorMeta() {
   star.title = n.pinned ? "Togli dalle scorciatoie" : "Aggiungi alle scorciatoie";
   star.setAttribute("aria-label", star.title);
   star.disabled = locked;
+  const hb = $("#btnHome");
+  hb.classList.toggle("is-on", !!n.home);
+  hb.setAttribute("aria-pressed", n.home ? "true" : "false");
+  hb.title = n.home ? "In evidenza nella Home: tocca per togliere" : "Metti in evidenza nella Home";
+  hb.setAttribute("aria-label", hb.title);
+  hb.disabled = locked;
   $("#btnTrash").hidden = !!n.trashed; $("#btnTrash").disabled = S.readOnly;
   $("#trashBanner").hidden = !n.trashed;
   $("#btnRestore").disabled = S.readOnly; $("#btnPurge").disabled = S.readOnly;
@@ -1031,7 +1039,7 @@ function duplicateNote() {
   if (!n || S.readOnly) return;
   flushEditor();
   const src = S.items.get(ed.id), now = Date.now(), id = newId("n");
-  const copy = { ...src, title: (src.title || "Senza titolo") + " (copia)", tags: [...(src.tags || [])], pinned: false, reminder: null, reminderDone: false, createdAt: now, updatedAt: now };
+  const copy = { ...src, title: (src.title || "Senza titolo") + " (copia)", tags: [...(src.tags || [])], pinned: false, home: null, reminder: null, reminderDone: false, createdAt: now, updatedAt: now };
   if (copy.spaceId) copy.createdBy = S.me;
   Store.put(id, copy);
   showView(); openNote(id);
@@ -1346,10 +1354,11 @@ function newMenu(anchor) {
   const ro = S.readOnly;
   openMenu(anchor, [
     { label: "Nota", icon: "i-notes", k: "Alt+N", disabled: ro, action: () => newNote() },
+    { label: "Nota a mano (schizzo)…", icon: "i-pen", k: "pennino o dito", disabled: ro || !Store.assets, action: () => openSketch() },
+    { label: "Nota vocale…", icon: "i-mic", disabled: ro || !Store.assets, action: () => recordVoice("new") },
     { label: "Nota da modello…", icon: "i-tpl", disabled: ro, action: () => newFromTemplate() },
     { label: "Attività…", icon: "i-task", disabled: ro, action: () => newTaskDialog() },
     { label: "Evento…", icon: "i-cal", disabled: ro, action: () => newEvent() },
-    { label: "Nota vocale…", icon: "i-mic", disabled: ro || !Store.assets, action: () => recordVoice("new") },
     "-",
     { label: "Taccuino…", icon: "i-book", disabled: ro, action: addNotebook },
     sharedOn() && { label: "Spazio condiviso…", icon: "i-space", disabled: ro, action: addSpace },
@@ -1430,13 +1439,13 @@ function noteMenu(anchor) {
     { label: n.isTemplate ? "Non usare più come modello" : "Salva come modello", icon: "i-tpl", disabled: locked, action: () => { const was = n.isTemplate; patchNote(ed.id, { isTemplate: !was }, false); toast(was ? "La nota non è più un modello" : "Salvata tra i Modelli"); } },
     { label: "Duplica nota", icon: "i-copy", disabled: locked, action: duplicateNote },
     { label: n.pinned ? "Togli dalle scorciatoie" : "Aggiungi alle scorciatoie", icon: "i-star", disabled: locked, action: () => patchNote(ed.id, { pinned: !n.pinned }, false) },
+    { label: n.home ? "Togli dall'evidenza in Home" : "Metti in evidenza nella Home", icon: "i-home", disabled: locked, action: () => toggleHome(ed.id) },
     "-",
     { label: n.reminder && !n.reminderDone ? "Modifica promemoria…" : "Imposta promemoria…", icon: "i-bell", disabled: locked, action: () => setReminder(ed.id) },
     Store.sample && { label: "Assistente…", icon: "i-spark", disabled: locked, action: () => aiMenu($("#btnNoteMore")) },
     { label: "Aggiungi attività collegata…", icon: "i-task", disabled: locked, action: () => newTaskDialog(ed.id) },
     { label: "Aggiungi evento collegato…", icon: "i-cal", disabled: locked, action: () => newEvent(todayStr(), ed.id) },
     { label: "Allega file…", icon: "i-clip", disabled: locked || !Store.assets, action: () => $("#fileInput").click() },
-    { label: "Registra una nota vocale…", icon: "i-mic", disabled: locked || !Store.assets, action: () => recordVoice("note") },
     "-",
     { label: "Esporta in Markdown", icon: "i-download", action: exportNote },
     { label: "Scarica come pagina .html", icon: "i-download", action: saveToOneDrive },
@@ -1491,7 +1500,7 @@ function pgHead(title, acts = "", eyebrow = "") {
 }
 function miniCard(n) {
   const p = parsed(n.id, n.html), pa = paperAttrs(n);
-  return `<button class="mini${pa.cls}"${pa.attr} type="button" data-note="${esc(n.id)}"><b>${esc(n.title || "Senza titolo")}</b><span>${esc(p.text.slice(0, 160)) || "Nessun contenuto"}</span><small>${esc(relDate(n.updatedAt))}${containerName(n) ? " · " + esc(containerName(n)) : ""}</small></button>`;
+  return `<button class="mini${pa.cls}"${pa.attr} type="button" data-note="${esc(n.id)}"><b>${esc(n.title || "Senza titolo")}</b><span>${esc(p.text.slice(0, 160)) || emptySnip(p)}</span><small>${esc(relDate(n.updatedAt))}${containerName(n) ? " · " + esc(containerName(n)) : ""}</small></button>`;
 }
 function taskRow(t) {
   const n = t.noteId && S.items.get(t.noteId);
@@ -1513,7 +1522,7 @@ function pageHome() {
     + (!ro && custom ? `<button class="link-btn" type="button" data-pg="home-reset" title="Torna a mostrare le note modificate più di recente">Più recenti</button>` : "")
     + (!ro && box ? `<button class="link-btn" type="button" data-pg="home-autosize" title="Torna alla misura automatica">Misura automatica</button>` : "")
     + `<button class="link-btn" type="button" data-go="all">Vedi tutte</button>`;
-  const notesW = `<section class="w wide"><header><h2>${custom ? "Note in Home" : "Note recenti"}</h2><span class="acts-h">${hActs}</span></header><div class="mini-box mini-notes${box ? " sized" : ""}" id="miniBox"${boxStyle}>${ro ? "" : `<button class="mini new" type="button" data-pg="new-note">${ic("i-plus")}Nuova nota</button>`}${homeNotes.map((n) => tileCard(n, ro)).join("")}</div>${!homeNotes.length ? `<div class="empty-s">${custom ? "Hai tolto tutte le note dalla Home: usa Aggiungi per rimetterne." : "Ancora nessuna nota."}</div>` : ""}${ro ? "" : `<p class="pg-note">Trascina ⠿ per spostare un riquadro, × per toglierlo dalla Home (la nota resta). Per cambiare la misura del riquadro trascinane l'angolo in basso a destra.</p>`}</section>`;
+  const notesW = `<section class="w wide"><header><h2>${custom || featuredIds().length ? "Note in Home" : "Note recenti"}</h2><span class="acts-h">${hActs}</span></header><div class="mini-box mini-notes${box ? " sized" : ""}" id="miniBox"${boxStyle}>${ro ? "" : `<div class="mini new nw"><button class="nw-main" type="button" data-pg="new-note">${ic("i-plus")}Nuova nota</button><span class="nw-q"><button class="qn-pen" type="button" data-pg="new-sketch" title="Nuova nota a mano: pennino o dito">${ic("i-pen")}Schizzo</button><button class="qn-mic" type="button" data-pg="new-voice" title="Nuova nota vocale">${ic("i-mic")}Vocale</button></span></div>`}${homeNotes.map((n) => tileCard(n, ro)).join("")}</div>${!homeNotes.length ? `<div class="empty-s">${custom ? "Hai tolto tutte le note dalla Home: usa Aggiungi per rimetterne." : "Ancora nessuna nota."}</div>` : ""}${ro ? "" : `<p class="pg-note">Trascina ⠿ per spostare un riquadro, × per toglierlo dalla Home (la nota resta). Per cambiare la misura del riquadro trascinane l'angolo in basso a destra.</p>`}</section>`;
   const open = tasks().filter((x) => !x.done).sort(byDue).slice(0, 7);
   const tasksW = `<section class="w"><header><h2>Attività</h2><button class="link-btn" type="button" data-go="tasks">Apri</button></header>${ro ? "" : `<form class="add-row" data-form="quick-task"><input class="field" name="t" type="text" placeholder="Aggiungi un'attività e premi Invio" autocomplete="off" aria-label="Nuova attività"></form>`}<div class="rows">${open.length ? open.map(taskRow).join("") : `<div class="empty-s">Nessuna attività da fare.</div>`}</div></section>`;
   OL.ensure(todayStr(), addDays(todayStr(), 14));
@@ -1745,15 +1754,24 @@ function renderPage(force) {
 }
 
 /* ---------- Home: note tiles chosen by the user (prefs.homeNotes), resizable box (prefs.homeBox) ---------- */
+/* A note "in evidenza" (note.home = when it was chosen) always sits at the top of the Home, newest first,
+   whatever the rest of the Home shows (recent notes or the user's own list). */
+function featuredIds() { return liveNotes().filter((n) => n.home).sort((a, b) => (b.home || 0) - (a.home || 0)).map((n) => n.id); }
 function homeIds() {
-  const live = liveNotes(), ok = new Set(live.map((n) => n.id)), p = P().homeNotes;
-  if (Array.isArray(p)) return p.filter((id) => ok.has(id));
-  return live.sort(byUpdated).slice(0, 8).map((n) => n.id);
+  const live = liveNotes(), ok = new Set(live.map((n) => n.id)), p = P().homeNotes, feat = featuredIds(), fs = new Set(feat);
+  const rest = Array.isArray(p) ? p.filter((id) => ok.has(id)) : live.sort(byUpdated).slice(0, 8).map((n) => n.id);
+  return [...feat, ...rest.filter((id) => !fs.has(id))];
 }
-function setHome(ids) { setPrefs({ homeNotes: [...new Set(ids)].slice(0, 80) }); renderPage(true); }
+function setHome(ids) { const fs = new Set(featuredIds()); setPrefs({ homeNotes: [...new Set(ids)].filter((id) => !fs.has(id)).slice(0, 80) }); renderPage(true); }
+function toggleHome(id) {
+  const n = S.items.get(id);
+  if (!n || S.readOnly || n.trashed) return;
+  patchNote(id, { home: n.home ? null : Date.now() }, false);
+  toast(n.home ? "Tolta dall'evidenza: la nota resta in Note." : "Nota in evidenza: la trovi in cima alla Home.");
+}
 function tileCard(n, ro) {
   const t = esc(n.title || "Senza titolo");
-  return `<div class="tile" data-tile="${esc(n.id)}">${miniCard(n)}${ro ? "" : `<button class="tile-grip" type="button" data-grip="${esc(n.id)}" aria-label="Sposta “${t}”: trascina o usa le frecce" title="Trascina per spostare">⠿</button><button class="tile-x" type="button" data-untile="${esc(n.id)}" aria-label="Togli “${t}” dalla Home" title="Togli dalla Home">×</button>`}</div>`;
+  return `<div class="tile${n.home ? " feat" : ""}" data-tile="${esc(n.id)}">${n.home ? `<span class="feat-b" aria-hidden="true">${ic("i-home", "ic sm")}In evidenza</span>` : ""}${miniCard(n)}${ro ? "" : `<button class="tile-grip" type="button" data-grip="${esc(n.id)}" aria-label="Sposta “${t}”: trascina o usa le frecce" title="Trascina per spostare">⠿</button><button class="tile-x" type="button" data-untile="${esc(n.id)}" aria-label="Togli “${t}” dalla Home" title="Togli dalla Home">×</button>`}</div>`;
 }
 async function homeAdd() {
   const cur = new Set(homeIds());
@@ -2261,6 +2279,430 @@ async function recordVoice(target) {
   draw("ready");
 }
 
+/* ---------- handwriting and sketches ----------
+   A sketch is an ordinary image (PNG in files/), shown in the note as <img data-od="…" alt="Schizzo">.
+   The PNG also carries the strokes as JSON in a text chunk, so it can be opened and changed again later;
+   backup, sync, export and the readable copies treat it like any other image.
+   Drawing coordinates are page units: the page is SK_W units wide on every screen. */
+const SK_W = 1000, SK_KEY = "quaderno-sketch", SK_MAXH = 6000, SK_FONT = '"Segoe UI", system-ui, -apple-system, Roboto, sans-serif';
+const SK_INK = [["#1a1f29", "Nero"], ["#1f4fd1", "Blu"], ["#d43a3a", "Rosso"], ["#2f8a4f", "Verde"], ["#e07b1a", "Arancione"], ["#7b4bd1", "Viola"], ["#8a5a2b", "Marrone"], ["#8b93a3", "Grigio"]];
+const SK_HL = [["#ffd84a", "Giallo"], ["#8ee36e", "Verde"], ["#ff9ccb", "Rosa"], ["#7fd4ff", "Azzurro"], ["#ffb066", "Arancione"], ["#c9a8ff", "Lilla"]];
+const SK_SIZES = [[2, "sottile"], [4, "medio"], [7, "spesso"], [12, "molto spesso"]];
+const SK_TOOLS = [["pen", "Penna: sente la pressione del pennino", "i-pen"], ["marker", "Pennarello", "i-marker"], ["hl", "Evidenziatore", "i-hl"], ["eraser", "Gomma", "i-eraser"], "|",
+  ["line", "Linea", "i-line"], ["arrow", "Freccia", "i-arrow"], ["rect", "Rettangolo", "i-rect"], ["ellipse", "Cerchio o ovale", "i-ellipse"], ["text", "Testo scritto a tastiera", "i-text"]];
+const SK_PAPERS = [["plain", "Foglio bianco"], ["lines", "A righe"], ["grid", "A quadretti"], ["dots", "A puntini"]];
+const SK_FREE = new Set(["pen", "marker", "hl", "eraser"]);
+const SK_HEX = /^#[0-9a-f]{6}$/i;
+const skNum = (v) => typeof v === "number" && isFinite(v);
+const skTextSize = (s) => [24, 32, 44, 60][Math.max(0, SK_SIZES.findIndex((x) => x[0] === s))];
+const skPrefs = () => { try { return JSON.parse(localStorage.getItem("quaderno.sketch") || "{}") || {}; } catch (e) { return {}; } };
+/* JSON with every non-ASCII character escaped, so it fits a PNG tEXt chunk (Latin-1). */
+const skJson = (d) => JSON.stringify(d).replace(/[\u007f-￿]/g, (ch) => "\\u" + ch.charCodeAt(0).toString(16).padStart(4, "0"));
+
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let j = 0; j < 8; j++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function pngChunks(u8) {
+  const out = [], dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  if (u8.length < 20 || dv.getUint32(0) !== 0x89504e47) return out;
+  for (let p = 8; p + 12 <= u8.length;) {
+    const len = dv.getUint32(p), type = String.fromCharCode(...u8.subarray(p + 4, p + 8));
+    out.push({ type, p, len });
+    if (type === "IEND") break;
+    p += 12 + len;
+  }
+  return out;
+}
+function pngAddText(buf, key, text) {
+  const src = new Uint8Array(buf), end = pngChunks(src).find((c) => c.type === "IEND");
+  if (!end) return src;
+  const body = new TextEncoder().encode(key + "\0" + text);
+  const ch = new Uint8Array(12 + body.length), dv = new DataView(ch.buffer);
+  dv.setUint32(0, body.length); ch.set([116, 69, 88, 116], 4); ch.set(body, 8);
+  dv.setUint32(8 + body.length, crc32(ch.subarray(4, 8 + body.length)));
+  const out = new Uint8Array(src.length + ch.length);
+  out.set(src.subarray(0, end.p)); out.set(ch, end.p); out.set(src.subarray(end.p), end.p + ch.length);
+  return out;
+}
+async function skRead(blob) {
+  try {
+    const u8 = new Uint8Array(await blob.arrayBuffer()), dec = new TextDecoder();
+    for (const ch of pngChunks(u8)) {
+      if (ch.type !== "tEXt") continue;
+      const d = u8.subarray(ch.p + 8, ch.p + 8 + ch.len), z = d.indexOf(0);
+      if (z < 0 || dec.decode(d.subarray(0, z)) !== SK_KEY) continue;
+      const data = JSON.parse(dec.decode(d.subarray(z + 1)));
+      if (data && Array.isArray(data.items)) return data;
+    }
+  } catch (e) {}
+  return null;
+}
+function skClean(it) {
+  if (!it || !/^(pen|marker|hl|eraser|line|arrow|rect|ellipse|text)$/.test(it.t) || !skNum(it.s)) return null;
+  const c = SK_HEX.test(it.c) ? it.c : SK_INK[0][0];
+  if (SK_FREE.has(it.t)) return Array.isArray(it.p) && it.p.length >= 3 && it.p.length % 3 === 0 && it.p.every(skNum) ? { t: it.t, c, s: it.s, p: it.p } : null;
+  if (it.t === "text") return skNum(it.x) && skNum(it.y) && typeof it.txt === "string" ? { t: "text", c, s: it.s, x: it.x, y: it.y, txt: it.txt.slice(0, 5000) } : null;
+  return Array.isArray(it.a) && it.a.length === 4 && it.a.every(skNum) ? { t: it.t, c, s: it.s, a: it.a } : null;
+}
+
+/* Drawing. k = canvas pixels per page unit. */
+function skPaper(c, bg, k, w, h) {
+  c.fillStyle = "#ffffff"; c.fillRect(0, 0, w, h);
+  const lw = Math.max(1, k);
+  if (bg === "lines") {
+    c.strokeStyle = "rgba(47, 84, 212, .2)"; c.lineWidth = lw; c.beginPath();
+    for (let y = 96; y * k < h; y += 36) { c.moveTo(0, y * k); c.lineTo(w, y * k); }
+    c.stroke();
+    c.strokeStyle = "rgba(212, 58, 58, .3)"; c.beginPath(); c.moveTo(72 * k, 0); c.lineTo(72 * k, h); c.stroke();
+  } else if (bg === "grid") {
+    c.strokeStyle = "rgba(47, 84, 212, .14)"; c.lineWidth = lw; c.beginPath();
+    for (let x = 25; x * k < w; x += 25) { c.moveTo(x * k, 0); c.lineTo(x * k, h); }
+    for (let y = 25; y * k < h; y += 25) { c.moveTo(0, y * k); c.lineTo(w, y * k); }
+    c.stroke();
+  } else if (bg === "dots") {
+    c.fillStyle = "rgba(26, 31, 41, .3)";
+    const r = Math.max(1, 1.6 * k);
+    for (let y = 25; y * k < h; y += 25) for (let x = 25; x * k < w; x += 25) { c.beginPath(); c.arc(x * k, y * k, r, 0, 7); c.fill(); }
+  }
+}
+const skPw = (base, pr) => base * (0.4 + 1.2 * pr);
+function skPen(c, p, base, k) {
+  const n = p.length / 3;
+  if (n < 2) { c.beginPath(); c.arc(p[0] * k, p[1] * k, skPw(base, p[2]) / 2, 0, 7); c.fill(); return; }
+  let mx = p[0] * k, my = p[1] * k;
+  for (let i = 1; i < n; i++) {
+    const x = p[i * 3] * k, y = p[i * 3 + 1] * k, last = i === n - 1;
+    const ex = last ? x : (x + p[i * 3 + 3] * k) / 2, ey = last ? y : (y + p[i * 3 + 4] * k) / 2;
+    c.lineWidth = skPw(base, (p[i * 3 - 1] + p[i * 3 + 2]) / 2);
+    c.beginPath(); c.moveTo(mx, my); c.quadraticCurveTo(x, y, ex, ey); c.stroke();
+    mx = ex; my = ey;
+  }
+}
+function skLine(c, p, w, k, smooth) {
+  const n = p.length / 3;
+  if (n < 2) { c.beginPath(); c.arc(p[0] * k, p[1] * k, w / 2, 0, 7); c.fill(); return; }
+  c.lineWidth = w; c.beginPath(); c.moveTo(p[0] * k, p[1] * k);
+  for (let i = 1; i < n; i++) {
+    const x = p[i * 3] * k, y = p[i * 3 + 1] * k;
+    if (smooth && i < n - 1) c.quadraticCurveTo(x, y, (x + p[i * 3 + 3] * k) / 2, (y + p[i * 3 + 4] * k) / 2);
+    else c.lineTo(x, y);
+  }
+  c.stroke();
+}
+function skShape(c, it, k) {
+  const [x0, y0, x1, y1] = it.a.map((v) => v * k), w = it.s * k;
+  c.lineWidth = w; c.beginPath();
+  if (it.t === "rect") c.rect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+  else if (it.t === "ellipse") c.ellipse((x0 + x1) / 2, (y0 + y1) / 2, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, 0, 0, Math.PI * 2);
+  else {
+    c.moveTo(x0, y0); c.lineTo(x1, y1);
+    if (it.t === "arrow") {
+      const a = Math.atan2(y1 - y0, x1 - x0), L = Math.max(16 * k, w * 4);
+      c.moveTo(x1 - L * Math.cos(a - 0.45), y1 - L * Math.sin(a - 0.45)); c.lineTo(x1, y1); c.lineTo(x1 - L * Math.cos(a + 0.45), y1 - L * Math.sin(a + 0.45));
+    }
+  }
+  c.stroke();
+}
+function skItem(c, it, k) {
+  c.save();
+  c.lineCap = "round"; c.lineJoin = "round";
+  c.strokeStyle = c.fillStyle = it.c || SK_INK[0][0];
+  const t = it.t;
+  if (t === "eraser") { c.globalCompositeOperation = "destination-out"; c.strokeStyle = c.fillStyle = "#000"; }
+  if (t === "hl") c.globalAlpha = 0.4;
+  if (t === "pen") skPen(c, it.p, it.s * k, k);
+  else if (SK_FREE.has(t)) skLine(c, it.p, it.s * k * (t === "marker" ? 2.4 : 5.5), k, t !== "eraser");
+  else if (t === "text") {
+    c.font = `${it.s * k}px ${SK_FONT}`; c.textBaseline = "top";
+    String(it.txt).split("\n").forEach((ln, i) => c.fillText(ln, it.x * k, (it.y + (i + 0.125) * it.s * 1.25) * k));
+  } else skShape(c, it, k);
+  c.restore();
+}
+function skBottom(items) {
+  let b = 0;
+  for (const it of items) {
+    if (it.t === "eraser") continue;
+    if (it.p) for (let i = 1; i < it.p.length; i += 3) b = Math.max(b, it.p[i] + it.s * 3);
+    else if (it.a) b = Math.max(b, Math.max(it.a[1], it.a[3]) + it.s);
+    else if (it.t === "text") b = Math.max(b, it.y + String(it.txt).split("\n").length * it.s * 1.25);
+  }
+  return b;
+}
+async function skExport(st) {
+  const H = Math.min(st.H, Math.max(500, Math.ceil(skBottom(st.items) + 70)));
+  const ek = 1.4, w = Math.round(SK_W * ek), h = Math.round(H * ek);
+  const out = document.createElement("canvas"), ink = document.createElement("canvas");
+  out.width = ink.width = w; out.height = ink.height = h;
+  const oc = out.getContext("2d"), c = ink.getContext("2d");
+  skPaper(oc, st.bg, ek, w, h);
+  st.items.forEach((it) => skItem(c, it, ek));
+  oc.drawImage(ink, 0, 0);
+  const png = await new Promise((res, rej) => out.toBlob((b) => (b ? res(b) : rej(new Error("png"))), "image/png"));
+  const json = skJson({ v: 1, h: H, bg: st.bg, items: st.items });
+  return new Blob([pngAddText(await png.arrayBuffer(), SK_KEY, json)], { type: "image/png" });
+}
+
+/* The drawing sheet: target "new" creates a note, "note" inserts into the open note; img edits an existing sketch. */
+async function openSketch({ target = "new", img = null } = {}) {
+  if (S.readOnly || document.querySelector(".sk")) return;
+  if (!Store.assets) { toast("Le note a mano si salvano come immagini: sono disponibili quando le note sono salvate nel tuo account."); return; }
+  if (target !== "new") { const n = ed.id && S.items.get(ed.id); if (!n || n.trashed) { toast("Apri prima una nota."); return; } }
+  closeMenu(); closeDrawer();
+  let data = null;
+  const oldPath = img ? img.dataset.od : "";
+  if (img) {
+    toast("Apro lo schizzo…");
+    let b = null;
+    try { b = await Files.blob(oldPath); } catch (e) {}
+    data = b && (await skRead(b));
+    if (!data) { toast(b ? "Questa immagine non contiene un disegno modificabile." : "Non trovo lo schizzo: forse non è ancora arrivato da un altro dispositivo."); return; }
+    $("#toast").hidden = true;
+  }
+  flushEditor();
+  const noteId = ed.id, range = target === "note" && !img ? saveRange() : null;
+  const pf = skPrefs();
+  const st = {
+    tool: SK_TOOLS.some((t) => t[0] === pf.tool) ? pf.tool : "pen",
+    ink: SK_HEX.test(pf.ink) ? pf.ink : SK_INK[0][0], hl: SK_HEX.test(pf.hl) ? pf.hl : SK_HL[0][0],
+    size: SK_SIZES.some((s) => s[0] === pf.size) ? pf.size : 4,
+    bg: data ? (SK_PAPERS.some((p) => p[0] === data.bg) ? data.bg : "plain") : SK_PAPERS.some((p) => p[0] === pf.bg) ? pf.bg : "lines",
+    finger: pf.finger === "scroll" ? "scroll" : "draw", fingerSet: !!pf.fingerSet,
+    items: data ? data.items.map(skClean).filter(Boolean) : [],
+    H: data && skNum(data.h) ? Math.min(SK_MAXH, data.h) : 0,
+    undo: [], redo: [], cur: null, dirty: false, busy: false,
+  };
+  const box = document.createElement("div");
+  box.className = "sk"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "Nota a mano");
+  const saveLbl = img ? "Salva" : target === "note" ? "Inserisci nella nota" : "Crea la nota";
+  const dot = (s) => Math.round(4 + s * 1.25);
+  box.innerHTML = `<div class="sk-top"><button class="btn" type="button" data-k="close">Annulla</button><b class="sk-ttl">${img ? "Modifica lo schizzo" : "Nota a mano"}</b><span class="grow"></span>`
+    + `<button class="icon-btn" type="button" data-k="undo" title="Annulla l'ultimo tratto (Ctrl+Z)" aria-label="Annulla l'ultimo tratto">${ic("i-undo")}</button>`
+    + `<button class="icon-btn" type="button" data-k="redo" title="Ripeti (Ctrl+Y)" aria-label="Ripeti">${ic("i-redo")}</button>`
+    + `<button class="btn primary" type="button" data-k="save">${saveLbl}</button></div>`
+    + `<div class="sk-tools" role="toolbar" aria-label="Strumenti di disegno">`
+    + `<span class="sk-g">${SK_TOOLS.map((t) => t === "|" ? '<span class="sep"></span>' : `<button type="button" data-t="${t[0]}" title="${t[1]}" aria-label="${t[1]}">${ic(t[2])}</button>`).join("")}</span>`
+    + `<span class="sk-g">${SK_SIZES.map(([s, l]) => `<button type="button" class="sk-size" data-s="${s}" title="Tratto ${l}" aria-label="Tratto ${l}"><i style="width:${dot(s)}px;height:${dot(s)}px"></i></button>`).join("")}</span>`
+    + `<span class="sk-g sk-colors"></span>`
+    + `<span class="sk-g"><button type="button" class="sk-chip" data-k="paper" aria-haspopup="menu" title="Tipo di foglio">${ic("i-paper")}<span></span></button>`
+    + `<button type="button" class="sk-chip" data-k="finger" aria-pressed="false">${ic("i-hand")}<span>Solo pennino</span></button>`
+    + `<button type="button" data-k="grow" title="Allunga il foglio" aria-label="Allunga il foglio">${ic("i-grow")}</button>`
+    + `<button type="button" data-k="clear" title="Cancella tutto il foglio" aria-label="Cancella tutto il foglio">${ic("i-trash")}</button></span></div>`
+    + `<div class="sk-scroll"><div class="sk-page"><canvas class="sk-bg"></canvas><canvas class="sk-ink"></canvas><canvas class="sk-live" aria-label="Foglio da disegno"></canvas></div></div>`;
+  document.body.appendChild(box);
+  const scroller = $(".sk-scroll", box), page = $(".sk-page", box), [bgC, inkC, liveC] = $$("canvas", box);
+  let px = 1, r = 1, raf = 0, rt = 0, pan = null, drawId = null, txt = null;
+  const K = () => px * r, ink = () => inkC.getContext("2d");
+  const touches = new Set();
+
+  const drawBg = () => skPaper(bgC.getContext("2d"), st.bg, K(), bgC.width, bgC.height);
+  const drawInk = () => { const c = ink(); c.clearRect(0, 0, inkC.width, inkC.height); st.items.forEach((it) => skItem(c, it, K())); };
+  const drawLive = () => { const c = liveC.getContext("2d"); c.clearRect(0, 0, liveC.width, liveC.height); if (st.cur && st.cur.t !== "eraser") skItem(c, st.cur, K()); };
+  const frame = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawLive(); }); };
+  const layout = () => {
+    const sw = scroller.clientWidth, cssW = Math.max(240, Math.min(sw - (sw > 700 ? 48 : 16), 1100));
+    px = cssW / SK_W;
+    st.H = Math.min(SK_MAXH, Math.max(st.H, 600, Math.ceil((scroller.clientHeight - 24) / px)));
+    const cssH = st.H * px;
+    r = Math.min(window.devicePixelRatio || 1, 2);
+    while (cssW * cssH * r * r > 16e6 && r > 0.5) r *= 0.85;
+    page.style.width = cssW + "px"; page.style.height = cssH + "px";
+    for (const c of [bgC, inkC, liveC]) { c.width = Math.round(cssW * r); c.height = Math.round(cssH * r); }
+    if (txt) { txt.style.left = txt.dataset.x * px + "px"; txt.style.top = txt.dataset.y * px + "px"; txt.style.fontSize = txt.dataset.s * px + "px"; }
+    drawBg(); drawInk(); drawLive();
+  };
+  const grow = (n) => { if (st.H >= SK_MAXH) { toast("Il foglio è già alla misura massima."); return false; } st.H = Math.min(SK_MAXH, st.H + n); layout(); return true; };
+  const renderColors = () => {
+    const hl = st.tool === "hl", list = hl ? SK_HL : SK_INK, cur = (hl ? st.hl : st.ink).toLowerCase(), off = st.tool === "eraser";
+    const known = list.some(([c]) => c === cur);
+    $(".sk-colors", box).innerHTML = list.map(([c, l]) => `<button type="button" class="sk-sw${c === cur ? " on" : ""}" data-c="${c}" style="--c:${c}" title="${l}" aria-label="${l}"${off ? " disabled" : ""}></button>`).join("")
+      + `<label class="sk-sw sk-pick${known ? "" : " on"}" style="--c:${cur}" title="Scegli un altro colore"><input type="color" value="${cur}" aria-label="Scegli un altro colore"${off ? " disabled" : ""}></label>`;
+  };
+  const sync = () => {
+    $$("[data-t]", box).forEach((b) => { const on = b.dataset.t === st.tool; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+    $$("[data-s]", box).forEach((b) => { const on = +b.dataset.s === st.size; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+    renderColors();
+    const fb = $('[data-k="finger"]', box), pen = st.finger === "scroll";
+    fb.classList.toggle("on", pen); fb.setAttribute("aria-pressed", pen ? "true" : "false");
+    fb.title = pen ? "Solo pennino: il pennino scrive, il dito scorre il foglio. Tocca per far disegnare anche il dito." : "Disegnano il pennino e il dito (due dita scorrono il foglio). Tocca per far scrivere solo il pennino.";
+    $('[data-k="paper"] span', box).textContent = SK_PAPERS.find((p) => p[0] === st.bg)[1];
+    $('[data-k="undo"]', box).disabled = !st.undo.length;
+    $('[data-k="redo"]', box).disabled = !st.redo.length;
+    $('[data-k="clear"]', box).disabled = !st.items.length;
+    liveC.style.cursor = st.tool === "text" ? "text" : "crosshair";
+    lsSet("quaderno.sketch", JSON.stringify({ tool: st.tool, ink: st.ink, hl: st.hl, size: st.size, bg: st.bg, finger: st.finger, fingerSet: st.fingerSet }));
+  };
+  const commit = (it) => { st.undo.push(st.items); if (st.undo.length > 300) st.undo.shift(); st.items = [...st.items, it]; st.redo = []; st.dirty = true; sync(); };
+  const undo = () => { finishText(); if (!st.undo.length) return; st.redo.push(st.items); st.items = st.undo.pop(); st.dirty = true; drawInk(); sync(); };
+  const redo = () => { finishText(); if (!st.redo.length) return; st.undo.push(st.items); st.items = st.redo.pop(); st.dirty = true; drawInk(); sync(); };
+
+  /* text typed on the sheet */
+  const fitText = () => { if (!txt) return; txt.style.width = "10px"; txt.style.height = "10px"; txt.style.width = Math.max(60, txt.scrollWidth + 6) + "px"; txt.style.height = txt.scrollHeight + "px"; };
+  const startText = (x, y) => {
+    const fs = skTextSize(st.size);
+    txt = document.createElement("textarea");
+    txt.className = "sk-txt"; txt.rows = 1; txt.wrap = "off"; txt.spellcheck = true;
+    txt.setAttribute("aria-label", "Testo da aggiungere al foglio");
+    txt.dataset.x = x; txt.dataset.y = y; txt.dataset.s = fs;
+    Object.assign(txt.style, { left: x * px + "px", top: y * px + "px", fontSize: fs * px + "px", color: st.ink, fontFamily: SK_FONT });
+    page.appendChild(txt);
+    txt.addEventListener("input", fitText);
+    txt.addEventListener("blur", () => finishText());
+    fitText();
+    setTimeout(() => txt && txt.focus(), 0);
+  };
+  function finishText(cancel) {
+    if (!txt) return;
+    const t = txt; txt = null;
+    const v = t.value.replace(/\s+$/, "");
+    t.remove();
+    if (cancel || !v.trim()) return;
+    const it = { t: "text", c: SK_HEX.test(t.dataset.c || "") ? t.dataset.c : st.ink, s: +t.dataset.s, x: +t.dataset.x, y: +t.dataset.y, txt: v };
+    skItem(ink(), it, K()); commit(it);
+  }
+
+  /* pen, finger and mouse */
+  const pt = (e) => { const b = liveC.getBoundingClientRect(); return [Math.round(((e.clientX - b.left) / px) * 10) / 10, Math.round(((e.clientY - b.top) / px) * 10) / 10]; };
+  const pres = (e) => (e.pointerType === "pen" && e.pressure > 0 ? Math.round(e.pressure * 100) / 100 : 0.5);
+  const dropStroke = () => { if (!st.cur) return; const wasEraser = st.cur.t === "eraser"; st.cur = null; drawId = null; drawLive(); if (wasEraser) drawInk(); };
+  liveC.addEventListener("pointerdown", (e) => {
+    if (txt) { finishText(); if (st.tool === "text") return; }
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (e.pointerType === "touch") {
+      touches.add(e.pointerId);
+      if (touches.size > 1 || st.finger === "scroll") {
+        if (st.cur && touches.size > 1) dropStroke();
+        pan = { id: e.pointerId, x: e.clientX, y: e.clientY, top: scroller.scrollTop, left: scroller.scrollLeft };
+        e.preventDefault(); return;
+      }
+    }
+    if (e.pointerType === "pen" && !st.fingerSet) { st.fingerSet = true; if (st.finger !== "scroll") { st.finger = "scroll"; toast("Pennino trovato: ora scrive solo il pennino e il dito scorre il foglio. Puoi cambiarlo con «Solo pennino»."); } sync(); }
+    if (st.cur) return;
+    e.preventDefault();
+    try { liveC.setPointerCapture(e.pointerId); } catch (er) {}
+    const [x, y] = pt(e);
+    const tool = e.pointerType === "pen" && (e.buttons & 32) ? "eraser" : st.tool;
+    if (tool === "text") { startText(x, y); return; }
+    drawId = e.pointerId;
+    const c = tool === "hl" ? st.hl : st.ink;
+    st.cur = SK_FREE.has(tool) ? { t: tool, c, s: st.size, p: [x, y, pres(e)] } : { t: tool, c, s: st.size, a: [x, y, x, y] };
+    if (tool === "eraser") skItem(ink(), { t: "eraser", s: st.size, p: [x, y, 0.5] }, K());
+    frame();
+  });
+  liveC.addEventListener("pointermove", (e) => {
+    if (pan && e.pointerId === pan.id) { scroller.scrollTop = pan.top - (e.clientY - pan.y); scroller.scrollLeft = pan.left - (e.clientX - pan.x); e.preventDefault(); return; }
+    if (!st.cur || e.pointerId !== drawId) return;
+    e.preventDefault();
+    if (st.cur.p) {
+      const p = st.cur.p, evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || [];
+      for (const ev of evs.length ? evs : [e]) {
+        const [x, y] = pt(ev), lx = p[p.length - 3], ly = p[p.length - 2];
+        if (Math.hypot(x - lx, y - ly) < 0.8) continue;
+        p.push(x, y, pres(ev));
+        if (st.cur.t === "eraser") skItem(ink(), { t: "eraser", s: st.cur.s, p: [lx, ly, 0.5, x, y, 0.5] }, K());
+      }
+    } else { const [x, y] = pt(e); st.cur.a[2] = x; st.cur.a[3] = y; }
+    frame();
+  });
+  const up = (e) => {
+    touches.delete(e.pointerId);
+    if (pan && e.pointerId === pan.id) { pan = null; return; }
+    if (!st.cur || e.pointerId !== drawId) return;
+    if (e.type === "pointercancel") { dropStroke(); return; }
+    const it = st.cur; st.cur = null; drawId = null;
+    if (it.a && Math.hypot(it.a[2] - it.a[0], it.a[3] - it.a[1]) < 3) { drawLive(); return; }
+    if (it.t !== "eraser") skItem(ink(), it, K());
+    drawLive();
+    commit(it);
+    if (it.t !== "eraser" && skBottom([it]) > st.H - 120 && st.H < SK_MAXH) grow(400);
+  };
+  liveC.addEventListener("pointerup", up);
+  liveC.addEventListener("pointercancel", up);
+  liveC.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  /* buttons */
+  const close = async () => {
+    finishText();
+    if (st.busy || !box.isConnected) return;
+    if (st.dirty && (st.items.length || img)) {
+      const r = await dialog({ title: "Esci senza salvare?", text: img ? "Le modifiche allo schizzo andranno perse." : "Il foglio non è ancora stato salvato.", ok: "Esci senza salvare", danger: true, cancel: "Continua a disegnare" });
+      if (!r) return;
+    }
+    destroy();
+  };
+  const destroy = () => { cancelAnimationFrame(raf); clearTimeout(rt); box.remove(); document.removeEventListener("keydown", onKey, true); removeEventListener("resize", onResize); };
+  const save = async () => {
+    finishText();
+    if (st.busy) return;
+    if (!st.items.length) { toast(img ? "Il foglio è vuoto. Per togliere lo schizzo, cancellalo dalla nota." : "Il foglio è vuoto: scrivi o disegna qualcosa."); return; }
+    if (img && !st.dirty) { destroy(); return; }
+    st.busy = true;
+    const btn = $('[data-k="save"]', box);
+    btn.disabled = true; btn.textContent = "Salvo…";
+    const now = new Date();
+    let path;
+    try {
+      const blob = await skExport(st);
+      path = (await Store.assets.upload(new File([blob], `Schizzo ${ymd(now)} ${hm(now).replace(":", ".")}.png`, { type: "image/png" }))).path;
+    } catch (er) {
+      st.busy = false; btn.disabled = false; btn.textContent = "Riprova";
+      toast(er && er.code === "quota_exceeded" ? "Spazio esaurito: non riesco a salvare il foglio." : "Non riesco a salvare il foglio: riprova.");
+      return;
+    }
+    destroy();
+    const snip = `<img data-od="${esc(path)}" alt="Schizzo">`;
+    if (target === "new") { newNote({ title: "Nota a mano del " + fFull.format(now) + ", " + hm(now), html: `<p>${snip}</p><p><br></p>` }); toast("Nota a mano creata"); return; }
+    if (ed.id !== noteId) goNote(noteId);
+    if (ed.id !== noteId) { toast("Ho salvato il disegno, ma non riesco a riaprire la nota."); return; }
+    const old = img && (img.isConnected && edBody.contains(img) ? img : [...edBody.querySelectorAll("img[data-od]")].find((x) => x.dataset.od === oldPath));
+    if (old) { old.dataset.od = path; old.removeAttribute("src"); fillOd(old); toast("Schizzo aggiornato"); }
+    else {
+      if (range && edBody.contains(range.commonAncestorContainer)) restoreRange(range); else restoreRange(null);
+      exec("insertHTML", snip);
+      hydrate(edBody, false);
+      toast(img ? "Schizzo salvato in fondo alla nota" : "Nota a mano inserita");
+    }
+    scheduleSave();
+  };
+  $(".sk-tools", box).addEventListener("mousedown", (e) => { if (e.target.closest("button")) e.preventDefault(); });
+  box.addEventListener("input", (e) => {
+    if (e.target.type !== "color" || !SK_HEX.test(e.target.value)) return;
+    if (st.tool === "hl") st.hl = e.target.value; else st.ink = e.target.value;
+    if (txt) { txt.style.color = st.ink; txt.dataset.c = st.ink; }
+    sync();
+  });
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b || b.disabled) return;
+    if (b.dataset.t) { finishText(); st.tool = b.dataset.t; sync(); return; }
+    if (b.dataset.s) { st.size = +b.dataset.s; if (txt) { const fs = skTextSize(st.size); txt.dataset.s = fs; txt.style.fontSize = fs * px + "px"; fitText(); txt.focus(); } sync(); return; }
+    if (b.dataset.c) { if (st.tool === "hl") st.hl = b.dataset.c; else st.ink = b.dataset.c; if (txt) { txt.style.color = st.ink; txt.dataset.c = st.ink; txt.focus(); } sync(); return; }
+    const k = b.dataset.k;
+    if (k === "close") close();
+    else if (k === "save") save();
+    else if (k === "undo") undo();
+    else if (k === "redo") redo();
+    else if (k === "clear") { finishText(); if (!st.items.length) return; st.undo.push(st.items); st.items = []; st.redo = []; st.dirty = true; drawInk(); sync(); toast("Foglio pulito. Con la freccia Annulla lo recuperi."); }
+    else if (k === "grow") { finishText(); if (grow(600)) scroller.scrollTop += 480 * px; }
+    else if (k === "finger") { st.finger = st.finger === "scroll" ? "draw" : "scroll"; st.fingerSet = true; sync(); toast(st.finger === "scroll" ? "Solo pennino: il dito scorre il foglio." : "Ora disegna anche il dito. Per scorrere usa due dita."); }
+    else if (k === "paper") openMenu(b, SK_PAPERS.map(([v, l]) => ({ label: l, icon: "i-paper", k: v === st.bg ? "✓" : "", action: () => { st.bg = v; st.dirty = true; drawBg(); sync(); } })));
+  });
+  const onKey = (e) => {
+    if (!$("#modal").hidden || !$("#pop").hidden) return;
+    e.stopPropagation();
+    if (txt && e.target === txt) { if (e.key === "Escape") { e.preventDefault(); finishText(true); } return; }
+    const mod = e.ctrlKey || e.metaKey, key = (e.key || "").toLowerCase();
+    if (e.key === "Escape") { e.preventDefault(); close(); }
+    else if (mod && key === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
+    else if (mod && (key === "y" || (key === "z" && e.shiftKey))) { e.preventDefault(); redo(); }
+    else if (mod && key === "s") { e.preventDefault(); save(); }
+  };
+  const onResize = () => { clearTimeout(rt); rt = setTimeout(() => { if (!st.cur) layout(); }, 150); };
+  document.addEventListener("keydown", onKey, true);
+  addEventListener("resize", onResize);
+  sync(); layout();
+  const first = $(`[data-t="${st.tool}"]`, box);
+  if (first) first.focus({ preventScroll: true });
+}
+
 /* Player bar for voice notes (the note itself is never changed while it plays). */
 const VP = { audio: null, key: "", bar: null, dur: 0 };
 const voiceKey = (el) => el.dataset.od || el.dataset.asset || el.getAttribute("href") || "";
@@ -2405,6 +2847,7 @@ function handleAction(b) {
 /* ---------- toolbar ---------- */
 const TOOLS = [
   ["undo", "Annulla (Ctrl+Z)", "i-undo"], ["redo", "Ripeti (Ctrl+Y)", "i-redo"], "|",
+  ["sketch", "Scrittura a mano: pennino o dito", "i-pen", "hot qn-pen"], ["voice", "Nota vocale: registra con il microfono", "i-mic", "hot qn-mic"], "|",
   ["p", "Testo normale", "T"], ["h1", "Titolo", "H1"], ["h2", "Sottotitolo", "H2"], "|",
   ["bold", "Grassetto (Ctrl+B)", "B", "t-b"], ["italic", "Corsivo (Ctrl+I)", "I", "t-i"], ["underline", "Sottolineato (Ctrl+U)", "U", "t-u"], ["strike", "Barrato", "S", "t-s"], ["mark", "Evidenzia", "i-hl"], ["color", "Colore del testo", "i-palette"], "|",
   ["ul", "Elenco puntato", "i-ul"], ["ol", "Elenco numerato", "i-ol"], ["check", "Lista di controllo (Ctrl+Shift+C)", "i-check"], ["outdent", "Riduci rientro (Maiusc+Tab)", "i-outdent"], ["indent", "Aumenta rientro (Tab)", "i-indent"], "|",
@@ -2415,7 +2858,7 @@ $("#toolbar").innerHTML = TOOLS.map((t) => t === "|" ? '<span class="sep"></span
   `<button type="button" data-cmd="${t[0]}" title="${t[1]}" aria-label="${t[1]}"${t[3] ? ` class="${t[3]}"` : ""}>${t[2].startsWith("i-") ? ic(t[2]) : t[2]}</button>`).join("");
 
 function updateImageTool() {
-  [["image", "Immagine"], ["attach", "Allega file"]].forEach(([c, l]) => {
+  [["image", "Immagine"], ["attach", "Allega file"], ["sketch", "Scrittura a mano: pennino o dito"], ["voice", "Nota vocale: registra con il microfono"]].forEach(([c, l]) => {
     const b = document.querySelector(`[data-cmd="${c}"]`);
     if (b) { b.disabled = !Store.assets; b.title = Store.assets ? l : "Gli allegati sono disponibili quando le note sono salvate nel tuo account"; }
   });
@@ -2519,6 +2962,8 @@ async function addNoteLink() {
 
 async function runCmd(cmd, btn) {
   if (!ed.id || S.readOnly) return;
+  if (cmd === "sketch") { openSketch({ target: "note" }); return; }
+  if (cmd === "voice") { recordVoice("note"); return; }
   if (cmd !== "image" && cmd !== "attach" && cmd !== "link" && !selInBody()) restoreRange(null);
   switch (cmd) {
     case "undo": exec("undo"); break;
@@ -3357,6 +3802,8 @@ function onReady() {
 /* ---------- events ---------- */
 $("#btnNew").onclick = (e) => newMenu(e.currentTarget);
 $("#btnNew2").onclick = () => newNote();
+["#btnSketch", "#btnSketch2"].forEach((s) => ($(s).onclick = () => openSketch()));
+["#btnVoice", "#btnVoice2"].forEach((s) => ($(s).onclick = () => recordVoice("new")));
 $("#btnSearch").onclick = () => openPalette();
 $("#btnAcct").onclick = (e) => acctMenu(e.currentTarget);
 $("#btnCollapse").onclick = toggleRail;
@@ -3404,11 +3851,13 @@ pagePane.addEventListener("click", (e) => {
     if (d.pg === "ol-on") { setPrefs({ outlook: true }); renderPage(true); return; }
     if (d.pg === "wx-menu") return wxMenu(b);
     if (d.grip) return; // dragging is handled by the pointer events below
-    if (d.untile) { setHome(homeIds().filter((x) => x !== d.untile)); toast("Tolta dalla Home: la nota resta in Note."); return; }
+    if (d.untile) { const un = S.items.get(d.untile); if (un && un.home) patchNote(d.untile, { home: null }, false); setHome(homeIds().filter((x) => x !== d.untile)); toast("Tolta dalla Home: la nota resta in Note."); return; }
     if (d.pg === "home-add") return homeAdd();
     if (d.pg === "home-reset") { setPrefs({ homeNotes: null }); renderPage(true); toast("La Home mostra di nuovo le note più recenti"); return; }
     if (d.pg === "home-autosize") { setPrefs({ homeBox: null }); renderPage(true); return; }
     if (d.pg === "new-note") { const ids = P().homeNotes; const id = newNote(); if (id && Array.isArray(ids)) setPrefs({ homeNotes: [id, ...ids].slice(0, 80) }); return; }
+    if (d.pg === "new-sketch") return openSketch();
+    if (d.pg === "new-voice") return recordVoice("new");
     if (d.pg === "new-event") return newEvent();
     if (d.pg === "new-nb") return addNotebook();
     if (d.pg === "new-space") return addSpace();
@@ -3555,6 +4004,8 @@ edBody.addEventListener("click", (e) => {
   }
   const vc = e.target.closest("a.att.voice");
   if (vc) { e.preventDefault(); playVoice(vc); return; }
+  const skImg = e.target.closest('img[data-od][alt^="Schizzo"]');
+  if (skImg && edBody.isContentEditable) { e.preventDefault(); openSketch({ target: "note", img: skImg }); return; }
   const nl = e.target.closest("a[data-note]");
   if (nl) { e.preventDefault(); flushEditor(); goNote(nl.dataset.note); return; }
   const att = e.target.closest("a.att");
@@ -3563,6 +4014,7 @@ edBody.addEventListener("click", (e) => {
   if (a && (e.ctrlKey || e.metaKey || !edBody.isContentEditable)) { e.preventDefault(); openUrl(a.href); }
 });
 edBody.addEventListener("mouseover", (e) => {
+  if (e.target.matches('img[data-od][alt^="Schizzo"]') && !e.target.title) { e.target.title = edBody.isContentEditable ? "Fai clic per modificare la nota a mano" : "Nota a mano"; return; }
   const a = e.target.closest("a[href]");
   if (a && !a.title && a.dataset.note) { const t = S.items.get(a.dataset.note); a.title = t ? "Apri la nota “" + (t.title || "Senza titolo") + "”" : "Questa nota non esiste più"; return; }
   if (a && !a.title) a.title = a.classList.contains("att") ? "Apri “" + (a.dataset.name || "file") + "”" + (a.dataset.size ? " (" + fmtSize(+a.dataset.size) + ")" : "") : a.href + " — Ctrl+clic per aprire";
@@ -3606,6 +4058,7 @@ edBody.addEventListener("keydown", (e) => {
 document.addEventListener("selectionchange", updateToolbarState);
 
 $("#edNotebook").addEventListener("change", (e) => moveNote(ed.id, e.target.value));
+$("#btnHome").onclick = () => { if (ed.id) toggleHome(ed.id); };
 $("#btnStar").onclick = () => { const n = S.items.get(ed.id); if (n) patchNote(ed.id, { pinned: !n.pinned }, false); };
 $("#btnNoteMore").onclick = (e) => noteMenu(e.currentTarget);
 $("#btnPaper").onclick = (e) => paperMenu(e.currentTarget);

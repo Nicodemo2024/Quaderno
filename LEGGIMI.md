@@ -118,6 +118,13 @@ Quando hai finito usa **menu del tuo nome › Esci**: la copia delle note su que
   Passano testo, taccuini, attività, promemoria, **immagini e allegati**: le immagini finiscono nella cartella `files` di OneDrive.
   Un backup fatto prima di novembre 2026 (voce *Backup completo (.json)*) non contiene le immagini: al loro posto compare *[Immagine … non inclusa nel backup]*. In quel caso rifai il backup con la nuova voce.
 
+## Backup
+
+**menu del tuo nome › Avanzate › Backup completo con immagini e allegati (.json)** salva in un unico file tutte le note, compreso il cestino, insieme a taccuini, attività, promemoria e impostazioni. Dentro ci sono anche **tutte le immagini e tutti i file allegati**.
+- Con molti allegati il file può diventare grande e la preparazione richiede qualche minuto: lascia Quaderno aperto finché compare "Backup salvato".
+- Se un'immagine non è ancora arrivata da un altro dispositivo, il messaggio finale lo dice ("… file non trovati").
+- Per ripristinare usa **Avanzate › Ripristina da backup**: tornano le note e i loro file. I file che sono già in OneDrive non vengono ricaricati.
+
 ## Dove sono i dati in OneDrive
 
 In `OneDrive › App › Quaderno` (su alcuni account: `Apps › Quaderno`):
@@ -143,9 +150,39 @@ Gli account di lavoro o di scuola potrebbero richiedere il permesso del loro amm
 
 E al contrario, il **calendario di Outlook** c'è solo qui: la versione su Claude non accede al tuo account Microsoft.
 
+## Note a mano (schizzi)
+
+- Per una nota nuova scritta a mano usa uno di questi:
+  - il pulsante **Schizzo** (penna gialla) sotto **Nuovo**;
+  - **Nuovo › Nota a mano (schizzo)…**;
+  - la penna nell'intestazione dell'elenco, sul telefono;
+  - **Schizzo** nel riquadro "Nuova nota" della Home.
+- Dentro una nota, la **penna gialla** nella barra degli strumenti aggiunge un foglio a mano nel punto dove sei.
+- Sul foglio trovi questi strumenti:
+  - penna, che sente la pressione del pennino;
+  - pennarello ed evidenziatore;
+  - gomma: con l'S Pen funziona anche il tasto gomma, se il pennino lo ha;
+  - linea, freccia, rettangolo e cerchio;
+  - testo scritto a tastiera;
+  - quattro spessori del tratto;
+  - colori, più un colore libero;
+  - tipo di foglio: bianco, a righe, a quadretti o a puntini;
+  - **Annulla** e **Ripeti**, con Ctrl+Z e Ctrl+Y;
+  - **Allunga il foglio** e **Cancella tutto**.
+- **Solo pennino**: il pennino scrive e il dito scorre il foglio, così il palmo appoggiato non lascia segni.
+  - Si attiva da solo la prima volta che usi il pennino.
+  - Se lo spegni, disegna anche il dito; per scorrere il foglio usa due dita.
+- Il foglio si salva come immagine (PNG) che contiene anche il disegno. Per modificarlo basta un clic sullo schizzo nella nota.
+- Sincronizzazione, backup e copie leggibili trattano lo schizzo come un'immagine qualsiasi.
+
 ## Note vocali
 
-- **Nuovo › Nota vocale…** crea una nota nuova con una registrazione; **⋯ › Registra una nota vocale…** la aggiunge alla nota aperta.
+- Per una nota vocale nuova usa uno di questi:
+  - il pulsante **Vocale** (microfono rosso) sotto **Nuovo**;
+  - **Nuovo › Nota vocale…**;
+  - il microfono nell'intestazione dell'elenco, sul telefono;
+  - **Vocale** nella Home.
+- Dentro una nota, il **microfono rosso** nella barra degli strumenti aggiunge la registrazione alla nota aperta.
 - La prima volta il PC o il telefono chiede il permesso di usare il microfono.
 - La registrazione (fino a 15 minuti) è un allegato come gli altri: sta sul dispositivo e in OneDrive (cartella `files`). Nella nota compare come "🎤 Nota vocale · durata": un clic la fa ascoltare. Nelle copie leggibili `.html` c'è il lettore audio.
 
@@ -163,8 +200,12 @@ E al contrario, il **calendario di Outlook** c'è solo qui: la versione su Claud
 
 ## La Home
 
-- **Menu Avanzate**: nel menu del tuo nome, la voce **Avanzate** raccoglie tutto ciò che riguarda backup e trasferimenti: importa da Evernote, esporta tutte le note (.md), backup completo (.json), ripristina da backup e, con OneDrive, le copie leggibili (.html).
+- **Menu Avanzate**: nel menu del tuo nome, la voce **Avanzate** raccoglie tutto ciò che riguarda backup e trasferimenti: importa da Evernote, esporta tutte le note (.md), backup completo con immagini e allegati (.json), ripristina da backup e, con OneDrive, le copie leggibili (.html).
 - **Fascia in alto**: una foto di un paesaggio naturale scelta a caso a ogni apertura, con la data, il saluto (Buongiorno, Buon pomeriggio, Buonasera), il nome dell'account e il meteo. Il pulsante con l'immagine in basso a destra della fascia cambia foto. Le foto arrivano da picsum.photos (foto libere di Unsplash). Se non sono raggiungibili, per esempio offline, compare un paesaggio disegnato con i colori dell'ora del giorno.
+- **Note in evidenza**: in ogni nota, la **casetta** nella barra in alto (o ⋯ › **Metti in evidenza nella Home**) mette la nota in cima alla Home.
+  - La nota ha un bordo colorato e l'etichetta "In evidenza".
+  - Ritoccando la casetta, o con la × sul riquadro, la nota torna normale. Resta comunque in Note.
+  - La scelta vale su tutti i dispositivi.
 - **Notizie**: in fondo alla Home scorrono i titoli di Google News Italia; passandoci sopra con il mouse si fermano, un clic apre la notizia. Google News non si può leggere direttamente da una pagina web, quindi i titoli passano dal servizio gratuito rss2json.com, che riceve solo l'indirizzo pubblico di Google News. Si aggiornano ogni 15 minuti; offline resta l'ultima copia.
 
 ## Buono a sapersi
