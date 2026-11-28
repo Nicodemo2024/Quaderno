@@ -1385,7 +1385,7 @@ function advancedMenu(anchor) {
     { head: "Avanzate: backup, importazione, esportazione" },
     { label: "Importa da Evernote…", icon: "i-import", disabled: ro, action: startImport },
     { label: "Esporta tutte le note (.md)", icon: "i-download", action: exportAll },
-    { label: "Backup completo (.json)", icon: "i-save", action: exportBackup },
+    { label: "Backup completo con immagini e allegati (.json)", icon: "i-save", action: exportBackup },
     { label: "Ripristina da backup…", icon: "i-import", disabled: ro, action: () => $("#backupInput").click() },
     cloud && "-",
     cloud && { label: P().readable === false ? "Attiva le copie leggibili (.html)" : "Disattiva le copie leggibili (.html)", icon: "i-file", action: () => OD.toggle() },
@@ -1859,7 +1859,7 @@ const PALETTES = {
     light: { accent: "#be185d", "accent-soft": "#fce7f0", "accent-fg": "#ffffff", side: "#262626", "side-fg": "#e5e5e5", "side-muted": "#a3a3a3", "side-hover": "#333333", "side-active": "#404040", bg: "#f5f5f4", hb: "rgba(190,24,93,.07)", hbs: "rgba(190,24,93,.22)" },
     dark: { accent: "#f472b6", "accent-soft": "#3a1c2b", "accent-fg": "#1a0a12", side: "#111111", "side-fg": "#e2e2e2", "side-muted": "#8f8f8f", "side-hover": "#1c1c1c", "side-active": "#262626", bg: "#141414", hb: "rgba(244,114,182,.09)", hbs: "rgba(244,114,182,.26)" } },
 };
-const HOME_BGS = [["", "Nessuna"], ["dots", "Puntini"], ["grid", "Quadretti"], ["diagonal", "Righe diagonali"], ["zigzag", "Zig-zag"], ["waves", "Scaglie"], ["checks", "Scacchi"], ["confetti", "Coriandoli"], ["gradient", "Sfumato"]];
+const HOME_BGS = [["", "Nessuno"], ["acquerello", "Acquerello"], ["maiolica", "Maiolica"], ["terrazzo", "Terrazzo"], ["tartan", "Tartan"], ["marmo", "Venature"]];
 const curPalette = () => (PALETTES[P().palette] ? P().palette : "");
 const curHomeBg = () => (HOME_BGS.some((b) => b[0] === P().homeBg) ? P().homeBg : "");
 /* Palette CSS is generated once: a palette overrides the base colours, in light and in dark mode. */
@@ -2750,9 +2750,58 @@ async function exportBackup() {
   if (!Store.downloads) { toast("Il backup non è disponibile in questa vista."); return; }
   const items = {};
   for (const [id, d] of S.items) { if (!d || !BACKUP_KINDS.has(d.kind)) continue; const c = { ...d }; delete c._shared; items[id] = c; }
-  const data = JSON.stringify({ app: "quaderno", version: 3, exportedAt: new Date().toISOString(), items }, null, 1);
-  try { await Store.downloads.save({ filename: "Quaderno backup " + todayStr() + ".json", data }); toast("Backup salvato. Immagini e allegati restano in OneDrive (cartella files): nel backup ci sono i riferimenti."); }
+  // Every image and attachment of every note (trash included) travels inside the backup, as base64.
+  const paths = backupPaths(Object.values(items));
+  const parts = [`{"app":"quaderno","version":4,"exportedAt":${JSON.stringify(new Date().toISOString())},"items":${JSON.stringify(items)},"files":{`];
+  let n = 0, ok = 0, missing = 0, first = true;
+  await pool(paths, 3, async (path) => {
+    let b = null;
+    try { b = await Files.blob(path); } catch (e) {}
+    toast(`Preparo il backup: immagini e allegati ${++n} di ${paths.length}…`);
+    if (!b) { missing++; return; }
+    const entry = { name: path.replace(/^files\/[^-]*-/, ""), type: b.type || "application/octet-stream", size: b.size };
+    const b64 = await blobToB64(b);
+    parts.push(new Blob([(first ? "" : ",") + JSON.stringify(path) + ":" + JSON.stringify(entry).slice(0, -1) + ',"data":"', b64, '"}']));
+    first = false; ok++;
+  });
+  parts.push("}}");
+  try {
+    await Store.downloads.save({ filename: "Quaderno backup " + todayStr() + ".json", data: new Blob(parts, { type: "application/json" }) });
+    let msg = "Backup salvato" + (ok ? ` con ${ok === 1 ? "1 tra immagini e allegati" : ok + " tra immagini e allegati"}` : "");
+    if (missing) msg += ` · ${missing === 1 ? "1 file non trovato" : missing + " file non trovati"}: forse non ${missing === 1 ? "è" : "sono"} ancora arrivat${missing === 1 ? "o" : "i"} da un altro dispositivo`;
+    toast(msg);
+  }
   catch (e) { if (e && e.code !== "dismissed" && e.code !== "declined") toast("Backup non riuscito."); }
+}
+/* The files/… paths that the notes among these items use (images and attachments). */
+function backupPaths(list) {
+  const out = new Set();
+  for (const d of list) {
+    if (!d || d.kind !== "note") continue;
+    for (const m of String(d.html || "").matchAll(/data-od="([^"]+)"/g)) { const p = m[1].replace(/&amp;/g, "&"); if (OD_PATH_RE.test(p)) out.add(p); }
+  }
+  return [...out];
+}
+/* Puts back on this device (and in OneDrive) the files carried by a backup, keeping their files/… paths,
+   so the notes that point at them work as they are. A file already here or already in OneDrive is left alone. */
+async function restoreBackupFiles(files, paths, fstats) {
+  await pool(paths, 3, async (path) => {
+    const f = files[path];
+    try {
+      let have = null;
+      try { have = await idb.get("blobs", path); } catch (e) {}
+      if (!have) {
+        const bytes = b64ToBytes(f.data);
+        if (bytes.length > MAX_FILE) throw new Error("too_large");
+        await idb.set("blobs", path, new Blob([bytes], { type: String(f.type || "application/octet-stream") }));
+        let inDrive = false;
+        if (Store.mode === "cloud") { try { await Cloud.Drive.meta(path); inDrive = true; } catch (e) {} }
+        if (!inDrive) await Store.queueUpload(path);
+      }
+      fstats.ok++;
+    } catch (e) { fstats.missing++; }
+    toast(`Ripristino immagini e allegati: ${fstats.ok + fstats.missing} di ${paths.length}…`);
+  });
 }
 async function importBackup(file) {
   if (S.readOnly) return;
@@ -2767,6 +2816,11 @@ async function importBackup(file) {
   flushEditor();
   let done = 0;
   const files = obj.files && typeof obj.files === "object" ? obj.files : null, adopted = new Map(), fstats = { ok: 0, missing: 0 };
+  if (files) {
+    const has = (p) => Object.prototype.hasOwnProperty.call(files, p) && files[p] && typeof files[p].data === "string";
+    const paths = backupPaths(items.map(([, d]) => d)).filter(has);
+    if (paths.length) await restoreBackupFiles(files, paths, fstats);
+  }
   for (const [id, d0] of items) {
     const d = { ...d0 };
     if (d.kind === "note") { d.html = sanitize(await adoptAssets(String(d.html || ""), files, adopted, fstats), true); d.tags = Array.isArray(d.tags) ? d.tags.map(String).slice(0, 50) : []; }

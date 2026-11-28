@@ -328,14 +328,65 @@ kbd { font-family: var(--f-mono); font-size: 11.5px; background: var(--chip); bo
 
 /* ---------- Home background patterns (prefs.homeBg) ---------- */
 .hbg { background-color: var(--surface); }
-.hbg[data-hbg="dots"] { background-image: radial-gradient(var(--hbs) 1.6px, transparent 1.9px); background-size: 22px 22px; }
-.hbg[data-hbg="grid"] { background-image: linear-gradient(var(--hbs) 1px, transparent 1px), linear-gradient(90deg, var(--hbs) 1px, transparent 1px); background-size: 28px 28px; }
-.hbg[data-hbg="diagonal"] { background-image: repeating-linear-gradient(45deg, var(--hb) 0 3px, transparent 3px 16px); }
-.hbg[data-hbg="zigzag"] { background-image: linear-gradient(135deg, var(--hb) 25%, transparent 25%), linear-gradient(225deg, var(--hb) 25%, transparent 25%), linear-gradient(315deg, var(--hb) 25%, transparent 25%), linear-gradient(45deg, var(--hb) 25%, transparent 25%); background-size: 24px 24px; background-position: -12px 0, -12px 0, 0 0, 0 0; }
-.hbg[data-hbg="waves"] { background-image: radial-gradient(circle at 100% 50%, transparent 20%, var(--hb) 21%, var(--hb) 34%, transparent 35%), radial-gradient(circle at 0% 50%, transparent 20%, var(--hb) 21%, var(--hb) 34%, transparent 35%); background-size: 28px 56px; background-position: 0 0, 14px 28px; }
-.hbg[data-hbg="checks"] { background-image: conic-gradient(var(--hb) 25%, transparent 0 50%, var(--hb) 0 75%, transparent 0); background-size: 36px 36px; }
-.hbg[data-hbg="confetti"] { background-image: radial-gradient(circle at 15% 25%, var(--c-orange) 0 2px, transparent 2.6px), radial-gradient(circle at 65% 15%, var(--c-blue) 0 2px, transparent 2.6px), radial-gradient(circle at 40% 70%, var(--c-green) 0 2px, transparent 2.6px), radial-gradient(circle at 85% 80%, var(--c-purple) 0 2px, transparent 2.6px), radial-gradient(circle at 25% 92%, var(--c-red) 0 1.6px, transparent 2.2px); background-size: 90px 90px; }
-.hbg[data-hbg="gradient"] { background-image: linear-gradient(165deg, var(--accent-soft), transparent 75%); }
+/* Five multi-colour backgrounds drawn from paper and craft materials. Colours are translucent, so they sit on
+   --surface in light and dark mode; --hbk raises their strength a little in dark mode. */
+.hbg { --hbk: 1; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .hbg { --hbk: 1.25; }
+  :root:not([data-theme="light"]) .hbg:is([data-hbg="acquerello"], [data-hbg="tartan"]) { --hbk: .7; }
+}
+:root[data-theme="dark"] .hbg { --hbk: 1.25; }
+:root[data-theme="dark"] .hbg:is([data-hbg="acquerello"], [data-hbg="tartan"]) { --hbk: .7; }
+/* Acquerello: three soft washes (teal, lilac, peach) on a fine paper grain */
+.hbg[data-hbg="acquerello"] {
+  background-image:
+    radial-gradient(circle, rgba(90, 100, 120, calc(.07 * var(--hbk))) .7px, transparent 1.1px),
+    radial-gradient(65% 55% at 8% 12%, rgba(88, 166, 180, calc(.34 * var(--hbk))), transparent 74%),
+    radial-gradient(55% 50% at 95% 30%, rgba(170, 144, 214, calc(.32 * var(--hbk))), transparent 74%),
+    radial-gradient(70% 55% at 55% 102%, rgba(240, 160, 128, calc(.32 * var(--hbk))), transparent 74%),
+    radial-gradient(40% 35% at 35% 55%, rgba(150, 190, 140, calc(.16 * var(--hbk))), transparent 74%);
+  background-size: 7px 7px, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+}
+/* Maiolica: cobalt rings meeting at the tile corners, an ochre flower in the middle */
+.hbg[data-hbg="maiolica"] {
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(214, 160, 30, calc(.34 * var(--hbk))) 0 2.6px, transparent 3.2px),
+    radial-gradient(circle at 50% 50%, transparent 0 7px, rgba(214, 160, 30, calc(.22 * var(--hbk))) 7.5px 8.6px, transparent 9.2px),
+    radial-gradient(circle at 0 0, transparent 0 19px, rgba(43, 92, 168, calc(.16 * var(--hbk))) 19.5px 21px, transparent 21.6px),
+    radial-gradient(circle at 100% 0, transparent 0 19px, rgba(43, 92, 168, calc(.16 * var(--hbk))) 19.5px 21px, transparent 21.6px),
+    radial-gradient(circle at 0 100%, transparent 0 19px, rgba(43, 92, 168, calc(.16 * var(--hbk))) 19.5px 21px, transparent 21.6px),
+    radial-gradient(circle at 100% 100%, transparent 0 19px, rgba(43, 92, 168, calc(.16 * var(--hbk))) 19.5px 21px, transparent 21.6px),
+    linear-gradient(160deg, rgba(43, 92, 168, calc(.06 * var(--hbk))), rgba(214, 160, 30, calc(.06 * var(--hbk))));
+  background-size: 56px 56px, 56px 56px, 56px 56px, 56px 56px, 56px 56px, 56px 56px, 100% 100%;
+}
+/* Terrazzo: scattered chips of sage, coral, slate and ochre, on two grids of different size so they don't line up */
+.hbg[data-hbg="terrazzo"] {
+  background-image:
+    radial-gradient(5px 3px at 18% 22%, rgba(120, 160, 132, calc(.42 * var(--hbk))) 90%, transparent),
+    radial-gradient(3px 4px at 62% 12%, rgba(222, 132, 104, calc(.40 * var(--hbk))) 90%, transparent),
+    radial-gradient(6px 4px at 80% 58%, rgba(104, 122, 162, calc(.36 * var(--hbk))) 90%, transparent),
+    radial-gradient(2.5px 2.5px at 36% 74%, rgba(212, 172, 84, calc(.50 * var(--hbk))) 90%, transparent),
+    radial-gradient(3px 2px at 8% 88%, rgba(222, 132, 104, calc(.36 * var(--hbk))) 90%, transparent),
+    radial-gradient(4px 3px at 30% 40%, rgba(104, 122, 162, calc(.30 * var(--hbk))) 90%, transparent),
+    radial-gradient(2px 3px at 72% 82%, rgba(120, 160, 132, calc(.40 * var(--hbk))) 90%, transparent),
+    radial-gradient(3px 3px at 88% 20%, rgba(212, 172, 84, calc(.40 * var(--hbk))) 90%, transparent),
+    linear-gradient(180deg, rgba(212, 172, 84, calc(.05 * var(--hbk))), rgba(104, 122, 162, calc(.06 * var(--hbk))));
+  background-size: 130px 130px, 130px 130px, 130px 130px, 130px 130px, 130px 130px, 83px 83px, 83px 83px, 83px 83px, 100% 100%;
+}
+/* Tartan: wide sage bands crossed by a thin wine line, the overlaps darken by themselves */
+.hbg[data-hbg="tartan"] {
+  background-image:
+    repeating-linear-gradient(90deg, rgba(118, 152, 128, calc(.12 * var(--hbk))) 0 16px, transparent 16px 44px, rgba(158, 66, 82, calc(.13 * var(--hbk))) 44px 46px, transparent 46px 52px, rgba(66, 98, 150, calc(.08 * var(--hbk))) 52px 58px, transparent 58px 76px),
+    repeating-linear-gradient(0deg, rgba(118, 152, 128, calc(.12 * var(--hbk))) 0 16px, transparent 16px 44px, rgba(158, 66, 82, calc(.13 * var(--hbk))) 44px 46px, transparent 46px 52px, rgba(66, 98, 150, calc(.08 * var(--hbk))) 52px 58px, transparent 58px 76px);
+}
+/* Venature: two sets of long, fine veins (blue, rose) like wood grain or marbled paper, over a warm wash */
+.hbg[data-hbg="marmo"] {
+  background-image:
+    repeating-radial-gradient(ellipse 260% 70% at 10% 30%, transparent 0 16px, rgba(52, 98, 170, calc(.13 * var(--hbk))) 17px 18.5px, transparent 19.5px 30px),
+    repeating-radial-gradient(ellipse 220% 80% at 95% 85%, transparent 0 14px, rgba(196, 96, 120, calc(.12 * var(--hbk))) 15px 16.5px, transparent 17.5px 34px),
+    radial-gradient(70% 55% at 75% 15%, rgba(214, 172, 84, calc(.18 * var(--hbk))), transparent 75%),
+    radial-gradient(60% 55% at 15% 95%, rgba(88, 166, 180, calc(.18 * var(--hbk))), transparent 75%);
+}
 .pop .pp-st .pv.hbg { background-color: var(--surface); }
 .pop .pp-st .pal-pv { display: flex; overflow: hidden; }
 .pop .pp-st .pal-pv i { flex: 1; }
