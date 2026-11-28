@@ -4171,7 +4171,7 @@ $("#syncText").parentElement.addEventListener("click", () => {
   else if (Store.mode === "cloud") { Store.syncErr = ""; Store.sync(); }
 });
 if ("serviceWorker" in navigator && /^(https:|http:\/\/localhost)/.test(location.href)) {
-  navigator.serviceWorker.register("sw.js").catch(() => {});
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
   navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.openNote && S.ready) goNote(e.data.openNote); });
 }
 const startNote = new URLSearchParams(location.search).get("nota");
