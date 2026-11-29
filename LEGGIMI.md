@@ -289,7 +289,7 @@ E al contrario, il **calendario di Outlook** c'è solo qui: la versione su Claud
   - all'apertura;
   - quando lo riduci a icona, passi a un'altra app o spegni lo schermo, nel momento scelto in **Blocco con PIN › Quando bloccare**: **Subito** (predefinito), dopo 1, 5 o 15 minuti;
   - quando un'altra finestra resta davanti a Quaderno per almeno 30 secondi;
-  - dopo 5 minuti senza toccarlo.
+  - quando resta aperto ma non usato per più di **10 minuti**, su PC, sito e telefono Android.
 - Scegliere un file da allegare, o la finestra di Google, non fa scattare il blocco, se torni entro 2 minuti.
 - Sulla schermata di blocco puoi usare il tastierino o la tastiera. Dopo 5 tentativi sbagliati bisogna aspettare 30 secondi, poi sempre di più.
 - **PIN dimenticato?**

@@ -4097,9 +4097,10 @@ function addSamples() {
    It keeps curious people out of an unlocked PC or phone; the notes on the device are not encrypted.
    Locks: at opening; when Quaderno goes to the background (minimised, another app, screen off) for the chosen
    time (prefs.pinDelay seconds, 0 = at once); when another window stays in front for at least 30 seconds;
-   after 5 minutes without touching it. The failed-attempts counter belongs to this device. */
+   after 10 minutes open but not used (no touch, click, key or scroll), also when the page was asleep meanwhile.
+   The failed-attempts counter belongs to this device. */
 const PIN_ITER = 150000, PIN_DELAYS = [[0, "Subito"], [60, "Dopo 1 minuto"], [300, "Dopo 5 minuti"], [900, "Dopo 15 minuti"]];
-const PIN_IDLE = 5 * 60000, PIN_BLUR = 30000;
+const PIN_IDLE = 10 * 60000, PIN_BLUR = 30000;
 const b64e = (u8) => btoa(String.fromCharCode(...u8));
 const b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 async function pinHash(pin, salt) {
@@ -4180,7 +4181,12 @@ addEventListener("focus", () => {
   if (Date.now() - t >= Math.max(PIN_BLUR, PIN.delay * 1000)) PIN.lock();
 });
 ["pointerdown", "keydown", "wheel", "touchstart"].forEach((ev) => addEventListener(ev, () => { PIN.lastAct = Date.now(); }, { capture: true, passive: true }));
-setInterval(() => { if (PIN.on && !PIN.locked && !document.hidden && Date.now() - PIN.lastAct > Math.max(PIN_IDLE, PIN.delay * 1000)) PIN.lock(); }, 15000);
+/* Unused for 10 minutes: checked every 15 s, and again whenever the page wakes up (phones pause timers in the background). */
+const pinIdle = () => { if (PIN.on && !PIN.locked && Date.now() - PIN.lastAct >= PIN_IDLE) PIN.lock(); };
+setInterval(pinIdle, 15000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) pinIdle(); });
+addEventListener("focus", pinIdle);
+addEventListener("pageshow", pinIdle);
 document.addEventListener("click", (e) => { if (e.target && e.target.matches && e.target.matches('input[type="file"]')) PIN.grace(); }, true);
 $("#lockPad").addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b && !b.disabled) PIN.key(b.dataset.k); });
 document.addEventListener("keydown", (e) => {
