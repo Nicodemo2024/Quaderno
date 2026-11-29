@@ -373,10 +373,28 @@ function normEvent(ev) {
   return { ...base, allDay: false, date: ymdL(s), endDate: e > s ? ymdL(new Date(e - 1)) : ymdL(s), time: hmL(s), endTime: hmL(e) };
 }
 const Cal = {
-  /* Appointments from day `from` (included) to day `to` (excluded), "YYYY-MM-DD" in local time. */
-  async view(from, to, which) {
+  /* Every calendar of the account: the main one, imported or subscribed ones, birthdays, holidays,
+     including the ones hidden in Outlook (each calendar group is read too, in case a calendar lives only there). */
+  async calendars(which) {
+    const sel = "$select=id,name,hexColor,color,isDefaultCalendar,canEdit,owner&$top=200";
+    const out = new Map();
+    const add = (list, group) => (list || []).forEach((c) => { if (c && c.id && !out.has(c.id)) out.set(c.id, { id: c.id, name: c.name || "Senza nome", color: /^#[0-9a-f]{6}$/i.test(c.hexColor || "") ? c.hexColor : "", main: !!c.isDefaultCalendar, group: group || "", owner: (c.owner && c.owner.address) || "" }); });
+    const j = await calFetch(`${GRAPH}/me/calendars?${sel}`, which);
+    add(j.value, "");
+    try {
+      const g = await calFetch(`${GRAPH}/me/calendarGroups?$select=id,name&$top=50`, which);
+      for (const grp of g.value || []) {
+        try { const cj = await calFetch(`${GRAPH}/me/calendarGroups/${encodeURIComponent(grp.id)}/calendars?${sel}`, which); add(cj.value, grp.name); } catch (e) { if (e && (e.code === "offline" || e.code === "reauth")) throw e; }
+      }
+    } catch (e) { if (e && (e.code === "offline" || e.code === "reauth")) throw e; }
+    return [...out.values()];
+  },
+  /* Appointments from day `from` (included) to day `to` (excluded), "YYYY-MM-DD" in local time.
+     calId: one calendar of the account; without it, the main calendar. */
+  async view(from, to, which, calId) {
     const s = new Date(from + "T00:00:00").toISOString(), e = new Date(to + "T00:00:00").toISOString();
-    let url = `${GRAPH}/me/calendarView?startDateTime=${encodeURIComponent(s)}&endDateTime=${encodeURIComponent(e)}&$select=id,subject,start,end,isAllDay,isCancelled,location,webLink&$orderby=start/dateTime&$top=200`;
+    const base = calId ? `${GRAPH}/me/calendars/${encodeURIComponent(calId)}/calendarView` : `${GRAPH}/me/calendarView`;
+    let url = `${base}?startDateTime=${encodeURIComponent(s)}&endDateTime=${encodeURIComponent(e)}&$select=id,subject,start,end,isAllDay,isCancelled,location,webLink&$orderby=start/dateTime&$top=200`;
     const out = [];
     for (let pages = 0; url && pages < 30; pages++) {
       const j = await calFetch(url, which);

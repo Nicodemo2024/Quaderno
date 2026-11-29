@@ -194,6 +194,11 @@ E al contrario, il **calendario di Outlook** c'è solo qui: la versione su Claud
     - **Collega un altro account…**: Microsoft ti fa scegliere l'account; da quel momento vedi i suoi appuntamenti.
     - **Usa l'account di OneDrive**: torna al calendario dello stesso account delle note.
     - **Scollega**: gli appuntamenti di Outlook spariscono da Quaderno su questo dispositivo (Outlook non viene toccato).
+    - **Scegli i calendari…**: mostra tutti i calendari dell'account, compresi quelli importati, gli abbonamenti (es. festività) e quelli nascosti in Outlook.
+      - Spunta quelli da vedere: ognuno ha il suo colore nel Calendario.
+      - La scelta vale su tutti i dispositivi collegati allo stesso account.
+      - Un calendario che Quaderno non riesce a leggere viene segnalato sotto il titolo, mentre gli altri si vedono lo stesso. Può succedere, per esempio, con un calendario condiviso da un'altra persona.
+      - Lo stesso pulsante è anche nella pagina Calendario.
   - Funziona anche se usi Quaderno **solo su questo dispositivo**, senza OneDrive.
   - Circa una volta al giorno Microsoft chiede di rinnovare l'accesso: Quaderno lo fa da solo; se non ci riesce, nel Calendario compare **Collega il calendario**.
 - **Meteo**: in alto a destra nella Home. La prima volta scegli la città; cliccandolo vedi le previsioni dei prossimi giorni o cambi città. I dati arrivano da Open-Meteo, un servizio gratuito che riceve solo la città scelta.

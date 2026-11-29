@@ -539,6 +539,9 @@ kbd { font-family: var(--f-mono); font-size: 11.5px; background: var(--chip); bo
 
 /* ---------- Outlook appointments (read-only) ---------- */
 .ev.ol { background: var(--ol-bg); color: var(--ol-fg); }
+.ev.ol[style*="--olc"] { box-shadow: inset 3px 0 0 var(--olc); padding-left: 7px; }
+.ol-cal { display: inline-flex; align-items: center; gap: 5px; margin-right: 6px; white-space: nowrap; color: var(--fg); }
+.ol-cal i { width: 9px; height: 9px; border-radius: 3px; flex: none; }
 .ol-ic { color: var(--ol-fg) !important; }
 .ol-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--ol-bg); border: 1px solid var(--ol-fg); vertical-align: -1px; }
 

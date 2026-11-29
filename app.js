@@ -1675,7 +1675,7 @@ function pageCalendar() {
   activeReminders().forEach((n) => { const d = new Date(n.reminder); push(ymd(d), { k: "rem", id: n.id, time: hm(d), title: n.title || "Senza titolo" }); });
   const gStart = ymd(new Date(y, m, 1 - offset)), gEnd = ymd(new Date(y, m, 1 - offset + 42));
   OL.ensure(gStart, gEnd);
-  OL.inRange(gStart, gEnd).forEach((e) => { for (let k = e.date < gStart ? gStart : e.date, n = 0; k <= (e.endDate || e.date) && k < gEnd && n < 42; k = addDays(k, 1), n++) push(k, { k: "ol", id: e.id, time: e.allDay ? "" : e.time, title: e.title }); });
+  OL.inRange(gStart, gEnd).forEach((e) => { for (let k = e.date < gStart ? gStart : e.date, n = 0; k <= (e.endDate || e.date) && k < gEnd && n < 42; k = addDays(k, 1), n++) push(k, { k: "ol", id: e.id, time: e.allDay ? "" : e.time, title: e.title, color: e.color, cal: e.cal }); });
   let cells = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"].map((d) => `<div class="dow">${d}</div>`).join("");
   for (let i = 0; i < 42; i++) {
     const d = new Date(y, m, 1 - offset + i), k = ymd(d);
@@ -1683,7 +1683,7 @@ function pageCalendar() {
     cells += `<div class="day${d.getMonth() !== m ? " out" : ""}${k === t0 ? " today" : ""}" data-day="${k}" tabindex="0" role="button" aria-label="${esc(fLong.format(d))}${items.length ? ", " + items.length + (items.length === 1 ? " elemento" : " elementi") : ""}${S.readOnly ? "" : ". Premi per aggiungere un evento"}"><span class="num">${d.getDate()}</span>${items.slice(0, 3).map((x) => x.k === "rem"
       ? `<button class="ev rem" type="button" data-note="${esc(x.id)}" title="Promemoria ${esc(x.time)}: ${esc(x.title)}">🔔 ${esc(x.time)} ${esc(x.title)}</button>`
       : x.k === "ol"
-      ? `<button class="ev ol" type="button" data-ol="${esc(x.id)}" title="Outlook${x.time ? " " + esc(x.time) : ""}: ${esc(x.title)}">${x.time ? esc(x.time) + " " : ""}${esc(x.title)}</button>`
+      ? `<button class="ev ol" type="button" data-ol="${esc(x.id)}"${OL_HEX.test(x.color || "") ? ` style="--olc:${x.color}"` : ""} title="${esc(x.cal || "Outlook")}${x.time ? " " + esc(x.time) : ""}: ${esc(x.title)}">${x.time ? esc(x.time) + " " : ""}${esc(x.title)}</button>`
       : x.k === "ev"
       ? `<button class="ev" type="button" data-ev="${esc(x.id)}" title="${esc((x.time ? x.time + " " : "") + (x.title || ""))}">${x.time ? esc(x.time) + " " : ""}${esc(x.title || "Evento")}</button>`
       : `<button class="ev task${x.done ? " done" : ""}" type="button" data-task-edit="${esc(x.id)}" title="Attività: ${esc(x.title || "")}">☐ ${esc(x.title || "Attività")}</button>`).join("")}${items.length > 3 ? `<span class="more-ev">+${items.length - 3} altri</span>` : ""}</div>`;
@@ -2048,15 +2048,21 @@ const calWhich = () => (calMode() === "other" ? "other" : "main");
 const calLinked = () => { const m = calMode(); return m === "other" ? true : m === "off" ? false : Store.mode === "cloud" && P().outlook !== false; };
 function calWho() { const a = calWhich() === "other" ? Cloud.CalAuth.account : Store.mode === "cloud" ? Cloud.Auth.account : null; return a ? a.username || a.name || "" : ""; }
 const calKey = () => calWhich() + ":" + ((calWhich() === "other" ? (Cloud.CalAuth.account || {}).id : S.me) || "");
+/* Which calendars of the account to show (prefs.olCals[calKey], synced): none saved = only the main calendar. */
+const OL_HEX = /^#[0-9a-f]{6}$/i;
+const OL_COLORS = ["#2b7de9", "#d4453a", "#2f9e5b", "#c97a12", "#8a52d6", "#0f9aa8", "#c2417f", "#6b7a8f"];
+function calSel() { const m = P().olCals, v = m && m[calKey()]; return Array.isArray(v) && v.length ? v : null; }
+const calSig = () => { const s = calSel(); return s ? s.map((c) => c.id).join(",") : ""; };
 const OL = {
-  events: [], from: "", to: "", at: 0, state: "", busy: false, tried: 0, loaded: false,
+  events: [], from: "", to: "", at: 0, state: "", busy: false, tried: 0, loaded: false, failed: [], sig: "",
   get on() { return Cloud.Auth.configured && calLinked(); },
   async ensure(from, to, force) {
     if (!this.on) return;
     if (!this.loaded) {
       this.loaded = true;
-      try { const c = await idb.get("meta", "outlook"); if (c && Array.isArray(c.events) && c.account === calKey()) { this.events = c.events; this.from = c.from; this.to = c.to; this.at = c.at || 0; } } catch (e) {}
+      try { const c = await idb.get("meta", "outlook"); if (c && Array.isArray(c.events) && c.account === calKey() && (c.sig || "") === calSig()) { this.events = c.events; this.from = c.from; this.to = c.to; this.at = c.at || 0; this.sig = c.sig || ""; } } catch (e) {}
     }
+    if (this.sig !== calSig()) { this.from = this.to = ""; this.at = 0; }
     const covered = this.from && this.from <= from && this.to >= to;
     if (this.busy) return;
     if (!force && covered && this.state === "ok" && Date.now() - this.at < 10 * 60000) return;
@@ -2065,9 +2071,27 @@ const OL = {
     const wf = [from, addDays(t0, -31)].sort()[0], wt = [to, addDays(t0, 92)].sort()[1];
     this.busy = true; this.tried = Date.now();
     try {
-      this.events = await Cloud.Cal.view(wf, wt, calWhich());
-      this.from = wf; this.to = wt; this.at = Date.now(); this.state = "ok";
-      idb.set("meta", "outlook", { events: this.events, from: wf, to: wt, at: this.at, account: calKey() }).catch(() => {});
+      const sel = calSel(), sig = calSig();
+      if (!sel) { this.events = await Cloud.Cal.view(wf, wt, calWhich()); this.failed = []; }
+      else {
+        // Each chosen calendar on its own; one that cannot be read (for example a calendar someone shared) is skipped.
+        const seen = new Map(), failed = [];
+        let lastErr = null;
+        await pool(sel, 3, async (c, i) => {
+          try {
+            const color = OL_HEX.test(c.color || "") ? c.color : OL_COLORS[i % OL_COLORS.length];
+            for (const ev of await Cloud.Cal.view(wf, wt, calWhich(), c.id)) if (!seen.has(ev.id)) seen.set(ev.id, { ...ev, cal: c.name, color });
+          } catch (e) {
+            if (e && (e.code === "offline" || e.code === "reauth")) throw e;
+            lastErr = e; failed.push(c.name);
+          }
+        });
+        if (failed.length === sel.length && lastErr) throw lastErr;
+        this.events = [...seen.values()].sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
+        this.failed = failed;
+      }
+      this.from = wf; this.to = wt; this.at = Date.now(); this.state = "ok"; this.sig = sig;
+      idb.set("meta", "outlook", { events: this.events, from: wf, to: wt, at: this.at, account: calKey(), sig }).catch(() => {});
     } catch (e) {
       const c = e && e.code;
       this.state = c === "cal_consent" ? "consent" : c === "offline" ? "offline" : c === "reauth" ? "reauth" : "error";
@@ -2076,7 +2100,7 @@ const OL = {
     this.busy = false;
     if (S.ready && app.classList.contains("paged") && (S.filter.type === "home" || S.filter.type === "calendar")) renderPage();
   },
-  reset() { this.events = []; this.from = ""; this.to = ""; this.at = 0; this.state = ""; this.tried = 0; this.loaded = true; idb.del("meta", "outlook").catch(() => {}); },
+  reset() { this.events = []; this.from = ""; this.to = ""; this.at = 0; this.state = ""; this.tried = 0; this.loaded = true; this.failed = []; this.sig = ""; idb.del("meta", "outlook").catch(() => {}); },
   /* Appointments touching the days [from, to). */
   inRange(from, to) { return this.on ? this.events.filter((e) => e.date < to && (e.endDate || e.date) >= from) : []; },
 };
@@ -2086,7 +2110,46 @@ function olNote() {
   if (!calLinked()) return `<p class="pg-note">Nessun calendario di Outlook collegato. <button class="link-btn" type="button" data-pg="ol-account">Collega un account Microsoft…</button></p>`;
   if (OL.state === "consent" || OL.state === "reauth") return `<p class="pg-note">Per vedere qui gli appuntamenti di <b>${esc(who || "Outlook")}</b> serve un nuovo accesso a Microsoft: Quaderno chiede solo di <b>leggere</b> il calendario. <button class="btn primary" type="button" data-pg="ol-connect">${ic("i-cal", "ic sm")}Collega il calendario</button> ${acc}</p>`;
   const when = OL.at ? "aggiornato " + relDate(OL.at) : "in caricamento…";
-  return `<p class="pg-note"><span class="ol-dot"></span> Calendario Outlook di <b>${esc(who || "account Microsoft")}</b>, in sola lettura, ${esc(when)}${OL.state === "offline" ? " (sei offline: mostro l'ultima copia)" : OL.state === "error" ? " (l'ultimo aggiornamento non è riuscito)" : ""}. <button class="link-btn" type="button" data-pg="ol-refresh">Aggiorna</button> ${acc}</p>`;
+  const sel = calSel();
+  const cals = sel ? ` Calendari: ${sel.map((c, i) => `<span class="ol-cal"><i style="background:${OL_HEX.test(c.color || "") ? c.color : OL_COLORS[i % OL_COLORS.length]}"></i>${esc(c.name)}</span>`).join(" ")}.` : "";
+  const failed = OL.failed && OL.failed.length ? ` Non riesco a leggere: ${esc(OL.failed.join(", "))}.` : "";
+  return `<p class="pg-note"><span class="ol-dot"></span> Calendario Outlook di <b>${esc(who || "account Microsoft")}</b>, in sola lettura, ${esc(when)}${OL.state === "offline" ? " (sei offline: mostro l'ultima copia)" : OL.state === "error" ? " (l'ultimo aggiornamento non è riuscito)" : ""}.${cals}${failed} <button class="link-btn" type="button" data-pg="ol-cals">Scegli i calendari…</button> <button class="link-btn" type="button" data-pg="ol-refresh">Aggiorna</button> ${acc}</p>`;
+}
+/* Pick which calendars of the linked account appear in Quaderno: also imported, subscribed or hidden ones. */
+async function pickCalendars() {
+  if (!OL.on) { calendarAccount(); return; }
+  toast("Leggo l'elenco dei tuoi calendari…");
+  let list;
+  try { list = await Cloud.Cal.calendars(calWhich()); }
+  catch (e) {
+    const c = e && e.code;
+    toast(c === "offline" ? "Sei offline: non riesco a leggere l'elenco dei calendari." : c === "cal_consent" || c === "reauth" ? "Serve un nuovo accesso a Microsoft: premi «Collega il calendario» nella pagina Calendario." : "Non riesco a leggere l'elenco dei calendari adesso: riprova tra poco.");
+    return;
+  }
+  $("#toast").hidden = true;
+  if (!list.length) { toast("Non trovo calendari in questo account."); return; }
+  list.sort((a, b) => (b.main - a.main) || a.group.localeCompare(b.group, "it") || a.name.localeCompare(b.name, "it"));
+  const cur = calSel(), who = (calWho() || "").toLowerCase();
+  const fields = list.map((c, i) => ({
+    name: "c" + i, type: "checkbox", value: cur ? cur.some((x) => x.id === c.id) : c.main,
+    label: c.name + (c.main ? " (principale)" : "") + (c.group && !/^(i miei calendari|my calendars|calendari)$/i.test(c.group) ? " · " + c.group : "") + (c.owner && who && c.owner.toLowerCase() !== who ? " · di " + c.owner : ""),
+  }));
+  const r = await dialog({
+    title: "Calendari da mostrare",
+    text: `Questi sono tutti i calendari dell'account ${calWho() || "Microsoft"}, compresi quelli importati, gli abbonamenti e quelli nascosti in Outlook. Spunta quelli da vedere nel Calendario e nella Home di Quaderno: li legge soltanto, non li modifica.`,
+    fields, ok: "Mostra questi",
+  });
+  if (!r) return;
+  const chosen = list.filter((c, i) => r.values["c" + i]);
+  if (!chosen.length) { toast("Scegli almeno un calendario. Per non vedere più Outlook usa Account… › Scollega."); return; }
+  const map = { ...(P().olCals || {}) };
+  if (chosen.length === 1 && chosen[0].main) delete map[calKey()];
+  else map[calKey()] = chosen.map((c, i) => ({ id: c.id, name: c.name, color: c.color || OL_COLORS[i % OL_COLORS.length], main: c.main }));
+  setPrefs({ olCals: map });
+  OL.tried = 0; OL.at = 0;
+  renderAll();
+  OL.ensure(todayStr(), addDays(todayStr(), 14), true);
+  toast(chosen.length === 1 ? "Mostro il calendario «" + chosen[0].name + "»" : `Mostro ${chosen.length} calendari di Outlook`);
 }
 /* Connect, switch or disconnect the calendar account (one at a time, on this device). */
 async function calendarAccount() {
@@ -2096,6 +2159,7 @@ async function calendarAccount() {
     : `Collegato a: ${who || "il tuo account"} (lo stesso account di OneDrive).`;
   const extra = [];
   if (linked) extra.push({ label: "Scollega", value: "off", danger: true });
+  if (linked) extra.push({ label: "Scegli i calendari…", value: "cals" });
   if (cloud && (m === "other" || !linked)) extra.push({ label: "Usa l'account di OneDrive", value: "main" });
   const r = await dialog({
     title: "Calendario di Outlook",
@@ -2103,6 +2167,7 @@ async function calendarAccount() {
     ok: linked ? "Collega un altro account…" : "Collega un account…", cancel: "Chiudi", extra,
   });
   if (!r) return;
+  if (r.action === "cals") { pickCalendars(); return; }
   if (r.action === "off") {
     lsSet(CALMODE_KEY, "off"); Cloud.CalAuth.signOut(); OL.reset(); renderAll();
     toast("Calendario scollegato: gli appuntamenti di Outlook non compaiono più su questo dispositivo.");
@@ -2140,7 +2205,7 @@ async function showOutlookEvent(id) {
   const multi = e.endDate && e.endDate !== e.date;
   const when = e.allDay ? (multi ? `Dal ${dueLabel(e.date)} al ${dueLabel(e.endDate)}, tutto il giorno` : `${cap(dueLabel(e.date))}, tutto il giorno`)
     : multi ? `Dal ${dueLabel(e.date)} ${e.time} al ${dueLabel(e.endDate)} ${e.endTime}` : `${cap(dueLabel(e.date))}, ${e.time}–${e.endTime}`;
-  const r = await dialog({ title: e.title, text: when + (e.location ? "\n" + e.location : "") + "\n\nDal tuo calendario Outlook: in Quaderno si può solo vedere.", ok: e.link ? "Apri in Outlook" : "OK", cancel: "Chiudi" });
+  const r = await dialog({ title: e.title, text: when + (e.location ? "\n" + e.location : "") + "\n\nDal calendario Outlook" + (e.cal ? " «" + e.cal + "»" : "") + ": in Quaderno si può solo vedere.", ok: e.link ? "Apri in Outlook" : "OK", cancel: "Chiudi" });
   if (r && e.link) openUrl(e.link);
 }
 async function connectOutlook() {
@@ -3847,6 +3912,7 @@ pagePane.addEventListener("click", (e) => {
     if (d.pg === "wx-set") return chooseCity();
     if (d.pg === "ol-connect") return calWhich() === "other" ? connectCalendar(calWho()) : connectOutlook();
     if (d.pg === "ol-account") return calendarAccount();
+    if (d.pg === "ol-cals") return pickCalendars();
     if (d.pg === "ol-refresh") { OL.state = OL.state === "ok" ? "ok" : ""; OL.ensure(todayStr(), addDays(todayStr(), 14), true); toast("Aggiorno il calendario di Outlook…"); return; }
     if (d.pg === "ol-on") { setPrefs({ outlook: true }); renderPage(true); return; }
     if (d.pg === "wx-menu") return wxMenu(b);
