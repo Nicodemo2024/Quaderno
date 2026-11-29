@@ -1147,7 +1147,7 @@ function agenda(from, days) {
   events().forEach((e) => { if (e.date >= from && e.date < to) out.push({ k: "ev", id: e.id, date: e.date, time: e.time || "", title: e.title }); });
   tasks().forEach((t) => { if (t.due && !t.done && t.due >= from && t.due < to) out.push({ k: "task", id: t.id, date: t.due, time: "", title: t.title }); });
   activeReminders().forEach((n) => { const d = new Date(n.reminder), k = ymd(d); if (k >= from && k < to) out.push({ k: "rem", id: n.id, date: k, time: hm(d), title: n.title || "Senza titolo" }); });
-  OL.inRange(from, to).forEach((e) => out.push({ k: "ol", id: e.id, date: e.date < from ? from : e.date, time: e.allDay ? "" : e.time, title: e.title }));
+  extCal(from, to).forEach((e) => out.push({ k: "ol", id: e.id, date: e.date < from ? from : e.date, time: e.allDay ? "" : e.time, title: e.title }));
   return out.sort((a, b) => (a.date + (a.time || "~")).localeCompare(b.date + (b.time || "~")));
 }
 function noteChecklists() {
@@ -1369,11 +1369,13 @@ function newMenu(anchor) {
 function acctMenu(anchor) {
   const rail = app.classList.contains("rail");
   const cloud = Store.mode === "cloud", acc = Cloud.Auth.account || {};
+  Cloud.GAuth.preload();
   openMenu(anchor, [
     { head: cloud ? (acc.username || S.myName || "Il tuo account Microsoft") : "Solo su questo dispositivo" },
     cloud && { label: "Sincronizza ora", icon: "i-cloud", k: Store.lastSync ? relDate(Store.lastSync) : "", action: () => { Store.needAuth = false; Store.sync(); } },
     cloud && { label: "Apri la cartella in OneDrive", icon: "i-book", action: openDriveFolder },
     Cloud.Auth.configured && { label: "Calendario Outlook…", icon: "i-cal", k: calLinked() ? "collegato" : "scollegato", action: calendarAccount },
+    { label: "Google: Calendar e Drive…", icon: "i-cal", k: GG.on ? "collegato" : Cloud.GAuth.configured ? "scollegato" : "da configurare", action: googleAccount },
     !cloud && { label: "Collega OneDrive…", icon: "i-cloud", action: connectOneDrive },
     "-",
     { label: "Personalizza menu…", icon: "i-gear", disabled: S.readOnly, action: customizeMenu },
@@ -1390,12 +1392,16 @@ function acctMenu(anchor) {
 }
 function advancedMenu(anchor) {
   const cloud = Store.mode === "cloud", ro = S.readOnly;
+  Cloud.GAuth.preload();
   openMenu(anchor, [
     { head: "Avanzate: backup, importazione, esportazione" },
     { label: "Importa da Evernote…", icon: "i-import", disabled: ro, action: startImport },
     { label: "Esporta tutte le note (.md)", icon: "i-download", action: exportAll },
     { label: "Backup completo con immagini e allegati (.json)", icon: "i-save", action: exportBackup },
     { label: "Ripristina da backup…", icon: "i-import", disabled: ro, action: () => $("#backupInput").click() },
+    "-",
+    { label: "Salva il backup su Google Drive", icon: "i-cloud", k: Cloud.GAuth.configured ? "" : "da configurare", action: backupToGoogle },
+    { label: "Ripristina da Google Drive…", icon: "i-import", disabled: ro, action: restoreFromGoogle },
     cloud && "-",
     cloud && { label: P().readable === false ? "Attiva le copie leggibili (.html)" : "Disattiva le copie leggibili (.html)", icon: "i-file", action: () => OD.toggle() },
     cloud && P().readable !== false && { label: "Rigenera tutte le copie leggibili", icon: "i-redo", action: () => OD.syncAll() },
@@ -1525,7 +1531,7 @@ function pageHome() {
   const notesW = `<section class="w wide"><header><h2>${custom || featuredIds().length ? "Note in Home" : "Note recenti"}</h2><span class="acts-h">${hActs}</span></header><div class="mini-box mini-notes${box ? " sized" : ""}" id="miniBox"${boxStyle}>${ro ? "" : `<div class="mini new nw"><button class="nw-main" type="button" data-pg="new-note">${ic("i-plus")}Nuova nota</button><span class="nw-q"><button class="qn-pen" type="button" data-pg="new-sketch" title="Nuova nota a mano: pennino o dito">${ic("i-pen")}Schizzo</button><button class="qn-mic" type="button" data-pg="new-voice" title="Nuova nota vocale">${ic("i-mic")}Vocale</button></span></div>`}${homeNotes.map((n) => tileCard(n, ro)).join("")}</div>${!homeNotes.length ? `<div class="empty-s">${custom ? "Hai tolto tutte le note dalla Home: usa Aggiungi per rimetterne." : "Ancora nessuna nota."}</div>` : ""}${ro ? "" : `<p class="pg-note">Trascina ⠿ per spostare un riquadro, × per toglierlo dalla Home (la nota resta). Per cambiare la misura del riquadro trascinane l'angolo in basso a destra.</p>`}</section>`;
   const open = tasks().filter((x) => !x.done).sort(byDue).slice(0, 7);
   const tasksW = `<section class="w"><header><h2>Attività</h2><button class="link-btn" type="button" data-go="tasks">Apri</button></header>${ro ? "" : `<form class="add-row" data-form="quick-task"><input class="field" name="t" type="text" placeholder="Aggiungi un'attività e premi Invio" autocomplete="off" aria-label="Nuova attività"></form>`}<div class="rows">${open.length ? open.map(taskRow).join("") : `<div class="empty-s">Nessuna attività da fare.</div>`}</div></section>`;
-  OL.ensure(todayStr(), addDays(todayStr(), 14));
+  extEnsure(todayStr(), addDays(todayStr(), 14));
   const up = agenda(todayStr(), 14).slice(0, 7);
   const calW = `<section class="w"><header><h2>Prossimi 14 giorni</h2><button class="link-btn" type="button" data-go="calendar">Calendario</button></header><div class="rows">${up.length ? up.map(agendaRow).join("") : `<div class="empty-s">Niente in programma.${ro ? "" : ` <button class="link-btn" type="button" data-pg="new-event">Aggiungi un evento</button>`}</div>`}</div></section>`;
   const rems = activeReminders().slice(0, 7);
@@ -1674,8 +1680,8 @@ function pageCalendar() {
   tasks().forEach((t) => t.due && push(t.due, { k: "task", ...t }));
   activeReminders().forEach((n) => { const d = new Date(n.reminder); push(ymd(d), { k: "rem", id: n.id, time: hm(d), title: n.title || "Senza titolo" }); });
   const gStart = ymd(new Date(y, m, 1 - offset)), gEnd = ymd(new Date(y, m, 1 - offset + 42));
-  OL.ensure(gStart, gEnd);
-  OL.inRange(gStart, gEnd).forEach((e) => { for (let k = e.date < gStart ? gStart : e.date, n = 0; k <= (e.endDate || e.date) && k < gEnd && n < 42; k = addDays(k, 1), n++) push(k, { k: "ol", id: e.id, time: e.allDay ? "" : e.time, title: e.title, color: e.color, cal: e.cal }); });
+  extEnsure(gStart, gEnd);
+  extCal(gStart, gEnd).forEach((e) => { for (let k = e.date < gStart ? gStart : e.date, n = 0; k <= (e.endDate || e.date) && k < gEnd && n < 42; k = addDays(k, 1), n++) push(k, { k: "ol", id: e.id, time: e.allDay ? "" : e.time, title: e.title, color: e.color, cal: e.cal }); });
   let cells = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"].map((d) => `<div class="dow">${d}</div>`).join("");
   for (let i = 0; i < 42; i++) {
     const d = new Date(y, m, 1 - offset + i), k = ymd(d);
@@ -1691,7 +1697,7 @@ function pageCalendar() {
   const days = new Date(y, m + 1, 0).getDate();
   const ag = agenda(ymd(first), days);
   const acts = `<div class="cal-nav"><button class="btn" type="button" data-cal="today">Oggi</button><button class="icon-btn" type="button" data-cal="prev" aria-label="Mese precedente">${ic("i-back")}</button><button class="icon-btn" type="button" data-cal="next" aria-label="Mese successivo">${ic("i-fwd")}</button>${S.readOnly ? "" : `<button class="btn primary" type="button" data-pg="new-event">${ic("i-plus", "ic sm")}Evento</button>`}</div>`;
-  return pgHead(cap(fMonth.format(first)), acts, "Calendario") + olNote() + `<div class="cal">${cells}</div><section class="w"><header><h2>In questo mese</h2></header><div class="rows">${ag.length ? ag.map(agendaRow).join("") : `<div class="empty-s">Nessun evento o attività con scadenza in questo mese.</div>`}</div></section>`;
+  return pgHead(cap(fMonth.format(first)), acts, "Calendario") + olNote() + ggNote() + `<div class="cal">${cells}</div><section class="w"><header><h2>In questo mese</h2></header><div class="rows">${ag.length ? ag.map(agendaRow).join("") : `<div class="empty-s">Nessun evento o attività con scadenza in questo mese.</div>`}</div></section>`;
 }
 
 function pageFiles() {
@@ -2151,6 +2157,127 @@ async function pickCalendars() {
   OL.ensure(todayStr(), addDays(todayStr(), 14), true);
   toast(chosen.length === 1 ? "Mostro il calendario «" + chosen[0].name + "»" : `Mostro ${chosen.length} calendari di Outlook`);
 }
+/* ---------- Google Calendar (read-only, optional) ----------
+   Shown next to Outlook. Which calendars: prefs.gCals[account] (synced); none saved = the main Google calendar.
+   Whether it is shown at all is per device ("quaderno.gcal"), like the sign-in to Google. */
+const GCAL_KEY = "quaderno.gcal";
+const gKey = () => "g:" + ((Cloud.GAuth.account || {}).username || "").toLowerCase();
+function gSel() { const m = P().gCals, v = m && m[gKey()]; return Array.isArray(v) && v.length ? v : null; }
+const gSig = () => { const s = gSel(); return s ? s.map((c) => c.id).join(",") : ""; };
+const GG = {
+  events: [], from: "", to: "", at: 0, state: "", busy: false, tried: 0, loaded: false, failed: [], sig: "",
+  get on() { return Cloud.GAuth.configured && lsGet(GCAL_KEY) === "on"; },
+  async ensure(from, to, force) {
+    if (!this.on) return;
+    if (!this.loaded) {
+      this.loaded = true;
+      try { const c = await idb.get("meta", "gcal"); if (c && Array.isArray(c.events) && c.account === gKey() && (c.sig || "") === gSig()) Object.assign(this, { events: c.events, from: c.from, to: c.to, at: c.at || 0, sig: c.sig || "" }); } catch (e) {}
+    }
+    if (this.sig !== gSig()) { this.from = this.to = ""; this.at = 0; }
+    const covered = this.from && this.from <= from && this.to >= to;
+    if (this.busy) return;
+    if (!force && covered && this.state === "ok" && Date.now() - this.at < 10 * 60000) return;
+    if (!force && Date.now() - this.tried < 60000) return;
+    const t0 = todayStr(), wf = [from, addDays(t0, -31)].sort()[0], wt = [to, addDays(t0, 92)].sort()[1];
+    this.busy = true; this.tried = Date.now();
+    try {
+      const sel = gSel() || [{ id: "primary", name: "Google", color: "#1a73e8", main: true }], sig = gSig(), seen = new Map(), failed = [];
+      let lastErr = null;
+      await pool(sel, 3, async (c, i) => {
+        try {
+          const color = OL_HEX.test(c.color || "") ? c.color : OL_COLORS[(i + 3) % OL_COLORS.length];
+          for (const ev of await Cloud.GCal.view(wf, wt, c.id)) if (!seen.has(ev.id)) seen.set(ev.id, { ...ev, cal: c.name || "Google", color });
+        } catch (e) {
+          if (e && (e.code === "offline" || e.code === "g_reauth")) throw e;
+          lastErr = e; failed.push(c.name || "Google");
+        }
+      });
+      if (failed.length === sel.length && lastErr) throw lastErr;
+      this.events = [...seen.values()].sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
+      this.failed = failed; this.from = wf; this.to = wt; this.at = Date.now(); this.state = "ok"; this.sig = sig;
+      idb.set("meta", "gcal", { events: this.events, from: wf, to: wt, at: this.at, account: gKey(), sig }).catch(() => {});
+    } catch (e) {
+      const c = e && e.code;
+      this.state = c === "offline" ? "offline" : c === "g_reauth" ? "reauth" : c === "g_denied" ? "consent" : "error";
+    }
+    this.busy = false;
+    if (S.ready && app.classList.contains("paged") && (S.filter.type === "home" || S.filter.type === "calendar")) renderPage();
+  },
+  reset() { this.events = []; this.from = ""; this.to = ""; this.at = 0; this.state = ""; this.tried = 0; this.loaded = true; this.failed = []; this.sig = ""; idb.del("meta", "gcal").catch(() => {}); },
+  inRange(from, to) { return this.on ? this.events.filter((e) => e.date < to && (e.endDate || e.date) >= from) : []; },
+};
+/* Appointments from Outlook and Google together. */
+const extCal = (from, to) => [...OL.inRange(from, to), ...GG.inRange(from, to)];
+function extEnsure(from, to, force) { OL.ensure(from, to, force); GG.ensure(from, to, force); }
+function ggNote() {
+  if (!GG.on) return Cloud.GAuth.configured ? `<p class="pg-note">Usi anche Google Calendar? <button class="link-btn" type="button" data-pg="g-account">Collega Google Calendar…</button></p>` : "";
+  const who = (Cloud.GAuth.account || {}).username || "account Google", acc = `<button class="link-btn" type="button" data-pg="g-account">Account…</button>`;
+  if (GG.state === "reauth" || GG.state === "consent") return `<p class="pg-note"><span class="ol-dot g"></span> Google Calendar di <b>${esc(who)}</b>: Google chiede di rinnovare l'accesso (succede circa ogni ora)${GG.at ? "; intanto vedi la copia di " + esc(relDate(GG.at)) : ""}. <button class="btn primary" type="button" data-pg="g-connect">${ic("i-cal", "ic sm")}Aggiorna Google Calendar</button> ${acc}</p>`;
+  const sel = gSel();
+  const cals = sel ? ` Calendari: ${sel.map((c, i) => `<span class="ol-cal"><i style="background:${OL_HEX.test(c.color || "") ? c.color : OL_COLORS[(i + 3) % OL_COLORS.length]}"></i>${esc(c.name)}</span>`).join(" ")}.` : "";
+  const failed = GG.failed.length ? ` Non riesco a leggere: ${esc(GG.failed.join(", "))}.` : "";
+  const when = GG.at ? "aggiornato " + relDate(GG.at) : "in caricamento…";
+  return `<p class="pg-note"><span class="ol-dot g"></span> Google Calendar di <b>${esc(who)}</b>, in sola lettura, ${esc(when)}${GG.state === "offline" ? " (sei offline: mostro l'ultima copia)" : GG.state === "error" ? " (l'ultimo aggiornamento non è riuscito)" : ""}.${cals}${failed} <button class="link-btn" type="button" data-pg="g-cals">Scegli i calendari…</button> <button class="link-btn" type="button" data-pg="g-refresh">Aggiorna</button> ${acc}</p>`;
+}
+/* From a click: get (or renew) the Google token for the calendar, then show it. */
+async function gConnect() {
+  try { await Cloud.GAuth.token(Cloud.G_SCOPES.cal, true); } catch (e) { gErr(e); return false; }
+  const first = !GG.on;
+  lsSet(GCAL_KEY, "on");
+  if (first) GG.reset(); else { GG.state = ""; GG.tried = 0; }
+  renderAll();
+  GG.ensure(todayStr(), addDays(todayStr(), 14), true);
+  toast(first ? "Google Calendar collegato: " + ((Cloud.GAuth.account || {}).username || "account Google") : "Aggiorno Google Calendar…");
+  return true;
+}
+async function gPickCalendars() {
+  if (!Cloud.GAuth.valid(Cloud.G_SCOPES.cal)) { if (!(await gConnect())) return; }
+  toast("Leggo l'elenco dei tuoi calendari Google…");
+  let list;
+  try { list = await Cloud.GCal.calendars(); } catch (e) { gErr(e, "Non riesco a leggere l'elenco dei calendari Google"); return; }
+  $("#toast").hidden = true;
+  if (!list.length) { toast("Non trovo calendari in questo account Google."); return; }
+  list.sort((a, b) => (b.main - a.main) || (a.hidden - b.hidden) || a.name.localeCompare(b.name, "it"));
+  const cur = gSel();
+  const fields = list.map((c, i) => ({ name: "c" + i, type: "checkbox", value: cur ? cur.some((x) => x.id === c.id) : c.main, label: c.name + (c.main ? " (principale)" : "") + (c.hidden ? " · nascosto in Google" : "") }));
+  const r = await dialog({
+    title: "Calendari Google da mostrare",
+    text: `Questi sono tutti i calendari dell'account ${(Cloud.GAuth.account || {}).username || "Google"}, compresi quelli importati, gli abbonamenti (festività, compleanni) e quelli nascosti. Spunta quelli da vedere in Quaderno: li legge soltanto.`,
+    fields, ok: "Mostra questi",
+  });
+  if (!r) return;
+  const chosen = list.filter((c, i) => r.values["c" + i]);
+  if (!chosen.length) { toast("Scegli almeno un calendario. Per non vedere più Google Calendar usa Account… › Nascondi."); return; }
+  const map = { ...(P().gCals || {}) };
+  if (chosen.length === 1 && chosen[0].main) delete map[gKey()];
+  else map[gKey()] = chosen.map((c, i) => ({ id: c.id, name: c.name, color: c.color || OL_COLORS[(i + 3) % OL_COLORS.length], main: c.main }));
+  setPrefs({ gCals: map });
+  GG.tried = 0; GG.at = 0;
+  renderAll();
+  GG.ensure(todayStr(), addDays(todayStr(), 14), true);
+  toast(chosen.length === 1 ? "Mostro il calendario Google «" + chosen[0].name + "»" : `Mostro ${chosen.length} calendari Google`);
+}
+async function googleAccount() {
+  if (!Cloud.GAuth.configured) {
+    await dialog({ title: "Google Calendar e Google Drive", text: "Per collegare Google serve prima un «ID client» di Google: è gratuito e si crea una volta sola.\n\nI passaggi sono nel file LEGGIMI.md, sezione «Google». L'ID va scritto in config.js; poi ricarica config.js su GitHub e ricostruisci Quaderno.exe.", ok: "OK", cancel: "Chiudi" });
+    return;
+  }
+  Cloud.GAuth.preload();
+  const who = (Cloud.GAuth.account || {}).username, on = GG.on, extra = [];
+  if (on) extra.push({ label: "Scegli i calendari…", value: "cals" });
+  if (on) extra.push({ label: "Nascondi il calendario", value: "off" });
+  if (who) extra.push({ label: "Scollega Google", value: "signout", danger: true });
+  const r = await dialog({
+    title: "Google: Calendar e Drive",
+    text: (who ? `Collegato a: ${who}.` : "Nessun account Google collegato su questo dispositivo.") + "\n\n• Google Calendar: gli appuntamenti compaiono nel Calendario e nella Home, in sola lettura, accanto a quelli di Outlook.\n• Google Drive: nel menu Avanzate puoi salvare lì il backup completo e ripristinarlo.\n\nGoogle chiede di rinnovare l'accesso circa ogni ora: basta un clic su «Aggiorna Google Calendar».",
+    ok: on ? "Aggiorna il calendario" : "Mostra Google Calendar", cancel: "Chiudi", extra,
+  });
+  if (!r) return;
+  if (r.action === "cals") return gPickCalendars();
+  if (r.action === "off") { lsSet(GCAL_KEY, ""); GG.reset(); renderAll(); toast("Google Calendar nascosto su questo dispositivo."); return; }
+  if (r.action === "signout") { Cloud.GAuth.signOut(); lsSet(GCAL_KEY, ""); GG.reset(); renderAll(); toast("Google scollegato da questo dispositivo."); return; }
+  gConnect();
+}
 /* Connect, switch or disconnect the calendar account (one at a time, on this device). */
 async function calendarAccount() {
   const m = calMode(), cloud = Store.mode === "cloud", linked = calLinked(), who = calWho();
@@ -2200,12 +2327,12 @@ function trySilentCal() {
   Cloud.CalAuth.signIn({ silent: true, hint: acc.username }).catch(() => {});
 }
 async function showOutlookEvent(id) {
-  const e = OL.events.find((x) => x.id === id);
+  const e = OL.events.find((x) => x.id === id) || GG.events.find((x) => x.id === id);
   if (!e) return;
   const multi = e.endDate && e.endDate !== e.date;
   const when = e.allDay ? (multi ? `Dal ${dueLabel(e.date)} al ${dueLabel(e.endDate)}, tutto il giorno` : `${cap(dueLabel(e.date))}, tutto il giorno`)
     : multi ? `Dal ${dueLabel(e.date)} ${e.time} al ${dueLabel(e.endDate)} ${e.endTime}` : `${cap(dueLabel(e.date))}, ${e.time}–${e.endTime}`;
-  const r = await dialog({ title: e.title, text: when + (e.location ? "\n" + e.location : "") + "\n\nDal calendario Outlook" + (e.cal ? " «" + e.cal + "»" : "") + ": in Quaderno si può solo vedere.", ok: e.link ? "Apri in Outlook" : "OK", cancel: "Chiudi" });
+  const r = await dialog({ title: e.title, text: when + (e.location ? "\n" + e.location : "") + "\n\nDal calendario " + (e.src === "google" ? "Google" : "Outlook") + (e.cal ? " «" + e.cal + "»" : "") + ": in Quaderno si può solo vedere.", ok: e.link ? (e.src === "google" ? "Apri in Google Calendar" : "Apri in Outlook") : "OK", cancel: "Chiudi" });
   if (r && e.link) openUrl(e.link);
 }
 async function connectOutlook() {
@@ -3255,9 +3382,23 @@ async function exportAll() {
 
 /* ---------- full backup (.json) ---------- */
 const BACKUP_KINDS = new Set(["note", "notebook", "task", "event", "space", "prefs"]);
+function backupMsg(head, ok, missing) {
+  let msg = head + (ok ? ` con ${ok === 1 ? "1 tra immagini e allegati" : ok + " tra immagini e allegati"}` : "");
+  if (missing) msg += ` · ${missing === 1 ? "1 file non trovato" : missing + " file non trovati"}: forse non ${missing === 1 ? "è" : "sono"} ancora arrivat${missing === 1 ? "o" : "i"} da un altro dispositivo`;
+  return msg;
+}
 async function exportBackup() {
   flushEditor();
   if (!Store.downloads) { toast("Il backup non è disponibile in questa vista."); return; }
+  const b = await buildBackup();
+  try {
+    await Store.downloads.save({ filename: "Quaderno backup " + todayStr() + ".json", data: b.blob });
+    toast(backupMsg("Backup salvato", b.ok, b.missing));
+  }
+  catch (e) { if (e && e.code !== "dismissed" && e.code !== "declined") toast("Backup non riuscito."); }
+}
+/* The whole Quaderno in one .json: every record, plus every image and attachment as base64. */
+async function buildBackup() {
   const items = {};
   for (const [id, d] of S.items) { if (!d || !BACKUP_KINDS.has(d.kind)) continue; const c = { ...d }; delete c._shared; items[id] = c; }
   // Every image and attachment of every note (trash included) travels inside the backup, as base64.
@@ -3275,13 +3416,49 @@ async function exportBackup() {
     first = false; ok++;
   });
   parts.push("}}");
+  return { blob: new Blob(parts, { type: "application/json" }), ok, missing };
+}
+
+/* ---------- Google Drive: the same full backup, saved in and restored from the user's Google Drive ---------- */
+function gErr(e, what) {
+  const c = e && e.code;
+  if (c === "dismissed") return toast("Accesso a Google annullato.");
+  if (c === "g_popup") return toast("Il browser ha bloccato la finestra di Google: consenti le finestre pop-up per questo sito e riprova.");
+  if (c === "g_denied") return toast("Google non ha dato il permesso richiesto: riprova e, nella finestra di Google, lascia spuntato l'accesso.");
+  if (c === "g_reauth") return toast("L'accesso a Google è scaduto: riprova, Google lo rinnova con un clic.");
+  if (c === "offline") return toast("Sei offline, oppure Google non è raggiungibile.");
+  if (c === "g_config") return googleAccount();
+  toast((what || "Google non ha risposto") + ": riprova tra poco.");
+}
+async function backupToGoogle() {
+  if (!Cloud.GAuth.configured) { googleAccount(); return; }
+  try { await Cloud.GAuth.token(Cloud.G_SCOPES.drive, true); } catch (e) { gErr(e); return; }
+  flushEditor();
+  const b = await buildBackup(), now = new Date();
+  toast("Carico il backup su Google Drive…");
   try {
-    await Store.downloads.save({ filename: "Quaderno backup " + todayStr() + ".json", data: new Blob(parts, { type: "application/json" }) });
-    let msg = "Backup salvato" + (ok ? ` con ${ok === 1 ? "1 tra immagini e allegati" : ok + " tra immagini e allegati"}` : "");
-    if (missing) msg += ` · ${missing === 1 ? "1 file non trovato" : missing + " file non trovati"}: forse non ${missing === 1 ? "è" : "sono"} ancora arrivat${missing === 1 ? "o" : "i"} da un altro dispositivo`;
-    toast(msg);
-  }
-  catch (e) { if (e && e.code !== "dismissed" && e.code !== "declined") toast("Backup non riuscito."); }
+    await Cloud.GDrive.upload(`Quaderno backup ${todayStr()} ${hm(now).replace(":", ".")}.json`, b.blob, (p) => toast(`Carico il backup su Google Drive: ${Math.round(p * 100)}%`));
+    toast(backupMsg("Backup salvato su Google Drive, nella cartella «Quaderno backup»", b.ok, b.missing));
+  } catch (e) { gErr(e, "Non riesco a salvare il backup su Google Drive"); }
+}
+async function restoreFromGoogle() {
+  if (S.readOnly) return;
+  if (!Cloud.GAuth.configured) { googleAccount(); return; }
+  try { await Cloud.GAuth.token(Cloud.G_SCOPES.drive, true); } catch (e) { gErr(e); return; }
+  let list;
+  try { list = await Cloud.GDrive.list(); } catch (e) { gErr(e, "Non riesco a leggere i backup su Google Drive"); return; }
+  if (!list.length) { toast("Su Google Drive non c'è ancora nessun backup di Quaderno (cartella «Quaderno backup»)."); return; }
+  const r = await dialog({
+    title: "Ripristina da Google Drive",
+    text: "Questi sono i backup di Quaderno nella cartella «Quaderno backup» del tuo Google Drive, dal più recente. Prima di cambiare qualcosa ti chiederò conferma.",
+    fields: [{ name: "id", label: "Backup", type: "select", value: list[0].id, options: list.map((f) => ({ value: f.id, label: f.name.replace(/\.json$/i, "") + (f.size ? " · " + fmtSize(f.size) : "") })) }],
+    ok: "Scarica e continua",
+  });
+  if (!r) return;
+  toast("Scarico il backup da Google Drive…");
+  let blob;
+  try { blob = await Cloud.GDrive.download(r.values.id); } catch (e) { gErr(e, "Non riesco a scaricare il backup da Google Drive"); return; }
+  importBackup(blob);
 }
 /* The files/… paths that the notes among these items use (images and attachments). */
 function backupPaths(list) {
@@ -3913,6 +4090,10 @@ pagePane.addEventListener("click", (e) => {
     if (d.pg === "ol-connect") return calWhich() === "other" ? connectCalendar(calWho()) : connectOutlook();
     if (d.pg === "ol-account") return calendarAccount();
     if (d.pg === "ol-cals") return pickCalendars();
+    if (d.pg === "g-connect") return gConnect();
+    if (d.pg === "g-cals") return gPickCalendars();
+    if (d.pg === "g-account") return googleAccount();
+    if (d.pg === "g-refresh") { if (!Cloud.GAuth.valid(Cloud.G_SCOPES.cal)) return gConnect(); GG.tried = 0; GG.ensure(todayStr(), addDays(todayStr(), 14), true); toast("Aggiorno Google Calendar…"); return; }
     if (d.pg === "ol-refresh") { OL.state = OL.state === "ok" ? "ok" : ""; OL.ensure(todayStr(), addDays(todayStr(), 14), true); toast("Aggiorno il calendario di Outlook…"); return; }
     if (d.pg === "ol-on") { setPrefs({ outlook: true }); renderPage(true); return; }
     if (d.pg === "wx-menu") return wxMenu(b);
@@ -4225,6 +4406,7 @@ setInterval(checkReminders, 30000);
 setTimeout(checkReminders, 4000);
 try { document.execCommand("defaultParagraphSeparator", false, "p"); document.execCommand("styleWithCSS", false, false); } catch (e) {}
 updateImageTool();
+if (GG.on) Cloud.GAuth.preload();
 injectPalettes();
 WX.load();
 applyPalette(PALETTES[lsGet("quaderno.palette")] ? lsGet("quaderno.palette") : ""); // last colours used on this device, until the notes load
