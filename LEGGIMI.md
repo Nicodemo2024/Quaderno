@@ -248,6 +248,30 @@ E al contrario, il **calendario di Outlook** c'è solo qui: la versione su Claud
 - La prima volta il PC o il telefono chiede il permesso di usare il microfono.
 - La registrazione (fino a 15 minuti) è un allegato come gli altri: sta sul dispositivo e in OneDrive (cartella `files`). Nella nota compare come "🎤 Nota vocale · durata": un clic la fa ascoltare. Nelle copie leggibili `.html` c'è il lettore audio.
 
+## Sottoattività
+
+- Nella pagina **Attività**, il **+** accanto a un'attività aggiunge una sottoattività. Le sottoattività compaiono sotto l'attività, ognuna con la sua casella.
+- Un clic sul nome di una sottoattività la rinomina o la elimina.
+- Accanto all'attività c'è il conto, per esempio **1/3** (fatte su totali). Nella Home si vede solo il conto.
+- Quando spunti l'ultima sottoattività, l'attività diventa fatta. Se ne togli la spunta, l'attività torna da fare.
+- Spuntare l'attività la segna fatta insieme a tutte le sue sottoattività.
+- Anche aprendo l'attività (clic sul nome) si vedono e si spuntano le sottoattività, e c'è **Aggiungi sottoattività…**.
+
+## Condividere una nota
+
+Il pulsante **Condividi** in alto nella nota manda anche **immagini, schizzi e note vocali**, non solo il testo:
+- **Condividi con…** apre il pannello di condivisione del PC o del telefono (WhatsApp, Outlook, Gmail, Telegram…) con il testo e i file della nota. Se il pannello chiede un altro tocco, compare "Pronto da condividere": tocca **Condividi**.
+- **Invia per email**: con immagini o audio usa lo stesso pannello, così i file vanno come allegati. Dove il pannello non c'è, si apre l'email con il testo e la nota viene scaricata come pagina `.html` da allegare.
+- **Copia testo e immagini**: incollando in un'email, in Word o in una chat arrivano anche le immagini. L'audio non si può copiare.
+- **Scarica come pagina (.html)**: un unico file con testo, immagini e lettore audio, da allegare dove vuoi.
+
+Il menu dell'app e i menu a comparsa usano dal 29 novembre 2026 un carattere un po' più grande.
+
+## Info
+
+In fondo al menu a sinistra, sopra lo stato del salvataggio, c'è **Info**. Mostra la versione, la data di rilascio e lo sviluppatore (Nicodemo Lozan).
+La versione si legge da sola dal codice `?v=` di `app.js` in `index.html`: basta aggiornare quel codice a ogni rilascio. Per esempio `?v=20261129k` diventa la versione 2026.11.29k del 29 novembre 2026.
+
 ## Calendario di Outlook e meteo
 
 - **Calendario di Outlook**: con l'accesso Microsoft, gli appuntamenti del tuo calendario Outlook compaiono nel Calendario e nella Home di Quaderno, in sola lettura: Quaderno non li modifica. Gli eventi che crei in Quaderno restano in Quaderno.
@@ -273,8 +297,9 @@ E al contrario, il **calendario di Outlook** c'è solo qui: la versione su Claud
   - esporta tutte le note (.md);
   - con OneDrive, le copie leggibili (.html).
 - **Fascia in alto**: una foto di un paesaggio naturale scelta a caso a ogni apertura, con la data, il saluto (Buongiorno, Buon pomeriggio, Buonasera), il nome dell'account e il meteo. Il pulsante con l'immagine in basso a destra della fascia cambia foto. Le foto arrivano da picsum.photos (foto libere di Unsplash). Se non sono raggiungibili, per esempio offline, compare un paesaggio disegnato con i colori dell'ora del giorno.
+- **Note in Home come agende**: ogni anteprima è disegnata come una piccola agenda chiusa, vista in 3D, con copertina colorata, dorso cucito, elastico e il blocco delle pagine sui bordi. Il testo della nota sta sull'etichetta della copertina. Ogni nota tiene sempre lo stesso colore; due agende vicine non hanno mai lo stesso colore. Passandoci sopra con il mouse l'agenda si raddrizza; un clic apre la nota.
 - **Note in evidenza**: in ogni nota, la **casetta** nella barra in alto (o ⋯ › **Metti in evidenza nella Home**) mette la nota in cima alla Home.
-  - La nota ha un bordo colorato e l'etichetta "In evidenza".
+  - L'agenda ha un bordo colorato, un segnalibro a nastro e l'etichetta "In evidenza".
   - Ritoccando la casetta, o con la × sul riquadro, la nota torna normale. Resta comunque in Note.
   - La scelta vale su tutti i dispositivi.
 - **Notizie**: in fondo alla Home scorrono i titoli di Google News Italia; passandoci sopra con il mouse si fermano, un clic apre la notizia. Google News non si può leggere direttamente da una pagina web, quindi i titoli passano dal servizio gratuito rss2json.com, che riceve solo l'indirizzo pubblico di Google News. Si aggiornano ogni 15 minuti; offline resta l'ultima copia.

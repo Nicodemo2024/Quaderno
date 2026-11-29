@@ -109,7 +109,7 @@ function dialog({ title, text = "", fields = [], ok = "OK", danger = false, extr
     fields.forEach((f, i) => { if (f.type === "select") $("#mf" + i).value = f.value ?? ""; });
     ex.innerHTML = extra.map((e, i) => `<button type="button" class="btn${e.danger ? " danger-o" : ""}" data-x="${i}">${esc(e.label)}</button>`).join("");
     okBtn.textContent = ok; okBtn.className = "btn " + (danger ? "danger" : "primary");
-    $("#modalCancel").textContent = cancel;
+    $("#modalCancel").textContent = cancel || ""; $("#modalCancel").hidden = cancel === null;
     root.hidden = false;
     setTimeout(() => { const first = box.querySelector("input:not([type=checkbox]),select"); if (first) { first.focus(); if (first.select && first.type !== "date" && first.type !== "time") first.select(); } else okBtn.focus(); }, 0);
     const values = () => Object.fromEntries(fields.map((f, i) => { const el = $("#mf" + i); return [f.name, f.type === "checkbox" ? el.checked : el.value]; }));
@@ -1098,8 +1098,50 @@ function addTask({ title, due = "", noteId = "" }) {
 function toggleTask(id) {
   const t = S.items.get(id);
   if (!t || S.readOnly) return;
-  Store.put(id, { ...t, done: !t.done, doneAt: t.done ? null : Date.now(), updatedAt: Date.now() });
+  const done = !t.done, subs = subsOf(t);
+  // Completing a task completes its sub-tasks too; reopening it leaves them as they are.
+  Store.put(id, { ...t, done, doneAt: done ? Date.now() : null, ...(done && subs.length ? { subs: subs.map((s) => ({ ...s, done: true })) } : {}), updatedAt: Date.now() });
   renderAll(true);
+}
+/* ---------- sub-tasks: they live inside their task, t.subs = [{ id, title, done }] ---------- */
+const SUB_MAX = 50;
+const subsOf = (t) => (t && Array.isArray(t.subs) ? t.subs.filter((s) => s && s.id) : []);
+const subCount = (t) => { const s = subsOf(t); return s.length ? s.filter((x) => x.done).length + "/" + s.length : ""; };
+function putSubs(id, subs, fromSub) {
+  const t = S.items.get(id);
+  if (!t || S.readOnly) return false;
+  let done = !!t.done, msg = "";
+  if (fromSub && subs.length && subs.every((s) => s.done) && !done) { done = true; msg = "Tutte le sottoattività sono fatte: attività completata"; }
+  else if (done && subs.some((s) => !s.done)) done = false;
+  Store.put(id, { ...t, subs, done, doneAt: done ? t.doneAt || Date.now() : null, updatedAt: Date.now() });
+  renderAll(true);
+  if (msg) toast(msg);
+  return !!msg;
+}
+function toggleSub(id, sid) {
+  const t = S.items.get(id);
+  if (!t) return;
+  putSubs(id, subsOf(t).map((s) => (s.id === sid ? { ...s, done: !s.done } : s)), true);
+}
+async function addSub(id) {
+  const t = S.items.get(id);
+  if (!t || S.readOnly) return;
+  if (subsOf(t).length >= SUB_MAX) { toast("Un'attività può avere al massimo " + SUB_MAX + " sottoattività."); return; }
+  const title = await ask({ title: "Nuova sottoattività", text: "Fa parte di: " + (t.title || "Senza titolo"), input: "", ok: "Aggiungi" });
+  if (!title || !title.trim()) return;
+  const cur = S.items.get(id) || t;
+  putSubs(id, [...subsOf(cur), { id: newId("s"), title: title.trim().slice(0, 300), done: false }]);
+  toast("Sottoattività aggiunta");
+}
+async function editSub(id, sid) {
+  const t = S.items.get(id), s = subsOf(t).find((x) => x.id === sid);
+  if (!t || !s) return;
+  if (S.readOnly) { toast("Sola lettura: non puoi modificare le attività."); return; }
+  const r = await dialog({ title: "Sottoattività", text: "Fa parte di: " + (t.title || "Senza titolo"), fields: [{ name: "title", label: "Titolo", value: s.title }, { name: "done", label: "Fatta", type: "checkbox", value: !!s.done }], ok: "Salva", extra: [{ label: "Elimina", value: "del", danger: true }] });
+  if (!r) return;
+  const cur = subsOf(S.items.get(id));
+  if (r.action === "del") { if (!putSubs(id, cur.filter((x) => x.id !== sid), true)) toast("Sottoattività eliminata"); return; }
+  putSubs(id, cur.map((x) => (x.id === sid ? { ...x, title: r.values.title.trim().slice(0, 300) || x.title, done: r.values.done } : x)), r.values.done !== !!s.done);
 }
 async function newTaskDialog(noteId = "", due = "") {
   if (S.readOnly) return;
@@ -1114,12 +1156,17 @@ async function editTask(id) {
   const t = S.items.get(id);
   if (!t) return;
   if (S.readOnly) { toast("Sola lettura: non puoi modificare le attività."); return; }
-  const r = await dialog({ title: "Attività", fields: [{ name: "title", label: "Titolo", value: t.title }, { name: "due", label: "Scadenza", type: "date", value: t.due || "" }, { name: "noteId", label: "Nota collegata", type: "select", value: S.items.get(t.noteId) ? t.noteId : "", options: noteOptions() }, { name: "done", label: "Completata", type: "checkbox", value: !!t.done }], ok: "Salva", extra: [{ label: "Elimina", value: "del", danger: true }] });
+  const subs = subsOf(t);
+  const subFields = subs.map((s) => ({ name: "s_" + s.id, label: "Sottoattività: " + s.title, type: "checkbox", value: !!s.done }));
+  const r = await dialog({ title: "Attività", fields: [{ name: "title", label: "Titolo", value: t.title }, { name: "due", label: "Scadenza", type: "date", value: t.due || "" }, { name: "noteId", label: "Nota collegata", type: "select", value: S.items.get(t.noteId) ? t.noteId : "", options: noteOptions() }, { name: "done", label: "Completata", type: "checkbox", value: !!t.done }, ...subFields], ok: "Salva", extra: [{ label: "Aggiungi sottoattività…", value: "sub" }, { label: "Elimina", value: "del", danger: true }] });
   if (!r) return;
-  if (r.action === "del") { Store.remove(id); renderAll(true); toast("Attività eliminata"); return; }
+  if (r.action === "del") { Store.remove(id); renderAll(true); toast(subs.length ? "Attività eliminata, con le sue sottoattività" : "Attività eliminata"); return; }
   const v = r.values;
-  Store.put(id, { ...t, title: v.title.trim() || t.title, due: v.due, noteId: v.noteId, done: v.done, doneAt: v.done ? t.doneAt || Date.now() : null, updatedAt: Date.now() });
+  let newSubs = subs.map((s) => ({ ...s, done: !!v["s_" + s.id] }));
+  if (v.done && !t.done) newSubs = newSubs.map((s) => ({ ...s, done: true }));
+  Store.put(id, { ...t, title: v.title.trim() || t.title, due: v.due, noteId: v.noteId, done: v.done, doneAt: v.done ? t.doneAt || Date.now() : null, ...(subs.length ? { subs: newSubs } : {}), updatedAt: Date.now() });
   renderAll(true);
+  if (r.action === "sub") addSub(id);
 }
 function addEvent({ title, date, time = "", noteId = "" }) {
   if (S.readOnly || !title || !date) return;
@@ -1533,9 +1580,12 @@ function miniCard(n) {
   const p = parsed(n.id, n.html), pa = paperAttrs(n);
   return `<button class="mini${pa.cls}"${pa.attr} type="button" data-note="${esc(n.id)}"><b>${esc(n.title || "Senza titolo")}</b><span>${esc(p.text.slice(0, 160)) || emptySnip(p)}</span><small>${esc(relDate(n.updatedAt))}${containerName(n) ? " · " + esc(containerName(n)) : ""}</small></button>`;
 }
-function taskRow(t) {
-  const n = t.noteId && S.items.get(t.noteId);
-  return `<div class="row-i${t.done ? " done" : ""}"><button class="chk${t.done ? " on" : ""}" type="button" data-task-toggle="${esc(t.id)}" aria-pressed="${!!t.done}" aria-label="${t.done ? "Segna da fare" : "Segna come fatta"}: ${esc(t.title)}"${S.readOnly ? " disabled" : ""}></button><button class="grow" type="button" data-task-edit="${esc(t.id)}" title="Modifica">${esc(t.title || "Senza titolo")}</button>${n && n.kind === "note" ? `<button class="link-btn" type="button" data-note="${esc(t.noteId)}" title="Apri “${esc(n.title || "Senza titolo")}”">${ic("i-notes", "ic sm")}</button>` : ""}${t.due ? `<span class="due${dueClass(t.due, t.done)}">${esc(dueLabel(t.due))}</span>` : ""}</div>`;
+/* full: the Attività page, with the sub-tasks listed under the task and a + to add one. Elsewhere only the "2/3" count. */
+function taskRow(t, full) {
+  const n = t.noteId && S.items.get(t.noteId), ro = S.readOnly, subs = subsOf(t), cnt = subCount(t);
+  const row = `<div class="row-i${t.done ? " done" : ""}${full && subs.length ? " has-subs" : ""}"><button class="chk${t.done ? " on" : ""}" type="button" data-task-toggle="${esc(t.id)}" aria-pressed="${!!t.done}" aria-label="${t.done ? "Segna da fare" : "Segna come fatta"}: ${esc(t.title)}"${ro ? " disabled" : ""}></button><button class="grow" type="button" data-task-edit="${esc(t.id)}" title="Modifica">${esc(t.title || "Senza titolo")}</button>${cnt ? `<span class="sub-n" title="Sottoattività fatte">${cnt}</span>` : ""}${full && !ro && !t.done ? `<button class="link-btn sub-add" type="button" data-sub-add="${esc(t.id)}" title="Aggiungi una sottoattività" aria-label="Aggiungi una sottoattività a: ${esc(t.title)}">${ic("i-plus", "ic sm")}</button>` : ""}${n && n.kind === "note" ? `<button class="link-btn" type="button" data-note="${esc(t.noteId)}" title="Apri “${esc(n.title || "Senza titolo")}”">${ic("i-notes", "ic sm")}</button>` : ""}${t.due ? `<span class="due${dueClass(t.due, t.done)}">${esc(dueLabel(t.due))}</span>` : ""}</div>`;
+  if (!full || !subs.length) return row;
+  return row + `<div class="subs" role="group" aria-label="Sottoattività di ${esc(t.title)}">${subs.map((s) => `<div class="row-i sub${s.done ? " done" : ""}"><button class="chk${s.done ? " on" : ""}" type="button" data-sub-toggle="${esc(t.id)}|${esc(s.id)}" aria-pressed="${!!s.done}" aria-label="${s.done ? "Segna da fare" : "Segna come fatta"}: ${esc(s.title)}"${ro ? " disabled" : ""}></button><button class="grow" type="button" data-sub-edit="${esc(t.id)}|${esc(s.id)}" title="Modifica">${esc(s.title || "Senza titolo")}</button></div>`).join("")}</div>`;
 }
 function agendaRow(x) {
   const attr = x.k === "ev" ? `data-ev="${esc(x.id)}"` : x.k === "ol" ? `data-ol="${esc(x.id)}"` : x.k === "rem" ? `data-note="${esc(x.id)}"` : `data-task-edit="${esc(x.id)}"`;
@@ -1553,9 +1603,9 @@ function pageHome() {
     + (!ro && custom ? `<button class="link-btn" type="button" data-pg="home-reset" title="Torna a mostrare le note modificate più di recente">Più recenti</button>` : "")
     + (!ro && box ? `<button class="link-btn" type="button" data-pg="home-autosize" title="Torna alla misura automatica">Misura automatica</button>` : "")
     + `<button class="link-btn" type="button" data-go="all">Vedi tutte</button>`;
-  const notesW = `<section class="w wide"><header><h2>${custom || featuredIds().length ? "Note in Home" : "Note recenti"}</h2><span class="acts-h">${hActs}</span></header><div class="mini-box mini-notes${box ? " sized" : ""}" id="miniBox"${boxStyle}>${ro ? "" : `<div class="mini new nw"><button class="nw-main" type="button" data-pg="new-note">${ic("i-plus")}Nuova nota</button><span class="nw-q"><button class="qn-pen" type="button" data-pg="new-sketch" title="Nuova nota a mano: pennino o dito">${ic("i-pen")}Schizzo</button><button class="qn-mic" type="button" data-pg="new-voice" title="Nuova nota vocale">${ic("i-mic")}Vocale</button></span></div>`}${homeNotes.map((n) => tileCard(n, ro)).join("")}</div>${!homeNotes.length ? `<div class="empty-s">${custom ? "Hai tolto tutte le note dalla Home: usa Aggiungi per rimetterne." : "Ancora nessuna nota."}</div>` : ""}${ro ? "" : `<p class="pg-note">Trascina ⠿ per spostare un riquadro, × per toglierlo dalla Home (la nota resta). Per cambiare la misura del riquadro trascinane l'angolo in basso a destra.</p>`}</section>`;
+  const notesW = `<section class="w wide"><header><h2>${custom || featuredIds().length ? "Note in Home" : "Note recenti"}</h2><span class="acts-h">${hActs}</span></header><div class="mini-box mini-notes${box ? " sized" : ""}" id="miniBox"${boxStyle}>${ro ? "" : `<div class="mini new nw"><button class="nw-main" type="button" data-pg="new-note">${ic("i-plus")}Nuova nota</button><span class="nw-q"><button class="qn-pen" type="button" data-pg="new-sketch" title="Nuova nota a mano: pennino o dito">${ic("i-pen")}Schizzo</button><button class="qn-mic" type="button" data-pg="new-voice" title="Nuova nota vocale">${ic("i-mic")}Vocale</button></span></div>`}${agCovers(homeNotes).map((n, i, a) => tileCard(n, ro, a.cv[i])).join("")}</div>${!homeNotes.length ? `<div class="empty-s">${custom ? "Hai tolto tutte le note dalla Home: usa Aggiungi per rimetterne." : "Ancora nessuna nota."}</div>` : ""}${ro ? "" : `<p class="pg-note">Trascina ⠿ per spostare un riquadro, × per toglierlo dalla Home (la nota resta). Per cambiare la misura del riquadro trascinane l'angolo in basso a destra.</p>`}</section>`;
   const open = tasks().filter((x) => !x.done).sort(byDue).slice(0, 7);
-  const tasksW = `<section class="w"><header><h2>Attività</h2><button class="link-btn" type="button" data-go="tasks">Apri</button></header>${ro ? "" : `<form class="add-row" data-form="quick-task"><input class="field" name="t" type="text" placeholder="Aggiungi un'attività e premi Invio" autocomplete="off" aria-label="Nuova attività"></form>`}<div class="rows">${open.length ? open.map(taskRow).join("") : `<div class="empty-s">Nessuna attività da fare.</div>`}</div></section>`;
+  const tasksW = `<section class="w"><header><h2>Attività</h2><button class="link-btn" type="button" data-go="tasks">Apri</button></header>${ro ? "" : `<form class="add-row" data-form="quick-task"><input class="field" name="t" type="text" placeholder="Aggiungi un'attività e premi Invio" autocomplete="off" aria-label="Nuova attività"></form>`}<div class="rows">${open.length ? open.map((x) => taskRow(x)).join("") : `<div class="empty-s">Nessuna attività da fare.</div>`}</div></section>`;
   extEnsure(todayStr(), addDays(todayStr(), 14));
   const up = agenda(todayStr(), 14).slice(0, 7);
   const calW = `<section class="w"><header><h2>Prossimi 14 giorni</h2><button class="link-btn" type="button" data-go="calendar">Calendario</button></header><div class="rows">${up.length ? up.map(agendaRow).join("") : `<div class="empty-s">Niente in programma.${ro ? "" : ` <button class="link-btn" type="button" data-pg="new-event">Aggiungi un evento</button>`}</div>`}</div></section>`;
@@ -1681,9 +1731,9 @@ function pageTasks() {
   let h = pgHead("Attività", "", open.length === 1 ? "1 da fare" : open.length + " da fare");
   if (!ro) h += `<form class="add-row" data-form="task"><input class="field" name="t" type="text" placeholder="Nuova attività…" autocomplete="off" aria-label="Titolo della nuova attività"><input class="field" name="d" type="date" aria-label="Scadenza"><select class="field" name="n" aria-label="Nota collegata">${noteOptions().map((o) => `<option value="${esc(o.value)}">${o.value ? esc(o.label) : "Nessuna nota"}</option>`).join("")}</select><button class="btn primary" type="submit">Aggiungi</button></form>`;
   h += `<section class="w">`;
-  groups.forEach(([lbl, arr]) => { if (arr.length) h += `<div class="grp-h">${esc(lbl)} <span class="n">${arr.length}</span></div><div class="rows">${arr.map(taskRow).join("")}</div>`; });
+  groups.forEach(([lbl, arr]) => { if (arr.length) h += `<div class="grp-h">${esc(lbl)} <span class="n">${arr.length}</span></div><div class="rows">${arr.map((x) => taskRow(x, true)).join("")}</div>`; });
   if (!open.length) h += `<div class="empty-s">Niente da fare.${ro ? "" : " Aggiungi un'attività qui sopra, oppure collegala a una nota dal menu ⋯ della nota."}</div>`;
-  if (done.length) { const op = isOpen("done"); h += `<button class="grp-h" type="button" data-toggle="done" aria-expanded="${op}">${ic("i-caret", "ic sm")} Completate <span class="n">${done.length}</span></button>${op ? `<div class="rows">${done.slice(0, 150).map(taskRow).join("")}</div>` : ""}`; }
+  if (done.length) { const op = isOpen("done"); h += `<button class="grp-h" type="button" data-toggle="done" aria-expanded="${op}">${ic("i-caret", "ic sm")} Completate <span class="n">${done.length}</span></button>${op ? `<div class="rows">${done.slice(0, 150).map((x) => taskRow(x, true)).join("")}</div>` : ""}`; }
   h += `</section>`;
   const cl = noteChecklists();
   if (cl.length) {
@@ -1771,7 +1821,7 @@ function renderPage(force) {
   const top = pagePane.scrollTop;
   let refocus = null; // keep keyboard focus on the same control across a re-render
   if (a && a !== pagePane && pagePane.contains(a) && a.dataset) {
-    const k = ["grip", "untile", "note", "pg", "go", "taskToggle", "taskEdit", "ev", "cal", "fk"].find((x) => a.dataset[x]);
+    const k = ["grip", "untile", "note", "pg", "go", "taskToggle", "taskEdit", "subToggle", "subEdit", "subAdd", "ev", "cal", "fk"].find((x) => a.dataset[x]);
     if (k) refocus = `[data-${k.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase())}="${CSS.escape(a.dataset[k])}"]`;
   }
   const h = t === "home" ? pageHome() : t === "tasks" ? pageTasks() : t === "calendar" ? pageCalendar() : t === "files" ? pageFiles() : t === "notebooks" ? pageNotebooks() : t === "tags" ? pageTags() : pageSpaces();
@@ -1800,9 +1850,19 @@ function toggleHome(id) {
   patchNote(id, { home: n.home ? null : Date.now() }, false);
   toast(n.home ? "Tolta dall'evidenza: la nota resta in Note." : "Nota in evidenza: la trovi in cima alla Home.");
 }
-function tileCard(n, ro) {
+/* Home tiles look like small planners: each note keeps the same cover colour, chosen from its id. */
+const AG_COVERS = ["#2f6b4f", "#24476b", "#8a2f3c", "#b07d2a", "#5b3a6e", "#a0522d", "#3f4a5a", "#9c4a6b"];
+const agHash = (id) => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % AG_COVERS.length; };
+/* Each note keeps its colour; when two planners side by side would match, the second takes the next colour. */
+function agCovers(list) {
+  const cv = [];
+  list.forEach((n, i) => { let k = agHash(n.id); for (let t = 0; t < AG_COVERS.length && (AG_COVERS[k] === cv[i - 1] || AG_COVERS[k] === cv[i - 2]); t++) k = (k + 1) % AG_COVERS.length; cv.push(AG_COVERS[k]); });
+  list.cv = cv;
+  return list;
+}
+function tileCard(n, ro, cover) {
   const t = esc(n.title || "Senza titolo");
-  return `<div class="tile${n.home ? " feat" : ""}" data-tile="${esc(n.id)}">${n.home ? `<span class="feat-b" aria-hidden="true">${ic("i-home", "ic sm")}In evidenza</span>` : ""}${miniCard(n)}${ro ? "" : `<button class="tile-grip" type="button" data-grip="${esc(n.id)}" aria-label="Sposta “${t}”: trascina o usa le frecce" title="Trascina per spostare">⠿</button><button class="tile-x" type="button" data-untile="${esc(n.id)}" aria-label="Togli “${t}” dalla Home" title="Togli dalla Home">×</button>`}</div>`;
+  return `<div class="tile ag${n.home ? " feat" : ""}" data-tile="${esc(n.id)}" style="--cv:${cover || AG_COVERS[agHash(n.id)]}">${n.home ? `<span class="feat-b" aria-hidden="true">${ic("i-home", "ic sm")}In evidenza</span>` : ""}${miniCard(n)}${ro ? "" : `<button class="tile-grip" type="button" data-grip="${esc(n.id)}" aria-label="Sposta “${t}”: trascina o usa le frecce" title="Trascina per spostare">⠿</button><button class="tile-x" type="button" data-untile="${esc(n.id)}" aria-label="Togli “${t}” dalla Home" title="Togli dalla Home">×</button>`}</div>`;
 }
 async function homeAdd() {
   const cur = new Set(homeIds());
@@ -1982,6 +2042,18 @@ function homeBgMenu(anchor) {
 function applyHomeBg() {
   const k = S.filter.type === "home" ? curHomeBg() : "";
   if (k) pagePane.dataset.hbg = k; else delete pagePane.dataset.hbg;
+}
+/* ---------- Info: version, release date, developer ----------
+   The version is the ?v= tag of app.js in index.html (bumped at every release), so it never needs a second edit. */
+const APP = (() => {
+  const s = document.querySelector('script[src*="app.js"]'), m = s && /[?&]v=(\d{4})(\d{2})(\d{2})([a-z]*)/.exec(s.getAttribute("src"));
+  if (!m) return { version: "", date: "" };
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  return { version: `${m[1]}.${m[2]}.${m[3]}${m[4]}`, date: new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "long", year: "numeric" }).format(d) };
+})();
+const APP_DEV = "Nicodemo Lozan";
+function showInfo() {
+  dialog({ title: "Informazioni su Quaderno", text: [APP.version ? "Versione: " + APP.version : "", APP.date ? "Data di rilascio: " + APP.date : "", "Sviluppatore: " + APP_DEV].filter(Boolean).join("\n"), ok: "Chiudi", cancel: null });
 }
 async function refreshApp() {
   const b = $("#btnRefresh");
@@ -2984,22 +3056,85 @@ async function copyToClipboard(text) {
     const ok = document.execCommand("copy"); ta.remove(); return ok;
   } catch (e) { return false; }
 }
+/* Images (sketches included), voice notes and attached files of a note: shared together with the text. */
+const MIME_EXT = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/svg+xml": "svg", "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/mpeg": "mp3", "audio/wav": "wav", "video/mp4": "mp4", "video/webm": "webm", "application/pdf": "pdf" };
+function noteMedia(html) {
+  const t = document.createElement("template"); t.innerHTML = html || "";
+  return [...t.content.querySelectorAll('img[data-od], img[src^="data:image/"], img[src^="https:"], a.att[data-od], a.att[href^="https:"]')];
+}
+const hasImages = (html) => noteMedia(html).some((el) => el.tagName === "IMG");
+async function noteFiles(n) {
+  const out = [], seen = new Set();
+  for (const el of noteMedia(n.html)) {
+    const key = el.dataset.od || el.getAttribute("src") || el.getAttribute("href") || "";
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    let b = null;
+    try { b = /^data:/.test(key) ? await (await fetch(key)).blob() : await fetchEl(el); } catch (e) {}
+    if (!b) continue;
+    const type = (b.type || "application/octet-stream").split(";")[0].trim().toLowerCase();
+    let name = safeFile(el.dataset.name || (el.dataset.od ? el.dataset.od.replace(/^files\/[^-]*-/, "") : "") || (el.tagName === "IMG" ? el.getAttribute("alt") || "Immagine" : "Allegato"));
+    const ext = MIME_EXT[type];
+    const cur = extOf(name).toLowerCase();
+    if (ext && cur !== ext && !(ext === "jpg" && cur === "jpeg")) name += "." + ext;
+    for (let i = 2; seen.has("n:" + name.toLowerCase()); i++) name = name.replace(/( \(\d+\))?(\.[^.]*)?$/, ` (${i})$2`);
+    seen.add("n:" + name.toLowerCase());
+    out.push(new File([b], name, { type }));
+  }
+  return out;
+}
+const canShareFiles = (files) => { try { return !!navigator.canShare && navigator.canShare({ files }); } catch (e) { return false; } };
+/* The system share panel, with the note's text and, where the device accepts them, its images and recordings. */
+async function shareNative(n, title, text, body) {
+  const media = noteMedia(n.html).length;
+  let files = [];
+  if (media) { toast("Preparo immagini e audio da condividere…"); files = await noteFiles(n); }
+  const ok = files.filter((f) => canShareFiles([f]));
+  const data = { title, text: body || title };
+  if (ok.length && canShareFiles(ok)) data.files = ok;
+  const sent = (data.files || []).length, left = media - sent;
+  if (media) $("#toast").hidden = true;
+  const go = () => navigator.share(data);
+  try {
+    try { await go(); }
+    catch (e) {
+      // Preparing the files can take long enough for the browser to forget the click: ask for one more tap.
+      if (!(e && e.name === "NotAllowedError" && sent)) throw e;
+      const r = await dialog({ title: "Pronto da condividere", text: `Il testo della nota e ${sent === 1 ? "1 file" : sent + " file"} tra immagini e audio.`, ok: "Condividi" });
+      if (!r) return;
+      await go();
+    }
+    if (left > 0) toast(`${left === 1 ? "1 immagine o audio non è passato" : left + " tra immagini e audio non sono passati"} dal pannello Condividi: per mandare tutto usa Scarica come pagina.`);
+  } catch (e) {
+    if (e && e.name === "AbortError") return;
+    if (media) { await downloadNoteHtml(n); toast("Il pannello Condividi non è disponibile qui: ho scaricato la nota come pagina, con immagini e audio. Allegala dove vuoi."); }
+    else toast((await copyToClipboard(text)) ? "Il pannello Condividi non è disponibile qui: ho copiato il testo, incollalo dove vuoi." : "Il pannello Condividi non è disponibile qui.");
+  }
+}
+/* Text and pictures together, so pasting into an email, Word or a chat keeps the images. */
+async function copyRich(n, text) {
+  if (typeof ClipboardItem === "undefined" || !navigator.clipboard || !navigator.clipboard.write) return false;
+  const body = await noteBody(n.html, async (el) => { if (el.tagName !== "IMG") return null; const b = await fetchEl(el); return b ? "data:" + (b.type || "image/png") + ";base64," + (await blobToB64(b)) : null; });
+  const html = `<h1>${esc(n.title || "Senza titolo")}</h1>${body}`;
+  try { await navigator.clipboard.write([new ClipboardItem({ "text/plain": new Blob([text], { type: "text/plain" }), "text/html": new Blob([html], { type: "text/html" }) })]); return true; }
+  catch (e) { return false; }
+}
 async function shareNote(how) {
   flushEditor();
   const n = S.items.get(ed.id);
   if (!n) return;
   const title = n.title || "Nota senza titolo", body = plainText(n.html), text = (n.title ? n.title + "\n\n" : "") + body;
-  if (how === "native") {
-    try { await navigator.share({ title, text: body || title }); }
-    catch (e) {
-      if (e && e.name === "AbortError") return;
-      toast((await copyToClipboard(text)) ? "Il pannello Condividi non è disponibile qui: ho copiato il testo, incollalo dove vuoi." : "Il pannello Condividi non è disponibile qui.");
-    }
-  } else if (how === "mail") {
+  const media = noteMedia(n.html).length;
+  if (how === "native") await shareNative(n, title, text, body);
+  else if (how === "mail") {
+    // An email link cannot carry attachments: with pictures or recordings, the share panel (which offers the mail apps) does it.
+    if (media && typeof navigator.share === "function" && navigator.canShare) { toast("Scegli la tua app di posta nel pannello: immagini e audio vanno come allegati."); await shareNative(n, title, text, body); return; }
     const long = text.length > 1800;
     openUrl("mailto:?subject=" + encodeURIComponent(title) + "&body=" + encodeURIComponent(long ? text.slice(0, 1800) + "\n\n[…]" : text));
-    if (long) toast("La nota è lunga: nell'email c'è l'inizio. Per mandarla tutta, scaricala come pagina e allegala.");
+    if (media) { await downloadNoteHtml(n); toast("L'email contiene il testo. Ho scaricato anche la nota come pagina, con immagini e audio: allegala all'email."); }
+    else if (long) toast("La nota è lunga: nell'email c'è l'inizio. Per mandarla tutta, scaricala come pagina e allegala.");
   } else if (how === "copy") {
+    if (hasImages(n.html) && (await copyRich(n, text))) { toast("Testo e immagini copiati: incollali dove vuoi." + (noteMedia(n.html).some((el) => el.tagName !== "IMG") ? (typeof navigator.share === "function" ? " L'audio non si può copiare: usa Condividi con…" : " L'audio non si può copiare: usa Scarica come pagina.") : "")); return; }
     toast((await copyToClipboard(text)) ? "Testo della nota copiato" : "Non riesco a copiare qui: seleziona il testo e usa Ctrl+C.");
   } else if (how === "html") {
     if (await downloadNoteHtml(n)) toast("Nota scaricata come pagina: puoi allegarla a un'email o a un messaggio.");
@@ -3029,13 +3164,14 @@ function shareMenu(anchor) {
   const n = S.items.get(ed.id);
   if (!n) return;
   const canSpace = sharedOn() && !n.trashed && !S.readOnly;
+  const media = noteMedia(n.html).length > 0, imgs = hasImages(n.html);
   openMenu(anchor, [
     { head: "Condividi “" + (n.title || "Senza titolo") + "”" },
-    typeof navigator.share === "function" && { label: "Condividi con…", icon: "i-share", action: () => shareNote("native") },
-    { label: "Invia per email", icon: "i-mail", action: () => shareNote("mail") },
-    { label: "Copia il testo", icon: "i-copy", action: () => shareNote("copy") },
+    typeof navigator.share === "function" && { label: "Condividi con…", icon: "i-share", k: media ? "con immagini e audio" : "", action: () => shareNote("native") },
+    { label: "Invia per email", icon: "i-mail", k: media ? "con allegati" : "", action: () => shareNote("mail") },
+    { label: imgs ? "Copia testo e immagini" : "Copia il testo", icon: "i-copy", action: () => shareNote("copy") },
     "-",
-    { label: "Scarica come pagina (.html)", icon: "i-download", action: () => shareNote("html") },
+    { label: "Scarica come pagina (.html)", icon: "i-download", k: media ? "tutto in un file" : "", action: () => shareNote("html") },
     { label: "Scarica in Markdown (.md)", icon: "i-file", action: () => shareNote("md") },
     canSpace && "-",
     canSpace && { label: n.spaceId ? "Sposta in un altro spazio…" : "Condividi in uno spazio…", icon: "i-space", action: shareToSpace },
@@ -3047,6 +3183,9 @@ function handleAction(b) {
   const d = b.dataset;
   if (d.taskToggle) { toggleTask(d.taskToggle); return true; }
   if (d.taskEdit) { editTask(d.taskEdit); return true; }
+  if (d.subToggle) { const [id, sid] = d.subToggle.split("|"); toggleSub(id, sid); return true; }
+  if (d.subEdit) { const [id, sid] = d.subEdit.split("|"); editSub(id, sid); return true; }
+  if (d.subAdd) { addSub(d.subAdd); return true; }
   if (d.ev) { editEvent(d.ev); return true; }
   if (d.ol) { showOutlookEvent(d.ol); return true; }
   if (d.cl) { const [id, i] = d.cl.split("|"); toggleChecklistItem(id, +i); return true; }
@@ -4548,6 +4687,8 @@ $("#btnStar").onclick = () => { const n = S.items.get(ed.id); if (n) patchNote(e
 $("#btnNoteMore").onclick = (e) => noteMenu(e.currentTarget);
 $("#btnPaper").onclick = (e) => paperMenu(e.currentTarget);
 $("#btnRefresh").onclick = (e) => { e.stopPropagation(); refreshApp(); };
+$("#btnInfo").onclick = () => { closeDrawer(); showInfo(); };
+$("#infoVer").textContent = APP.version ? "v" + APP.version : "";
 $("#btnShare").onclick = (e) => shareMenu(e.currentTarget);
 $("#btnOneDrive").onclick = saveToOneDrive;
 $("#btnBell").onclick = () => { if (ed.id) setReminder(ed.id); };
