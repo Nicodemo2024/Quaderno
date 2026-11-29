@@ -679,7 +679,10 @@ const SECTIONS = [
 ];
 const SEC = Object.fromEntries(SECTIONS.map((s) => [s.key, s]));
 const goFilter = (key) => (key === "shortcuts" ? { type: "starred" } : { type: key });
-const openDefault = (k) => k !== "tags" && k !== "done";
+/* Every group of the menu (and every stack, notebook list…) starts closed each time Quaderno opens;
+   what the user opens or closes is remembered only until the app is closed. */
+const openDefault = () => false;
+lsSet("quaderno.open", "");
 function openMap() { try { return JSON.parse(lsGet("quaderno.open") || "{}") || {}; } catch (e) { return {}; } }
 function isOpen(k) { const o = openMap(); return k in o ? !!o[k] : openDefault(k); }
 function toggleOpen(k) { const o = openMap(); o[k] = !isOpen(k); lsSet("quaderno.open", JSON.stringify(o)); renderSidebar(); if (app.classList.contains("paged")) renderPage(true); }
