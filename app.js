@@ -3491,7 +3491,8 @@ function gErr(e, what) {
   if (c === "g_reauth") return toast("L'accesso a Google è scaduto: riprova, Google lo rinnova con un clic.");
   if (c === "offline") return toast("Sei offline, oppure Google non è raggiungibile.");
   if (c === "g_config") return googleAccount();
-  toast((what || "Google non ha risposto") + ": riprova tra poco.");
+  if (c === "g_api_off") return toast("Su Google manca un servizio: in console.cloud.google.com, progetto Quaderno, abilita «Google Drive API» e «Google Calendar API», poi riprova.");
+  toast((what || "Google non ha risposto") + ": riprova tra poco." + (e && e.message && e.message !== c ? " (" + String(e.message).slice(0, 80) + ")" : ""));
 }
 async function backupToGoogle() {
   if (!Cloud.GAuth.configured) { googleAccount(); return; }

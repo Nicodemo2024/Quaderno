@@ -472,7 +472,11 @@ async function gFetch(url, scope, opts = {}) {
     catch (e) { throw fail("offline"); }
     if (res.status === 401) { GAuth.expire(); throw fail("g_reauth"); }
     if ((res.status === 429 || res.status >= 500 || (res.status === 403 && /rate|quota/i.test(await res.clone().text().catch(() => "")))) && attempt < 3) { await sleep(2000 * (attempt + 1)); continue; }
-    if (res.status === 403) throw fail("g_denied");
+    if (res.status === 403) {
+      let why = "";
+      try { const j = await res.clone().json(); why = (j.error && ((j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || j.error.status)) || ""; } catch (e) {}
+      throw fail(/accessNotConfigured|SERVICE_DISABLED/i.test(why) ? "g_api_off" : "g_denied", "Errore 403" + (why ? " " + why : ""), { status: 403 });
+    }
     if (!res.ok) throw fail("g_error", "Errore " + res.status, { status: res.status });
     return res;
   }
@@ -528,22 +532,33 @@ const GDrive = {
     const r = await (await gFetch(`${GAPI}/drive/v3/files?fields=id`, G_SCOPES.drive, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: this.FOLDER, mimeType: "application/vnd.google-apps.folder" }) })).json();
     return r.id;
   },
-  /* Resumable upload in 8 MB pieces, so even a big backup arrives; onProgress(0…1). */
+  /* Up to 5 MB: one request (multipart). Bigger: resumable upload in 8 MB pieces; onProgress(0…1).
+     Google does not let web pages read the "Location" of a resumable upload, but it does expose its id
+     (X-GUploader-UploadID), from which the same address is rebuilt. */
   async upload(name, blob, onProgress) {
     const parent = await this.folder();
+    const type = blob.type || "application/json", meta = { name, parents: [parent], mimeType: type };
+    if (blob.size <= 5 * 1024 * 1024) {
+      const b = "quaderno" + Math.random().toString(36).slice(2);
+      const body = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${type}\r\n\r\n`, blob, `\r\n--${b}--\r\n`]);
+      const r = await gFetch(`${GAPI}/upload/drive/v3/files?uploadType=multipart&fields=id,name,size,webViewLink`, G_SCOPES.drive, { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${b}` }, body });
+      if (onProgress) onProgress(1);
+      return r.json();
+    }
     const init = await gFetch(`${GAPI}/upload/drive/v3/files?uploadType=resumable&fields=id,name,size,webViewLink`, G_SCOPES.drive, {
       method: "POST",
-      headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": blob.type || "application/json" },
-      body: JSON.stringify({ name, parents: [parent], mimeType: blob.type || "application/json" }),
+      headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": type },
+      body: JSON.stringify(meta),
     });
-    const loc = init.headers.get("Location");
+    const upId = init.headers.get("X-GUploader-UploadID");
+    const loc = init.headers.get("Location") || (upId ? `${GAPI}/upload/drive/v3/files?uploadType=resumable&fields=id,name,size,webViewLink&upload_id=${encodeURIComponent(upId)}` : "");
     if (!loc) throw fail("g_error", "Google Drive non ha aperto il caricamento");
     const CH = 8 * 1024 * 1024;
     let off = 0;
     for (let guard = 0; guard < 100000; guard++) {
       const end = Math.min(off + CH, blob.size);
       let res;
-      try { res = await fetch(loc, { method: "PUT", headers: { "Content-Range": blob.size ? `bytes ${off}-${end - 1}/${blob.size}` : "bytes */0" }, body: blob.slice(off, end) }); }
+      try { res = await fetch(loc, { method: "PUT", headers: { Authorization: "Bearer " + (await GAuth.token(G_SCOPES.drive, false)), "Content-Range": blob.size ? `bytes ${off}-${end - 1}/${blob.size}` : "bytes */0" }, body: blob.slice(off, end) }); }
       catch (e) { throw fail("offline"); }
       if (res.status === 308) { const rg = res.headers.get("Range"); off = rg ? +rg.split("-")[1] + 1 : end; if (onProgress) onProgress(off / blob.size); continue; }
       if (res.ok) { if (onProgress) onProgress(1); return res.json(); }
