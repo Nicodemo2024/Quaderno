@@ -113,17 +113,79 @@ Quando hai finito usa **menu del tuo nome › Esci**: la copia delle note su que
 - **Dalla versione di Quaderno su Claude**:
   1. Apri Quaderno su Claude e usa *menu del tuo nome › Avanzate › Backup completo con immagini (.json)*. Con molte immagini ci vuole qualche minuto: lascia la pagina aperta finché compare "Backup salvato".
   2. Salva il file, per esempio in OneDrive.
-  3. Qui usa *menu del tuo nome › Avanzate › Ripristina da backup* e scegli quel file.
+  3. Qui usa *menu del tuo nome › Avanzate › Backup e ripristino › Ripristina da un file di backup…* e scegli quel file.
 
   Passano testo, taccuini, attività, promemoria, **immagini e allegati**: le immagini finiscono nella cartella `files` di OneDrive.
   Un backup fatto prima di novembre 2026 (voce *Backup completo (.json)*) non contiene le immagini: al loro posto compare *[Immagine … non inclusa nel backup]*. In quel caso rifai il backup con la nuova voce.
 
 ## Backup
 
-**menu del tuo nome › Avanzate › Backup completo con immagini e allegati (.json)** salva in un unico file tutte le note, compreso il cestino, insieme a taccuini, attività, promemoria e impostazioni. Dentro ci sono anche **tutte le immagini e tutti i file allegati**.
+Il backup è un unico file (.json) con tutte le note, compreso il cestino, insieme a taccuini, attività, promemoria e impostazioni. Dentro ci sono anche **tutte le immagini e tutti i file allegati**.
+
+Si trova in **menu del tuo nome › Avanzate › Backup e ripristino**, con tre posti dove salvarlo:
+
+- **Su OneDrive**: **Salva il backup su OneDrive** lo mette nella cartella **App › Quaderno › Backup** del tuo OneDrive.
+  - **Ripristina da OneDrive…** elenca i backup di quella cartella.
+  - Funziona quando le note sono collegate a OneDrive.
+- **Su questo dispositivo**: **Scarica il backup sul dispositivo** lo salva nella cartella Download del PC o del telefono.
+  - **Ripristina da un file di backup…** lo ricarica.
+- **Su Google Drive**: **Salva il backup su Google Drive** lo mette nella cartella **Quaderno backup** del tuo Google Drive.
+  - **Ripristina da Google Drive…** lo riporta indietro.
+  - Serve l'ID client di Google: vedi la sezione "Google" più sotto.
+
+Da sapere:
+- Ogni backup su OneDrive e su Google Drive è un file nuovo, con data e ora nel nome.
+- Nel ripristino Quaderno mostra l'elenco dei backup, dal più recente, e chiede conferma prima di cambiare qualcosa. Tornano le note e i loro file; quelli che sono già in OneDrive non vengono ricaricati.
 - Con molti allegati il file può diventare grande e la preparazione richiede qualche minuto: lascia Quaderno aperto finché compare "Backup salvato".
 - Se un'immagine non è ancora arrivata da un altro dispositivo, il messaggio finale lo dice ("… file non trovati").
-- Per ripristinare usa **Avanzate › Ripristina da backup**: tornano le note e i loro file. I file che sono già in OneDrive non vengono ricaricati.
+
+## Google: Calendar e Drive (facoltativo)
+
+Con un account Google, Quaderno può:
+- **mostrare Google Calendar** nel Calendario e nella Home, accanto a Outlook e in sola lettura: puoi scegliere quali calendari vedere, anche quelli importati, gli abbonamenti e quelli nascosti;
+- **salvare e ripristinare il backup completo su Google Drive**.
+
+Quaderno chiede a Google solo due permessi:
+- **leggere i calendari**;
+- **i file che Quaderno stesso crea in Drive**: non vede il resto del tuo Drive.
+
+### Preparazione (una volta sola, circa 10 minuti)
+
+Serve un "ID client" di Google, gratuito. Lo crei tu con il tuo account Google:
+
+1. Apri <https://console.cloud.google.com/> e accedi con il tuo account Google.
+2. In alto, accanto al logo, apri l'elenco dei progetti › **Nuovo progetto**. Come nome scrivi `Quaderno`, poi **Crea** e selezionalo.
+3. Menu ☰ › **API e servizi** › **Libreria**. Cerca e **abilita** due servizi:
+   - **Google Calendar API**;
+   - **Google Drive API**.
+4. Menu ☰ › **API e servizi** › **Schermata consenso OAuth**. Il nome può essere anche **Google Auth Platform** › **Inizia**.
+   - Nome app: `Quaderno`; email di assistenza: la tua.
+   - Pubblico / tipo di utenti: **Esterno**.
+   - Email di contatto: la tua › accetta le condizioni › **Crea**.
+5. Nella stessa sezione apri **Pubblico** (o **Utenti di prova**) › **Aggiungi utenti** e scrivi il tuo indirizzo Gmail.
+   - Lascia l'app "In fase di test": così funziona solo per gli indirizzi che aggiungi tu.
+6. Apri **Client** (o **Credenziali** › **Crea credenziali** › **ID client OAuth**). Tipo di applicazione: **Applicazione web**; nome: `Quaderno`.
+   - In **Origini JavaScript autorizzate** aggiungi queste due righe:
+     - `https://nicodemo2024.github.io`
+     - `http://localhost:47213` (serve per Quaderno.exe)
+   - Gli **URI di reindirizzamento** non servono. Premi **Crea**.
+7. Copia l'**ID client**: finisce con `.apps.googleusercontent.com`.
+8. Scrivilo nel file `Quaderno-app\config.js`, fra le virgolette di `googleClientId: ""`.
+   - Non è un segreto: non serve e non va usato il "client secret".
+9. Carica `config.js` su GitHub e ricostruisci Quaderno.exe (`exe\build.ps1`).
+
+### Uso
+
+- Collega Google da **menu del tuo nome › Google: Calendar e Drive… › Mostra Google Calendar**.
+  - Si apre una piccola finestra di Google.
+  - La prima volta Google avvisa che l'app "non è verificata": è la tua, quindi scegli **Continua**.
+- **Scegli i calendari…** (nella pagina Calendario o nello stesso menu) elenca tutti i tuoi calendari Google, compresi quelli nascosti.
+- Gli appuntamenti di Google hanno il colore del loro calendario. Un clic li apre in Google Calendar.
+- **Accesso da rinnovare**: per sicurezza Google dà a Quaderno un accesso che dura circa un'ora.
+  - Quando scade, nel Calendario compare **Aggiorna Google Calendar**: un clic, e di solito la finestra di Google si chiude da sola.
+  - Nel frattempo vedi l'ultima copia.
+- Se il browser blocca la finestra di Google, consenti le finestre pop-up per il sito di Quaderno.
+- **Scollega Google** (stesso menu) toglie l'accesso da questo dispositivo.
 
 ## Dove sono i dati in OneDrive
 
@@ -205,7 +267,11 @@ E al contrario, il **calendario di Outlook** c'è solo qui: la versione su Claud
 
 ## La Home
 
-- **Menu Avanzate**: nel menu del tuo nome, la voce **Avanzate** raccoglie tutto ciò che riguarda backup e trasferimenti: importa da Evernote, esporta tutte le note (.md), backup completo con immagini e allegati (.json), ripristina da backup e, con OneDrive, le copie leggibili (.html).
+- **Menu Avanzate**: nel menu del tuo nome, la voce **Avanzate** contiene:
+  - **Backup e ripristino**: tutti i salvataggi e i ripristini, su OneDrive, sul dispositivo e su Google Drive;
+  - importa da Evernote;
+  - esporta tutte le note (.md);
+  - con OneDrive, le copie leggibili (.html).
 - **Fascia in alto**: una foto di un paesaggio naturale scelta a caso a ogni apertura, con la data, il saluto (Buongiorno, Buon pomeriggio, Buonasera), il nome dell'account e il meteo. Il pulsante con l'immagine in basso a destra della fascia cambia foto. Le foto arrivano da picsum.photos (foto libere di Unsplash). Se non sono raggiungibili, per esempio offline, compare un paesaggio disegnato con i colori dell'ora del giorno.
 - **Note in evidenza**: in ogni nota, la **casetta** nella barra in alto (o ⋯ › **Metti in evidenza nella Home**) mette la nota in cima alla Home.
   - La nota ha un bordo colorato e l'etichetta "In evidenza".

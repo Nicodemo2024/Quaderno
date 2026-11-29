@@ -1394,17 +1394,34 @@ function advancedMenu(anchor) {
   const cloud = Store.mode === "cloud", ro = S.readOnly;
   Cloud.GAuth.preload();
   openMenu(anchor, [
-    { head: "Avanzate: backup, importazione, esportazione" },
+    { head: "Avanzate" },
+    { label: "Backup e ripristino", icon: "i-save", k: "›", action: () => backupMenu(anchor) },
+    "-",
     { label: "Importa da Evernote…", icon: "i-import", disabled: ro, action: startImport },
     { label: "Esporta tutte le note (.md)", icon: "i-download", action: exportAll },
-    { label: "Backup completo con immagini e allegati (.json)", icon: "i-save", action: exportBackup },
-    { label: "Ripristina da backup…", icon: "i-import", disabled: ro, action: () => $("#backupInput").click() },
-    "-",
-    { label: "Salva il backup su Google Drive", icon: "i-cloud", k: Cloud.GAuth.configured ? "" : "da configurare", action: backupToGoogle },
-    { label: "Ripristina da Google Drive…", icon: "i-import", disabled: ro, action: restoreFromGoogle },
     cloud && "-",
     cloud && { label: P().readable === false ? "Attiva le copie leggibili (.html)" : "Disattiva le copie leggibili (.html)", icon: "i-file", action: () => OD.toggle() },
     cloud && P().readable !== false && { label: "Rigenera tutte le copie leggibili", icon: "i-redo", action: () => OD.syncAll() },
+  ]);
+}
+/* Every way to save the whole Quaderno and to bring it back, in one place: on this device, then on Google Drive. */
+function backupMenu(anchor) {
+  const ro = S.readOnly, g = Cloud.GAuth.configured, od = Store.mode === "cloud";
+  openMenu(anchor, [
+    { head: "Backup e ripristino" },
+    { head: "Su OneDrive (cartella App › Quaderno › Backup)" },
+    { label: "Salva il backup su OneDrive", icon: "i-cloud", k: od ? "" : "collega OneDrive", disabled: !od, action: backupToOneDrive },
+    { label: "Ripristina da OneDrive…", icon: "i-import", disabled: ro || !od, action: restoreFromOneDrive },
+    "-",
+    { head: "Su questo dispositivo (cartella Download)" },
+    { label: "Scarica il backup sul dispositivo", icon: "i-download", action: exportBackup },
+    { label: "Ripristina da un file di backup…", icon: "i-import", disabled: ro, action: () => $("#backupInput").click() },
+    "-",
+    { head: "Su Google Drive (cartella «Quaderno backup»)" },
+    { label: "Salva il backup su Google Drive", icon: "i-cloud", k: g ? "" : "da configurare", action: backupToGoogle },
+    { label: "Ripristina da Google Drive…", icon: "i-import", disabled: ro, action: restoreFromGoogle },
+    "-",
+    { label: "Torna ad Avanzate", icon: "i-back", action: () => advancedMenu(anchor) },
   ]);
 }
 function heroSub() {
@@ -3417,6 +3434,47 @@ async function buildBackup() {
   });
   parts.push("}}");
   return { blob: new Blob(parts, { type: "application/json" }), ok, missing };
+}
+
+/* ---------- OneDrive: the same full backup in App/Quaderno/Backup (the notes' own sync never reads that folder) ---------- */
+const OD_BACKUP = "Backup";
+function odErr(e, what) {
+  const c = e && (e.code || "");
+  if (c === "offline") return toast("Sei offline: riprova quando sei connesso.");
+  if (c === "reauth" || e && e.status === 401) return toast("Serve un nuovo accesso a Microsoft: usa «Sincronizza ora» nel menu del tuo nome e riprova.");
+  if (e && e.status === 507) return toast("Spazio esaurito su OneDrive: non riesco a salvare il backup.");
+  toast((what || "OneDrive non ha risposto") + ": riprova tra poco.");
+}
+async function backupToOneDrive() {
+  if (Store.mode !== "cloud") { toast("Il backup su OneDrive è disponibile quando le note sono collegate a OneDrive (menu del tuo nome › Collega OneDrive…)."); return; }
+  flushEditor();
+  const b = await buildBackup(), now = new Date();
+  toast("Carico il backup su OneDrive…");
+  try {
+    await Cloud.Drive.put(`${OD_BACKUP}/Quaderno backup ${todayStr()} ${hm(now).replace(":", ".")}.json`, b.blob, { contentType: "application/json" });
+    toast(backupMsg("Backup salvato su OneDrive, nella cartella App › Quaderno › Backup", b.ok, b.missing));
+  } catch (e) { odErr(e, "Non riesco a salvare il backup su OneDrive"); }
+}
+async function restoreFromOneDrive() {
+  if (S.readOnly) return;
+  if (Store.mode !== "cloud") { toast("Il ripristino da OneDrive è disponibile quando le note sono collegate a OneDrive."); return; }
+  let list;
+  try { list = (await Cloud.Drive.list(OD_BACKUP)).filter((f) => f.file && /\.json$/i.test(f.name || "")); }
+  catch (e) { odErr(e, "Non riesco a leggere i backup su OneDrive"); return; }
+  if (!list.length) { toast("Su OneDrive non c'è ancora nessun backup di Quaderno (cartella App › Quaderno › Backup)."); return; }
+  list.sort((a, b) => String(b.lastModifiedDateTime || "").localeCompare(String(a.lastModifiedDateTime || "")));
+  const r = await dialog({
+    title: "Ripristina da OneDrive",
+    text: "Questi sono i backup di Quaderno nella cartella App › Quaderno › Backup del tuo OneDrive, dal più recente. Prima di cambiare qualcosa ti chiederò conferma.",
+    fields: [{ name: "i", label: "Backup", type: "select", value: "0", options: list.map((f, i) => ({ value: String(i), label: f.name.replace(/\.json$/i, "") + (f.size ? " · " + fmtSize(f.size) : "") })) }],
+    ok: "Scarica e continua",
+  });
+  if (!r) return;
+  toast("Scarico il backup da OneDrive…");
+  let blob;
+  try { blob = await Cloud.Drive.download(list[+r.values.i]); } catch (e) { odErr(e, "Non riesco a scaricare il backup da OneDrive"); return; }
+  if (!blob) { toast("Non trovo più quel backup su OneDrive."); return; }
+  importBackup(blob);
 }
 
 /* ---------- Google Drive: the same full backup, saved in and restored from the user's Google Drive ---------- */
