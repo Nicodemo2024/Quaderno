@@ -49,14 +49,15 @@ const Auth = {
   save(t) { this.tokens = t; lsSet(TOKENS_KEY, t ? JSON.stringify(t) : null); },
 
   /* Leaves the page for Microsoft's sign-in page. silent: try without showing anything (prompt=none). */
-  async signIn({ silent = false, hint = "" } = {}) {
+  /* reset: "PIN dimenticato?" — Microsoft always asks the password again (prompt=login). */
+  async signIn({ silent = false, hint = "", reset = false } = {}) {
     if (!this.configured) throw fail("not_configured", "Manca il clientId in config.js");
     const verifier = randomString(48), state = randomString(16);
-    try { sessionStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state, silent })); } catch (e) {}
+    try { sessionStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state, silent, reset })); } catch (e) {}
     const q = new URLSearchParams({
       client_id: CFG.clientId, response_type: "code", redirect_uri: redirectUri(), response_mode: "query",
       scope: silent ? SCOPES : SCOPES + " Calendars.Read", state, code_challenge: b64url(await sha256(verifier)), code_challenge_method: "S256",
-      prompt: silent ? "none" : "select_account",
+      prompt: silent ? "none" : reset ? "login" : "select_account",
     });
     if (hint) q.set("login_hint", hint);
     location.assign(AUTHORITY + "/oauth2/v2.0/authorize?" + q);
@@ -73,7 +74,7 @@ const Auth = {
     if (saved.purpose === "cal") return CalAuth.finish(p, saved);           // sign-in of the calendar account
     if (p.has("error")) return { error: p.get("error"), description: p.get("error_description") || "", silent: saved.silent };
     const r = await this.tokenRequest({ grant_type: "authorization_code", code: p.get("code"), redirect_uri: redirectUri(), code_verifier: saved.verifier });
-    return r.ok ? { ok: true, silent: saved.silent } : { error: r.error, description: r.description, silent: saved.silent };
+    return r.ok ? { ok: true, silent: saved.silent, reset: !!saved.reset } : { error: r.error, description: r.description, silent: saved.silent };
   },
 
   async tokenRequest(params) {
@@ -373,10 +374,28 @@ function normEvent(ev) {
   return { ...base, allDay: false, date: ymdL(s), endDate: e > s ? ymdL(new Date(e - 1)) : ymdL(s), time: hmL(s), endTime: hmL(e) };
 }
 const Cal = {
-  /* Appointments from day `from` (included) to day `to` (excluded), "YYYY-MM-DD" in local time. */
-  async view(from, to, which) {
+  /* Every calendar of the account: the main one, imported or subscribed ones, birthdays, holidays,
+     including the ones hidden in Outlook (each calendar group is read too, in case a calendar lives only there). */
+  async calendars(which) {
+    const sel = "$select=id,name,hexColor,color,isDefaultCalendar,canEdit,owner&$top=200";
+    const out = new Map();
+    const add = (list, group) => (list || []).forEach((c) => { if (c && c.id && !out.has(c.id)) out.set(c.id, { id: c.id, name: c.name || "Senza nome", color: /^#[0-9a-f]{6}$/i.test(c.hexColor || "") ? c.hexColor : "", main: !!c.isDefaultCalendar, group: group || "", owner: (c.owner && c.owner.address) || "" }); });
+    const j = await calFetch(`${GRAPH}/me/calendars?${sel}`, which);
+    add(j.value, "");
+    try {
+      const g = await calFetch(`${GRAPH}/me/calendarGroups?$select=id,name&$top=50`, which);
+      for (const grp of g.value || []) {
+        try { const cj = await calFetch(`${GRAPH}/me/calendarGroups/${encodeURIComponent(grp.id)}/calendars?${sel}`, which); add(cj.value, grp.name); } catch (e) { if (e && (e.code === "offline" || e.code === "reauth")) throw e; }
+      }
+    } catch (e) { if (e && (e.code === "offline" || e.code === "reauth")) throw e; }
+    return [...out.values()];
+  },
+  /* Appointments from day `from` (included) to day `to` (excluded), "YYYY-MM-DD" in local time.
+     calId: one calendar of the account; without it, the main calendar. */
+  async view(from, to, which, calId) {
     const s = new Date(from + "T00:00:00").toISOString(), e = new Date(to + "T00:00:00").toISOString();
-    let url = `${GRAPH}/me/calendarView?startDateTime=${encodeURIComponent(s)}&endDateTime=${encodeURIComponent(e)}&$select=id,subject,start,end,isAllDay,isCancelled,location,webLink&$orderby=start/dateTime&$top=200`;
+    const base = calId ? `${GRAPH}/me/calendars/${encodeURIComponent(calId)}/calendarView` : `${GRAPH}/me/calendarView`;
+    let url = `${base}?startDateTime=${encodeURIComponent(s)}&endDateTime=${encodeURIComponent(e)}&$select=id,subject,start,end,isAllDay,isCancelled,location,webLink&$orderby=start/dateTime&$top=200`;
     const out = [];
     for (let pages = 0; url && pages < 30; pages++) {
       const j = await calFetch(url, which);
@@ -387,5 +406,159 @@ const Cal = {
   },
 };
 
-window.Cloud = { Auth, CalAuth, graph, Drive, IDB, redirectUri, Cal };
+/* ---------- Google (optional): Calendar read-only, Drive for backups ----------
+   Google Identity Services, "token model": Google opens a small window and gives a short-lived access token
+   (about one hour). No secret and no refresh token, so nothing to protect in this public code: when the token
+   expires, Quaderno asks again from a click (Google usually closes the window by itself).
+   Scopes: calendar.readonly (read the calendars) and drive.file (only the files Quaderno itself creates). */
+const G_KEY = "quaderno.gauth";
+const G_SCOPES = { cal: "https://www.googleapis.com/auth/calendar.readonly", drive: "https://www.googleapis.com/auth/drive.file" };
+const GAuth = {
+  t: null, gis: null,
+  get configured() { return !!CFG.googleClientId; },
+  load() { try { this.t = JSON.parse(lsGet(G_KEY) || "null"); } catch (e) { this.t = null; } return this.t; },
+  save(t) { this.t = t; lsSet(G_KEY, t ? JSON.stringify(t) : null); },
+  get account() { if (!this.t) this.load(); return this.t && this.t.email ? { username: this.t.email } : null; },
+  has(scope) { if (!this.t) this.load(); return !!(this.t && Array.isArray(this.t.granted) && this.t.granted.includes(scope)); },
+  valid(scope) { return this.has(scope) && !!this.t.token && this.t.exp > Date.now() + 60000; },
+  expire() { if (this.t) this.save({ ...this.t, token: "", exp: 0 }); },
+  /* Google's sign-in script, loaded only when Google is used; preload() early so a click can open the window at once. */
+  loadGis() {
+    if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+    if (!this.gis) this.gis = new Promise((res, rej) => {
+      const s = document.createElement("script");
+      s.src = "https://accounts.google.com/gsi/client"; s.async = true;
+      s.onload = () => res(); s.onerror = () => { this.gis = null; rej(fail("offline")); };
+      document.head.appendChild(s);
+    });
+    return this.gis;
+  },
+  preload() { if (this.configured) this.loadGis().catch(() => {}); },
+  /* A valid token for `scope`. interactive: only from a click, because Google opens a window. */
+  async token(scope, interactive) {
+    if (!this.t) this.load();
+    if (this.valid(scope)) return this.t.token;
+    if (!interactive) throw fail("g_reauth");
+    if (!this.configured) throw fail("g_config");
+    await this.loadGis();
+    const prev = this.t || {}, granted = Array.isArray(prev.granted) ? prev.granted : [];
+    const want = [...new Set(["openid", "email", ...granted.filter((x) => /^https:/.test(x)), scope])].join(" ");
+    const resp = await new Promise((res, rej) => {
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: CFG.googleClientId, scope: want, include_granted_scopes: true,
+        prompt: granted.includes(scope) ? "" : undefined, login_hint: prev.email || undefined, hint: prev.email || undefined,
+        callback: (r) => (r && r.access_token ? res(r) : rej(fail(r && r.error === "access_denied" ? "g_denied" : "g_error", (r && (r.error_description || r.error)) || ""))),
+        error_callback: (e) => rej(fail(e && e.type === "popup_failed_to_open" ? "g_popup" : "dismissed")),
+      });
+      client.requestAccessToken();
+    });
+    if (!google.accounts.oauth2.hasGrantedAllScopes(resp, scope)) throw fail("g_denied");
+    let email = prev.email || "";
+    try { const u = await fetch("https://openidconnect.googleapis.com/v1/userinfo", { headers: { Authorization: "Bearer " + resp.access_token } }); if (u.ok) email = (await u.json()).email || email; } catch (e) {}
+    this.save({ token: resp.access_token, exp: Date.now() + (+resp.expires_in || 3600) * 1000, granted: String(resp.scope || "").split(" ").filter(Boolean), email });
+    return resp.access_token;
+  },
+  signOut() {
+    const tok = this.t && this.t.token;
+    if (tok && window.google && google.accounts && google.accounts.oauth2) { try { google.accounts.oauth2.revoke(tok, () => {}); } catch (e) {} }
+    this.save(null);
+  },
+};
+async function gFetch(url, scope, opts = {}) {
+  for (let attempt = 0; ; attempt++) {
+    const tok = await GAuth.token(scope, false);
+    let res;
+    try { res = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: "Bearer " + tok } }); }
+    catch (e) { throw fail("offline"); }
+    if (res.status === 401) { GAuth.expire(); throw fail("g_reauth"); }
+    if ((res.status === 429 || res.status >= 500 || (res.status === 403 && /rate|quota/i.test(await res.clone().text().catch(() => "")))) && attempt < 3) { await sleep(2000 * (attempt + 1)); continue; }
+    if (res.status === 403) throw fail("g_denied");
+    if (!res.ok) throw fail("g_error", "Errore " + res.status, { status: res.status });
+    return res;
+  }
+}
+const GAPI = "https://www.googleapis.com";
+function normGEvent(ev) {
+  if (!ev || ev.status === "cancelled") return null;
+  const st = ev.start || {}, en = ev.end || {};
+  const base = { id: "g:" + ev.id, title: ev.summary || "(senza titolo)", location: ev.location || "", link: ev.htmlLink || "", src: "google" };
+  if (st.date) {
+    const last = new Date((en.date || st.date) + "T12:00:00");
+    last.setDate(last.getDate() - 1);
+    return { ...base, allDay: true, date: st.date, endDate: ymdL(last) < st.date ? st.date : ymdL(last), time: "", endTime: "" };
+  }
+  if (!st.dateTime) return null;
+  const s = new Date(st.dateTime), e = new Date(en.dateTime || st.dateTime);
+  if (isNaN(s)) return null;
+  return { ...base, allDay: false, date: ymdL(s), endDate: e > s ? ymdL(new Date(e - 1)) : ymdL(s), time: hmL(s), endTime: hmL(e) };
+}
+const GCal = {
+  /* All the calendars in the Google account's list, hidden ones too. */
+  async calendars() {
+    const out = [], base = `${GAPI}/calendar/v3/users/me/calendarList?showHidden=true&maxResults=250&fields=items(id,summary,summaryOverride,backgroundColor,primary,hidden),nextPageToken`;
+    let url = base;
+    for (let pages = 0; url && pages < 10; pages++) {
+      const j = await (await gFetch(url, G_SCOPES.cal)).json();
+      for (const c of j.items || []) out.push({ id: c.id, name: c.summaryOverride || c.summary || "Senza nome", color: /^#[0-9a-f]{6}$/i.test(c.backgroundColor || "") ? c.backgroundColor : "", main: !!c.primary, hidden: !!c.hidden, group: "", owner: "" });
+      url = j.nextPageToken ? base + "&pageToken=" + encodeURIComponent(j.nextPageToken) : null;
+    }
+    return out;
+  },
+  /* Appointments from day `from` (included) to day `to` (excluded); calId: one calendar, or the main one. */
+  async view(from, to, calId) {
+    const s = new Date(from + "T00:00:00").toISOString(), e = new Date(to + "T00:00:00").toISOString();
+    const base = `${GAPI}/calendar/v3/calendars/${encodeURIComponent(calId || "primary")}/events?timeMin=${encodeURIComponent(s)}&timeMax=${encodeURIComponent(e)}&singleEvents=true&orderBy=startTime&maxResults=2500&fields=items(id,summary,start,end,location,htmlLink,status),nextPageToken`;
+    const out = [];
+    let url = base;
+    for (let pages = 0; url && pages < 10; pages++) {
+      const j = await (await gFetch(url, G_SCOPES.cal)).json();
+      for (const ev of j.items || []) { const x = normGEvent(ev); if (x) out.push(x); }
+      url = j.nextPageToken ? base + "&pageToken=" + encodeURIComponent(j.nextPageToken) : null;
+    }
+    return out;
+  },
+};
+/* Backups in the user's Google Drive, folder "Quaderno backup" (created by Quaderno: with drive.file it sees nothing else). */
+const GDrive = {
+  FOLDER: "Quaderno backup",
+  async folder() {
+    const q = encodeURIComponent(`name='${this.FOLDER}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+    const j = await (await gFetch(`${GAPI}/drive/v3/files?q=${q}&fields=files(id)&spaces=drive`, G_SCOPES.drive)).json();
+    if (j.files && j.files[0]) return j.files[0].id;
+    const r = await (await gFetch(`${GAPI}/drive/v3/files?fields=id`, G_SCOPES.drive, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: this.FOLDER, mimeType: "application/vnd.google-apps.folder" }) })).json();
+    return r.id;
+  },
+  /* Resumable upload in 8 MB pieces, so even a big backup arrives; onProgress(0…1). */
+  async upload(name, blob, onProgress) {
+    const parent = await this.folder();
+    const init = await gFetch(`${GAPI}/upload/drive/v3/files?uploadType=resumable&fields=id,name,size,webViewLink`, G_SCOPES.drive, {
+      method: "POST",
+      headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": blob.type || "application/json" },
+      body: JSON.stringify({ name, parents: [parent], mimeType: blob.type || "application/json" }),
+    });
+    const loc = init.headers.get("Location");
+    if (!loc) throw fail("g_error", "Google Drive non ha aperto il caricamento");
+    const CH = 8 * 1024 * 1024;
+    let off = 0;
+    for (let guard = 0; guard < 100000; guard++) {
+      const end = Math.min(off + CH, blob.size);
+      let res;
+      try { res = await fetch(loc, { method: "PUT", headers: { "Content-Range": blob.size ? `bytes ${off}-${end - 1}/${blob.size}` : "bytes */0" }, body: blob.slice(off, end) }); }
+      catch (e) { throw fail("offline"); }
+      if (res.status === 308) { const rg = res.headers.get("Range"); off = rg ? +rg.split("-")[1] + 1 : end; if (onProgress) onProgress(off / blob.size); continue; }
+      if (res.ok) { if (onProgress) onProgress(1); return res.json(); }
+      throw fail("g_error", "Errore " + res.status, { status: res.status });
+    }
+    throw fail("g_error");
+  },
+  async list() {
+    const parent = await this.folder();
+    const q = encodeURIComponent(`'${parent}' in parents and trashed=false`);
+    const j = await (await gFetch(`${GAPI}/drive/v3/files?q=${q}&orderBy=modifiedTime desc&pageSize=50&fields=files(id,name,size,modifiedTime)`, G_SCOPES.drive)).json();
+    return (j.files || []).map((f) => ({ id: f.id, name: f.name, size: +f.size || 0, at: Date.parse(f.modifiedTime) || 0 }));
+  },
+  async download(id) { return (await gFetch(`${GAPI}/drive/v3/files/${encodeURIComponent(id)}?alt=media`, G_SCOPES.drive)).blob(); },
+};
+
+window.Cloud = { Auth, CalAuth, graph, Drive, IDB, redirectUri, Cal, GAuth, GCal, GDrive, G_SCOPES };
 })();

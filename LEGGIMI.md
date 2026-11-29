@@ -279,6 +279,26 @@ E al contrario, il **calendario di Outlook** c'è solo qui: la versione su Claud
   - La scelta vale su tutti i dispositivi.
 - **Notizie**: in fondo alla Home scorrono i titoli di Google News Italia; passandoci sopra con il mouse si fermano, un clic apre la notizia. Google News non si può leggere direttamente da una pagina web, quindi i titoli passano dal servizio gratuito rss2json.com, che riceve solo l'indirizzo pubblico di Google News. Si aggiornano ogni 15 minuti; offline resta l'ultima copia.
 
+## Blocco con PIN e apertura
+
+- Quaderno si apre **sempre sulla Home**.
+- **menu del tuo nome › Imposta un PIN…** attiva il blocco.
+  - Il PIN ha da 4 a 8 cifre e va scritto due volte.
+  - Vale su tutti i tuoi dispositivi: PC, sito e telefono.
+- Quando c'è il PIN, Quaderno si blocca:
+  - all'apertura;
+  - quando lo riduci a icona, passi a un'altra app o spegni lo schermo, nel momento scelto in **Blocco con PIN › Quando bloccare**: **Subito** (predefinito), dopo 1, 5 o 15 minuti;
+  - quando un'altra finestra resta davanti a Quaderno per almeno 30 secondi;
+  - dopo 5 minuti senza toccarlo.
+- Scegliere un file da allegare, o la finestra di Google, non fa scattare il blocco, se torni entro 2 minuti.
+- Sulla schermata di blocco puoi usare il tastierino o la tastiera. Dopo 5 tentativi sbagliati bisogna aspettare 30 secondi, poi sempre di più.
+- **PIN dimenticato?**
+  - Con OneDrive ti porta all'accesso Microsoft: dopo la password scegli un nuovo PIN.
+  - Usando Quaderno solo su questo dispositivo, l'unica strada è cancellare le note dal dispositivo e ripartire da un backup.
+- **Blocco con PIN…** contiene anche **Blocca adesso**, **Cambia PIN…** e **Rimuovi PIN**; per cambiarlo o toglierlo serve il PIN attuale.
+- Il PIN tiene lontani i curiosi da un PC o telefono lasciato sbloccato. Le note sul dispositivo non sono cifrate: la protezione vera restano l'account Microsoft con la verifica in due passaggi e il blocco schermo del dispositivo.
+- Le notifiche dei promemoria continuano a mostrare il titolo della nota.
+
 ## Buono a sapersi
 
 - **Notifiche dei promemoria**: sul PC arrivano mentre la finestra di Quaderno è aperta. Su iPhone solo con l'app aggiunta alla schermata Home. In ogni caso compaiono anche dentro l'app.
