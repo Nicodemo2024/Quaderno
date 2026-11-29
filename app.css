@@ -140,32 +140,7 @@ button:disabled { cursor: default; }
   .app.rail .side-top { flex-direction: column; }
   .app.rail .acct, .app.rail .nav-item, .app.rail .side-search, .app.rail .new-note { justify-content: center; padding-left: 0; padding-right: 0; }
   .app.rail .side-foot, .app.rail .od-foot { justify-content: center; padding-left: 0; padding-right: 0; }
-  .app.rail .quick-new { grid-template-columns: minmax(0, 1fr); }
-  .app.rail .qn { padding: 8px 0; }
 }
-
-/* Quick "new" buttons: handwriting (amber pen) and voice (red microphone), next to Nuovo, in the list header on
-   small screens, in the note toolbar and on Home. The two colours make them easy to find at a glance. */
-:root { --qn-pen: #b56b00; --qn-mic: #cf3535; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --qn-pen: #f3bd4d; --qn-mic: #ff8787; } }
-:root[data-theme="dark"] { --qn-pen: #f3bd4d; --qn-mic: #ff8787; }
-.qn-pen .ic { color: var(--qn-pen); }
-.qn-mic .ic { color: var(--qn-mic); }
-.quick-new { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: -4px; }
-.qn { display: flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--side-active); background: rgba(255, 255, 255, .04); color: var(--side-fg); border-radius: 9px; padding: 7px 6px; font-weight: 600; font-size: 13px; min-width: 0; }
-.qn:hover { background: var(--side-hover); border-color: var(--side-muted); }
-.qn:disabled { opacity: .5; }
-.qn.qn-pen .ic { color: #f3bd4d; }
-.qn.qn-mic .ic { color: #ff8787; }
-.list-title-row .qn-s { display: none; }
-@media (max-width: 1000px) { .list-title-row .qn-s { display: grid; } }
-.toolbar button.hot { color: var(--fg); }
-.toolbar button.hot.qn-pen .ic, .toolbar button.hot.qn-mic .ic { width: 20px; height: 20px; stroke-width: 2; }
-.toolbar button.hot.qn-pen:hover { background: color-mix(in srgb, var(--qn-pen) 14%, transparent); }
-.toolbar button.hot.qn-mic:hover { background: color-mix(in srgb, var(--qn-mic) 14%, transparent); }
-.ed-body img[alt^="Schizzo"] { border: 1px solid var(--line); background: #fff; }
-.ed-body[contenteditable="true"] img[alt^="Schizzo"] { cursor: pointer; }
-.ed-body[contenteditable="true"] img[alt^="Schizzo"]:hover { border-color: var(--qn-pen); }
 
 /* ---------- Note list ---------- */
 .list { background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
@@ -339,12 +314,6 @@ kbd { font-family: var(--f-mono); font-size: 11.5px; background: var(--chip); bo
 .tile:hover .tile-x, .tile:hover .tile-grip, .tile:focus-within .tile-x, .tile:focus-within .tile-grip { opacity: 1; }
 @media (hover: none) { .tile-x, .tile-grip { opacity: 1; } }
 .tile.dragging { opacity: .55; }
-/* Notes "in evidenza": accent frame and a small house label, always first in the Home. */
-.tile.feat .mini { border: 1.5px solid var(--accent); box-shadow: inset 4px 0 0 var(--accent); padding-left: 14px; }
-.tile.feat .mini small { padding-right: 96px; }
-.feat-b { position: absolute; right: 8px; bottom: 8px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 99px; padding: 2px 8px 2px 6px; pointer-events: none; }
-.feat-b .ic { fill: currentColor; width: 12px; height: 12px; }
-#btnHome.is-on { color: var(--accent); }
 .tile.dragging .tile-grip { cursor: grabbing; }
 .w > header .acts-h { display: flex; gap: 2px; flex-wrap: wrap; }
 .paperbg[data-paper="grid-small"] { background-image: linear-gradient(var(--pp-line) 1px, transparent 1px), linear-gradient(90deg, var(--pp-line) 1px, transparent 1px); background-size: 12px 12px; }
@@ -359,65 +328,14 @@ kbd { font-family: var(--f-mono); font-size: 11.5px; background: var(--chip); bo
 
 /* ---------- Home background patterns (prefs.homeBg) ---------- */
 .hbg { background-color: var(--surface); }
-/* Five multi-colour backgrounds drawn from paper and craft materials. Colours are translucent, so they sit on
-   --surface in light and dark mode; --hbk raises their strength a little in dark mode. */
-.hbg { --hbk: 1; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .hbg { --hbk: 1.25; }
-  :root:not([data-theme="light"]) .hbg:is([data-hbg="acquerello"], [data-hbg="tartan"]) { --hbk: .7; }
-}
-:root[data-theme="dark"] .hbg { --hbk: 1.25; }
-:root[data-theme="dark"] .hbg:is([data-hbg="acquerello"], [data-hbg="tartan"]) { --hbk: .7; }
-/* Acquerello: three soft washes (teal, lilac, peach) on a fine paper grain */
-.hbg[data-hbg="acquerello"] {
-  background-image:
-    radial-gradient(circle, rgba(90, 100, 120, calc(.07 * var(--hbk))) .7px, transparent 1.1px),
-    radial-gradient(65% 55% at 8% 12%, rgba(88, 166, 180, calc(.34 * var(--hbk))), transparent 74%),
-    radial-gradient(55% 50% at 95% 30%, rgba(170, 144, 214, calc(.32 * var(--hbk))), transparent 74%),
-    radial-gradient(70% 55% at 55% 102%, rgba(240, 160, 128, calc(.32 * var(--hbk))), transparent 74%),
-    radial-gradient(40% 35% at 35% 55%, rgba(150, 190, 140, calc(.16 * var(--hbk))), transparent 74%);
-  background-size: 7px 7px, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
-}
-/* Maiolica: cobalt rings meeting at the tile corners, an ochre flower in the middle */
-.hbg[data-hbg="maiolica"] {
-  background-image:
-    radial-gradient(circle at 50% 50%, rgba(214, 160, 30, calc(.34 * var(--hbk))) 0 2.6px, transparent 3.2px),
-    radial-gradient(circle at 50% 50%, transparent 0 7px, rgba(214, 160, 30, calc(.22 * var(--hbk))) 7.5px 8.6px, transparent 9.2px),
-    radial-gradient(circle at 0 0, transparent 0 19px, rgba(43, 92, 168, calc(.16 * var(--hbk))) 19.5px 21px, transparent 21.6px),
-    radial-gradient(circle at 100% 0, transparent 0 19px, rgba(43, 92, 168, calc(.16 * var(--hbk))) 19.5px 21px, transparent 21.6px),
-    radial-gradient(circle at 0 100%, transparent 0 19px, rgba(43, 92, 168, calc(.16 * var(--hbk))) 19.5px 21px, transparent 21.6px),
-    radial-gradient(circle at 100% 100%, transparent 0 19px, rgba(43, 92, 168, calc(.16 * var(--hbk))) 19.5px 21px, transparent 21.6px),
-    linear-gradient(160deg, rgba(43, 92, 168, calc(.06 * var(--hbk))), rgba(214, 160, 30, calc(.06 * var(--hbk))));
-  background-size: 56px 56px, 56px 56px, 56px 56px, 56px 56px, 56px 56px, 56px 56px, 100% 100%;
-}
-/* Terrazzo: scattered chips of sage, coral, slate and ochre, on two grids of different size so they don't line up */
-.hbg[data-hbg="terrazzo"] {
-  background-image:
-    radial-gradient(5px 3px at 18% 22%, rgba(120, 160, 132, calc(.42 * var(--hbk))) 90%, transparent),
-    radial-gradient(3px 4px at 62% 12%, rgba(222, 132, 104, calc(.40 * var(--hbk))) 90%, transparent),
-    radial-gradient(6px 4px at 80% 58%, rgba(104, 122, 162, calc(.36 * var(--hbk))) 90%, transparent),
-    radial-gradient(2.5px 2.5px at 36% 74%, rgba(212, 172, 84, calc(.50 * var(--hbk))) 90%, transparent),
-    radial-gradient(3px 2px at 8% 88%, rgba(222, 132, 104, calc(.36 * var(--hbk))) 90%, transparent),
-    radial-gradient(4px 3px at 30% 40%, rgba(104, 122, 162, calc(.30 * var(--hbk))) 90%, transparent),
-    radial-gradient(2px 3px at 72% 82%, rgba(120, 160, 132, calc(.40 * var(--hbk))) 90%, transparent),
-    radial-gradient(3px 3px at 88% 20%, rgba(212, 172, 84, calc(.40 * var(--hbk))) 90%, transparent),
-    linear-gradient(180deg, rgba(212, 172, 84, calc(.05 * var(--hbk))), rgba(104, 122, 162, calc(.06 * var(--hbk))));
-  background-size: 130px 130px, 130px 130px, 130px 130px, 130px 130px, 130px 130px, 83px 83px, 83px 83px, 83px 83px, 100% 100%;
-}
-/* Tartan: wide sage bands crossed by a thin wine line, the overlaps darken by themselves */
-.hbg[data-hbg="tartan"] {
-  background-image:
-    repeating-linear-gradient(90deg, rgba(118, 152, 128, calc(.12 * var(--hbk))) 0 16px, transparent 16px 44px, rgba(158, 66, 82, calc(.13 * var(--hbk))) 44px 46px, transparent 46px 52px, rgba(66, 98, 150, calc(.08 * var(--hbk))) 52px 58px, transparent 58px 76px),
-    repeating-linear-gradient(0deg, rgba(118, 152, 128, calc(.12 * var(--hbk))) 0 16px, transparent 16px 44px, rgba(158, 66, 82, calc(.13 * var(--hbk))) 44px 46px, transparent 46px 52px, rgba(66, 98, 150, calc(.08 * var(--hbk))) 52px 58px, transparent 58px 76px);
-}
-/* Venature: two sets of long, fine veins (blue, rose) like wood grain or marbled paper, over a warm wash */
-.hbg[data-hbg="marmo"] {
-  background-image:
-    repeating-radial-gradient(ellipse 260% 70% at 10% 30%, transparent 0 16px, rgba(52, 98, 170, calc(.13 * var(--hbk))) 17px 18.5px, transparent 19.5px 30px),
-    repeating-radial-gradient(ellipse 220% 80% at 95% 85%, transparent 0 14px, rgba(196, 96, 120, calc(.12 * var(--hbk))) 15px 16.5px, transparent 17.5px 34px),
-    radial-gradient(70% 55% at 75% 15%, rgba(214, 172, 84, calc(.18 * var(--hbk))), transparent 75%),
-    radial-gradient(60% 55% at 15% 95%, rgba(88, 166, 180, calc(.18 * var(--hbk))), transparent 75%);
-}
+.hbg[data-hbg="dots"] { background-image: radial-gradient(var(--hbs) 1.6px, transparent 1.9px); background-size: 22px 22px; }
+.hbg[data-hbg="grid"] { background-image: linear-gradient(var(--hbs) 1px, transparent 1px), linear-gradient(90deg, var(--hbs) 1px, transparent 1px); background-size: 28px 28px; }
+.hbg[data-hbg="diagonal"] { background-image: repeating-linear-gradient(45deg, var(--hb) 0 3px, transparent 3px 16px); }
+.hbg[data-hbg="zigzag"] { background-image: linear-gradient(135deg, var(--hb) 25%, transparent 25%), linear-gradient(225deg, var(--hb) 25%, transparent 25%), linear-gradient(315deg, var(--hb) 25%, transparent 25%), linear-gradient(45deg, var(--hb) 25%, transparent 25%); background-size: 24px 24px; background-position: -12px 0, -12px 0, 0 0, 0 0; }
+.hbg[data-hbg="waves"] { background-image: radial-gradient(circle at 100% 50%, transparent 20%, var(--hb) 21%, var(--hb) 34%, transparent 35%), radial-gradient(circle at 0% 50%, transparent 20%, var(--hb) 21%, var(--hb) 34%, transparent 35%); background-size: 28px 56px; background-position: 0 0, 14px 28px; }
+.hbg[data-hbg="checks"] { background-image: conic-gradient(var(--hb) 25%, transparent 0 50%, var(--hb) 0 75%, transparent 0); background-size: 36px 36px; }
+.hbg[data-hbg="confetti"] { background-image: radial-gradient(circle at 15% 25%, var(--c-orange) 0 2px, transparent 2.6px), radial-gradient(circle at 65% 15%, var(--c-blue) 0 2px, transparent 2.6px), radial-gradient(circle at 40% 70%, var(--c-green) 0 2px, transparent 2.6px), radial-gradient(circle at 85% 80%, var(--c-purple) 0 2px, transparent 2.6px), radial-gradient(circle at 25% 92%, var(--c-red) 0 1.6px, transparent 2.2px); background-size: 90px 90px; }
+.hbg[data-hbg="gradient"] { background-image: linear-gradient(165deg, var(--accent-soft), transparent 75%); }
 .pop .pp-st .pv.hbg { background-color: var(--surface); }
 .pop .pp-st .pal-pv { display: flex; overflow: hidden; }
 .pop .pp-st .pal-pv i { flex: 1; }
@@ -438,42 +356,6 @@ kbd { font-family: var(--f-mono); font-size: 11.5px; background: var(--chip); bo
 .rec-box audio { width: 100%; }
 .rec-box .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .rec-hint { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 0; }
-
-/* Handwriting sheet: full screen, the paper stays white in dark mode too (it is saved as an image). */
-.sk { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; background: var(--bg); color: var(--fg); padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); overscroll-behavior: contain; }
-.sk-top { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: var(--surface); border-bottom: 1px solid var(--line); }
-.sk-top .grow { flex: 1; }
-.sk-ttl { font-family: var(--f-display); font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; padding-left: 4px; }
-.sk-top .icon-btn:disabled { opacity: .35; }
-.sk-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 12px; background: var(--surface); border-bottom: 1px solid var(--line); }
-.sk-g { display: flex; align-items: center; gap: 2px; flex-wrap: nowrap; }
-.sk-g .sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
-.sk-tools button { border: 0; background: none; height: 36px; min-width: 36px; padding: 0 7px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); flex: none; }
-.sk-tools button:hover { background: var(--chip); color: var(--fg); }
-.sk-tools button.on { background: var(--accent-soft); color: var(--accent); }
-.sk-tools button:disabled { opacity: .35; background: none; }
-.sk-tools .ic { width: 20px; height: 20px; }
-.sk-size i { display: block; border-radius: 50%; background: currentColor; }
-.sk-sw { position: relative; width: 26px; min-width: 26px !important; height: 26px !important; padding: 0 !important; border-radius: 50% !important; background: var(--c) !important; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .14); margin: 0 2px; flex: none; }
-.sk-sw.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--fg); }
-.sk-sw:disabled { opacity: .3 !important; }
-.sk-pick { background: conic-gradient(#e94b4b, #f5c84b, #5fcf6b, #4bb7f5, #8a5cf0, #ef5fbf, #e94b4b) !important; cursor: pointer; overflow: hidden; display: block; }
-.sk-pick.on::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1.5px #fff; }
-.sk-pick input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
-.sk-tools .sk-chip { display: flex; gap: 6px; font-size: 12.5px; font-weight: 600; padding: 0 10px; }
-.sk-scroll { flex: 1; min-height: 0; overflow: auto; padding: 8px; display: flex; justify-content: center; align-items: flex-start; overscroll-behavior: contain; }
-@media (min-width: 701px) { .sk-scroll { padding: 24px; } }
-.sk-page { position: relative; flex: none; box-shadow: 0 2px 12px rgba(20, 28, 45, .14); border-radius: 4px; background: #fff; }
-.sk-page canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 4px; }
-.sk-live { touch-action: none; cursor: crosshair; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.sk-txt { position: absolute; z-index: 2; margin: 0; padding: 0; border: 0; outline: 1.5px dashed var(--accent); outline-offset: 3px; background: rgba(255, 255, 255, .6); resize: none; overflow: hidden; white-space: pre; line-height: 1.25; min-width: 60px; }
-@media (max-width: 680px) {
-  .sk-top { padding: 6px 8px; }
-  .sk-top .btn { padding: 7px 10px; }
-  .sk-tools { padding: 4px 6px; gap: 2px 6px; }
-  .sk-tools button { height: 34px; min-width: 32px; padding: 0 5px; }
-  .sk-tools [data-k="paper"] span { display: none; }
-}
 @media (prefers-reduced-motion: no-preference) {
   .rec.on .rec-btn { animation: recpulse 1.4s ease-in-out infinite; }
   @keyframes recpulse { 50% { box-shadow: 0 0 0 12px rgba(220, 38, 38, .15); } }
@@ -539,10 +421,6 @@ kbd { font-family: var(--f-mono); font-size: 11.5px; background: var(--chip); bo
 
 /* ---------- Outlook appointments (read-only) ---------- */
 .ev.ol { background: var(--ol-bg); color: var(--ol-fg); }
-.ev.ol[style*="--olc"] { box-shadow: inset 3px 0 0 var(--olc); padding-left: 7px; }
-.ol-dot.g { background: rgba(26, 115, 232, .18); border-color: #1a73e8; }
-.ol-cal { display: inline-flex; align-items: center; gap: 5px; margin-right: 6px; white-space: nowrap; color: var(--fg); }
-.ol-cal i { width: 9px; height: 9px; border-radius: 3px; flex: none; }
 .ol-ic { color: var(--ol-fg) !important; }
 .ol-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--ol-bg); border: 1px solid var(--ol-fg); vertical-align: -1px; }
 
@@ -571,14 +449,6 @@ kbd { font-family: var(--f-mono); font-size: 11.5px; background: var(--chip); bo
 .mini span { font-size: 12.5px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.4; }
 .mini small { font-size: 11.5px; color: var(--muted); margin-top: auto; }
 .mini.new { align-items: center; justify-content: center; color: var(--accent); border-style: dashed; background: none; font-weight: 600; flex-direction: row; }
-.mini.new.nw { flex-direction: column; align-items: stretch; justify-content: space-between; padding: 6px; gap: 6px; }
-.mini.new.nw:hover { border-color: var(--line); }
-.nw button { border: 0; background: none; color: inherit; font: inherit; display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: 8px; }
-.nw button:hover { background: var(--accent-soft); }
-.nw-main { flex: 1; color: var(--accent); min-height: 54px; }
-.mini .nw-q { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; overflow: visible; -webkit-line-clamp: none; line-height: normal; font-size: inherit; color: inherit; }
-.nw-q button { color: var(--fg); font-size: 12.5px; padding: 7px 4px; border: 1px solid var(--line); background: var(--surface); }
-.nw-q button:hover { background: var(--chip); }
 .rows { display: flex; flex-direction: column; }
 .row-i { display: flex; align-items: center; gap: 10px; padding: 7px 2px; border-bottom: 1px solid var(--line); min-width: 0; }
 .row-i:last-child { border-bottom: 0; }
@@ -750,7 +620,5 @@ img { max-width: 100%; }
 .welcome-card .small { font-size: 12.5px; }
 .welcome-card .small:empty { display: none; }
 .avatar.big { width: 56px; height: 56px; font-size: 28px; border-radius: 14px; align-self: center; }
-.avatar.logo { background: none; object-fit: contain; border-radius: 0; }
-.avatar.logo.big { width: 84px; height: 84px; }
 img[data-od]:not([src]) { min-height: 60px; min-width: 60px; background: var(--chip); }
 .thumb[data-od]:not([src]) { min-height: 0; }
