@@ -1968,7 +1968,8 @@ const PALETTES = {
     light: { accent: "#be185d", "accent-soft": "#fce7f0", "accent-fg": "#ffffff", side: "#262626", "side-fg": "#e5e5e5", "side-muted": "#a3a3a3", "side-hover": "#333333", "side-active": "#404040", bg: "#f5f5f4", hb: "rgba(190,24,93,.07)", hbs: "rgba(190,24,93,.22)" },
     dark: { accent: "#f472b6", "accent-soft": "#3a1c2b", "accent-fg": "#1a0a12", side: "#111111", "side-fg": "#e2e2e2", "side-muted": "#8f8f8f", "side-hover": "#1c1c1c", "side-active": "#262626", bg: "#141414", hb: "rgba(244,114,182,.09)", hbs: "rgba(244,114,182,.26)" } },
 };
-const HOME_BGS = [["", "Nessuno"], ["acquerello", "Acquerello"], ["maiolica", "Maiolica"], ["terrazzo", "Terrazzo"], ["tartan", "Tartan"], ["marmo", "Venature"]];
+const HOME_BGS = [["", "Nessuno"], ["acquerello", "Acquerello"], ["maiolica", "Maiolica"], ["terrazzo", "Terrazzo"], ["tartan", "Tartan"], ["marmo", "Venature"],
+  ["notte-oro", "Notte e oro"], ["bosco-lime", "Bosco e lime"], ["petrolio-corallo", "Petrolio e corallo"], ["bianco-nero", "Bianco e nero"], ["viola-arancio", "Viola e arancio"], ["blu-giallo", "Blu e giallo"]];
 const curPalette = () => (PALETTES[P().palette] ? P().palette : "");
 const curHomeBg = () => (HOME_BGS.some((b) => b[0] === P().homeBg) ? P().homeBg : "");
 /* Palette CSS is generated once: a palette overrides the base colours, in light and in dark mode. */
