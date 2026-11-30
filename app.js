@@ -113,7 +113,7 @@ function dialog({ title, text = "", fields = [], ok = "OK", danger = false, extr
     root.hidden = false;
     setTimeout(() => { const first = box.querySelector("input:not([type=checkbox]),select"); if (first) { first.focus(); if (first.select && first.type !== "date" && first.type !== "time") first.select(); } else okBtn.focus(); }, 0);
     const values = () => Object.fromEntries(fields.map((f, i) => { const el = $("#mf" + i); return [f.name, f.type === "checkbox" ? el.checked : el.value]; }));
-    const done = (v) => { root.hidden = true; form.onsubmit = null; root.onclick = null; root.onkeydown = null; ex.onclick = null; resolve(v); };
+    const done = (v) => { root.hidden = true; box.innerHTML = ""; form.onsubmit = null; root.onclick = null; root.onkeydown = null; ex.onclick = null; resolve(v); };
     form.onsubmit = (e) => { e.preventDefault(); done({ action: "ok", values: values() }); };
     $("#modalCancel").onclick = () => done(null);
     ex.onclick = (e) => { const b = e.target.closest("[data-x]"); if (b) done({ action: extra[+b.dataset.x].value, values: values() }); };
@@ -504,6 +504,7 @@ function hideWelcome() { $("#welcome").hidden = true; }
 
 async function signOut() {
   flushEditor();
+  WALLET.forget();
   const local = Store.mode === "local";
   const waiting = Store.pending.size + Store.upq.length;
   const ok = await ask({
@@ -1061,6 +1062,7 @@ const BUILTIN_TPL = [
   { title: "Piano di progetto", html: "<h2>Obiettivo</h2><p><br></p><h2>Tappe</h2><ol><li><br></li></ol><h2>Rischi</h2><ul><li><br></li></ul><h2>Risorse</h2><p><br></p>", noteTitle: () => "" },
   { title: "Ricetta", html: "<h2>Ingredienti</h2><ul data-type=\"checklist\"><li data-checked=\"false\"><br></li></ul><h2>Preparazione</h2><ol><li><br></li></ol><h2>Note</h2><p><br></p>", noteTitle: () => "" },
   { title: "Resoconto settimanale", html: "<h2>Fatto questa settimana</h2><ul><li><br></li></ul><h2>Ostacoli</h2><ul><li><br></li></ul><h2>Piano per la prossima</h2><ul data-type=\"checklist\"><li data-checked=\"false\"><br></li></ul>", noteTitle: () => "Settimana del " + fFull.format(new Date()) },
+  { title: "WALLET", wallet: true, html: "<p>Le tue password, un sito per riga, come in un gestore delle password. Ogni password è <b>cifrata</b> con la parola chiave del Wallet: toccala per vederla, copiarla o cambiarla. Per aggiungerne una, metti il cursore nella colonna Password e premi il <b>lucchetto</b> nella barra degli strumenti; per una riga nuova premi Tab nell'ultima cella.</p><table><tbody><tr><th>Sito</th><th>Nome utente</th><th>Password</th><th>Note</th></tr><tr><td><br></td><td><br></td><td><br></td><td><br></td></tr><tr><td><br></td><td><br></td><td><br></td><td><br></td></tr><tr><td><br></td><td><br></td><td><br></td><td><br></td></tr></tbody></table><p><br></p>", noteTitle: () => "WALLET" },
 ];
 async function newFromTemplate(preset) {
   if (S.readOnly) return;
@@ -1435,6 +1437,7 @@ function acctMenu(anchor) {
     { label: "Personalizza menu…", icon: "i-gear", disabled: S.readOnly, action: customizeMenu },
     { label: "Colori dell'app…", icon: "i-swatch", disabled: S.readOnly, action: () => paletteMenu(anchor) },
     { label: "Sfondo della Home…", icon: "i-pattern", disabled: S.readOnly, action: () => homeBgMenu(anchor) },
+    { label: "Wallet delle password…", icon: "i-lock", k: !WALLET.set ? "da creare" : WALLET.open ? "aperto" : "chiuso", action: () => walletMenu(anchor) },
     { label: PIN.on ? "Blocco con PIN…" : "Imposta un PIN…", icon: "i-hide", k: PIN.on ? "attivo" : "spento", disabled: S.readOnly, action: () => pinMenu(anchor) },
     !isDrawer() && { label: rail ? "Espandi il menu" : "Comprimi il menu", icon: rail ? "i-expand" : "i-collapse", action: toggleRail },
     { label: "Aggiorna", icon: "i-refresh", action: refreshApp },
@@ -3208,7 +3211,7 @@ const TOOLS = [
   ["p", "Testo normale", "T"], ["h1", "Titolo", "H1"], ["h2", "Sottotitolo", "H2"], "|",
   ["bold", "Grassetto (Ctrl+B)", "B", "t-b"], ["italic", "Corsivo (Ctrl+I)", "I", "t-i"], ["underline", "Sottolineato (Ctrl+U)", "U", "t-u"], ["strike", "Barrato", "S", "t-s"], ["mark", "Evidenzia", "i-hl"], ["color", "Colore del testo", "i-palette"], "|",
   ["ul", "Elenco puntato", "i-ul"], ["ol", "Elenco numerato", "i-ol"], ["check", "Lista di controllo (Ctrl+Shift+C)", "i-check"], ["outdent", "Riduci rientro (Maiusc+Tab)", "i-outdent"], ["indent", "Aumenta rientro (Tab)", "i-indent"], "|",
-  ["quote", "Citazione", "i-quote"], ["code", "Blocco di codice", "i-code"], ["table", "Tabella", "i-table"], ["link", "Link (Ctrl+K nel testo)", "i-link"], ["notelink", "Collega un'altra nota", "i-notelink"], ["hr", "Linea divisoria", "i-hr"], ["image", "Immagine", "i-image"], ["attach", "Allega file", "i-clip"], "|",
+  ["quote", "Citazione", "i-quote"], ["code", "Blocco di codice", "i-code"], ["table", "Tabella", "i-table"], ["link", "Link (Ctrl+K nel testo)", "i-link"], ["notelink", "Collega un'altra nota", "i-notelink"], ["hr", "Linea divisoria", "i-hr"], ["secret", "Password cifrata (Wallet)", "i-lock"], ["image", "Immagine", "i-image"], ["attach", "Allega file", "i-clip"], "|",
   ["clear", "Rimuovi formattazione", "i-clear"],
 ];
 $("#toolbar").innerHTML = TOOLS.map((t) => t === "|" ? '<span class="sep"></span>' :
@@ -3317,6 +3320,207 @@ async function addNoteLink() {
   scheduleSave();
 }
 
+/* ---------- Wallet: passwords kept in notes, encrypted ----------
+   A password in a note is <span class="secret" data-enc="…">••••••••</span>: AES-GCM with a key derived (PBKDF2-SHA256)
+   from the Wallet passphrase. Only the encrypted text is saved, so OneDrive, backups, exports and readable copies
+   never contain the password. prefs.wallet = { s: salt, c: a known text encrypted with the key, to check the passphrase }.
+   The key stays in memory only: it is forgotten after 10 minutes, when the PIN locks Quaderno and on reload. */
+const WALLET_ITER = 310000, WALLET_CHECK = "quaderno-wallet", WALLET_IDLE = 10 * 60000, SECRET_DOTS = "••••••••";
+const u8b64 = (u8) => { let s = ""; for (const b of u8) s += String.fromCharCode(b); return btoa(s); };
+const b64u8 = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
+const WALLET = {
+  key: null, timer: 0,
+  get set() { const w = P().wallet; return !!(w && w.s && w.c); },
+  get open() { return !!this.key; },
+  forget() { this.key = null; clearTimeout(this.timer); },
+  touch() { clearTimeout(this.timer); this.timer = setTimeout(() => this.forget(), WALLET_IDLE); },
+  async derive(pass, salt) {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: WALLET_ITER, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  },
+  async enc(key, text) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(text)));
+    const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12);
+    return u8b64(out);
+  },
+  async dec(key, b64) {
+    const u8 = b64u8(b64);
+    return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: u8.subarray(0, 12) }, key, u8.subarray(12)));
+  },
+  /* A new passphrase: returns { key, rec } or null. */
+  async ask(title, text) {
+    const r = await dialog({ title, text, fields: [{ name: "a", label: "Parola chiave (almeno 8 caratteri)", type: "password" }, { name: "b", label: "Scrivila di nuovo", type: "password" }], ok: "Salva" });
+    if (!r) return null;
+    const a = String(r.values.a || ""), b = String(r.values.b || "");
+    if (a.length < 8) { toast("La parola chiave deve avere almeno 8 caratteri."); return null; }
+    if (a !== b) { toast("Le due parole chiave non sono uguali: riprova."); return null; }
+    toast("Preparo il Wallet…");
+    const salt = crypto.getRandomValues(new Uint8Array(16)), key = await this.derive(a, salt);
+    return { key, rec: { s: u8b64(salt), c: await this.enc(key, WALLET_CHECK) } };
+  },
+  /* The key, asking the passphrase if needed (and creating the Wallet the first time). */
+  async unlock() {
+    if (this.key) { this.touch(); return this.key; }
+    if (S.readOnly && !this.set) return null;
+    if (!this.set) {
+      const nw = await this.ask("Crea il Wallet", "Scegli la parola chiave del Wallet: serve a cifrare le password e te la chiederò per vederle.\n\nNon si può recuperare: se la dimentichi, le password salvate non si leggono più. Usane una diversa dal PIN e dalla password di Microsoft.");
+      if (!nw) return null;
+      setPrefs({ wallet: nw.rec });
+      this.key = nw.key; this.touch();
+      toast("Wallet creato");
+      return this.key;
+    }
+    const r = await dialog({ title: "Apri il Wallet", text: "Scrivi la parola chiave del Wallet.", fields: [{ name: "p", label: "Parola chiave", type: "password" }], ok: "Apri" });
+    if (!r) return null;
+    const w = P().wallet;
+    try {
+      const key = await this.derive(String(r.values.p || ""), b64u8(w.s));
+      if ((await this.dec(key, w.c)) !== WALLET_CHECK) throw new Error("check");
+      this.key = key; this.touch();
+      return key;
+    } catch (e) { toast("Parola chiave sbagliata."); return null; }
+  },
+};
+function genPassword(len = 16) {
+  const sets = ["ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnopqrstuvwxyz", "23456789", "!#$%&*+-=?@_"], all = sets.join("");
+  const pick = (s) => s[crypto.getRandomValues(new Uint32Array(1))[0] % s.length];
+  const out = sets.map(pick);
+  while (out.length < len) out.push(pick(all));
+  for (let i = out.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [out[i], out[j]] = [out[j], out[i]]; }
+  return out.join("");
+}
+async function askSecret(title, value = "") {
+  for (;;) {
+    const r = await dialog({ title, text: "La password viene cifrata con la parola chiave del Wallet.", fields: [{ name: "p", label: "Password", value }], ok: "Salva", extra: [{ label: "Genera una password sicura", value: "gen" }] });
+    if (!r) return null;
+    if (r.action === "gen") { value = genPassword(); continue; }
+    const p = String(r.values.p || "");
+    if (!p) { toast("Scrivi la password."); return null; }
+    if (p.length > 500) { toast("La password è troppo lunga."); return null; }
+    return p;
+  }
+}
+const SECRET_RE = /^[A-Za-z0-9+/=]{24,1400}$/;
+function secretEl(enc) {
+  const s = document.createElement("span");
+  s.className = "secret"; s.dataset.enc = enc; s.contentEditable = "false"; s.textContent = SECRET_DOTS;
+  return s;
+}
+async function insertSecret() {
+  const range = saveRange();
+  const key = await WALLET.unlock();
+  if (!key) return;
+  const p = await askSecret("Nuova password");
+  if (p == null) return;
+  const el = secretEl(await WALLET.enc(key, p));
+  restoreRange(range);
+  const r = selInBody();
+  if (!r) return;
+  r.deleteContents();
+  const sp = document.createTextNode(" ");
+  r.insertNode(sp); r.insertNode(el);
+  const nr = document.createRange(); nr.setStartAfter(sp); nr.collapse(true);
+  const s = getSelection(); s.removeAllRanges(); s.addRange(nr);
+  scheduleSave();
+  toast("Password cifrata e salvata");
+}
+async function readSecret(el) {
+  const key = await WALLET.unlock();
+  if (!key) return null;
+  try { return await WALLET.dec(key, el.dataset.enc); }
+  catch (e) { toast("Non riesco a leggere questa password con la parola chiave attuale."); return null; }
+}
+function secretMenu(el) {
+  const ro = S.readOnly || !edBody.isContentEditable;
+  openMenu(el, [
+    { head: "Password cifrata" },
+    { label: "Mostra la password", icon: "i-hide", action: async () => {
+      const p = await readSecret(el);
+      if (p == null) return;
+      const r = await dialog({ title: "Password", fields: [{ name: "p", label: "Password", value: p }], ok: "Chiudi", cancel: null, extra: [{ label: "Copia", value: "copy" }] });
+      if (r && r.action === "copy") toast((await copyToClipboard(p)) ? "Password copiata" : "Non riesco a copiare qui.");
+    } },
+    { label: "Copia la password", icon: "i-copy", action: async () => { const p = await readSecret(el); if (p != null) toast((await copyToClipboard(p)) ? "Password copiata" : "Non riesco a copiare qui."); } },
+    { label: "Cambia la password…", icon: "i-edit", disabled: ro, action: async () => {
+      const cur = await readSecret(el);
+      if (cur == null) return;
+      const p = await askSecret("Cambia la password", cur);
+      if (p == null || p === cur) return;
+      el.dataset.enc = await WALLET.enc(WALLET.key, p);
+      scheduleSave(); toast("Password cambiata");
+    } },
+    { label: "Elimina la password", icon: "i-trash", danger: true, disabled: ro, action: () => { el.remove(); scheduleSave(); } },
+  ]);
+}
+/* Every password in every note (trash and templates included), with the row it sits in. */
+function walletEntries() {
+  const out = [];
+  for (const n of notes()) {
+    if (!n.html || !n.html.includes("data-enc")) continue;
+    const t = document.createElement("template"); t.innerHTML = n.html;
+    t.content.querySelectorAll("span.secret[data-enc]").forEach((el, i) => {
+      const tr = el.closest("tr"), cells = tr ? [...tr.children] : [];
+      const site = (cells[0] && cells[0] !== el.closest("td,th") ? cells[0].textContent : "").replace(/\s+/g, " ").trim();
+      out.push({ note: n, i, enc: el.dataset.enc, site: site || (n.title || "Senza titolo") });
+    });
+  }
+  return out;
+}
+async function walletCheck() {
+  const key = await WALLET.unlock();
+  if (!key) return;
+  const all = walletEntries();
+  if (!all.length) { toast("Nel Wallet non ci sono ancora password."); return; }
+  const seen = new Map(), weak = [], bad = [];
+  for (const e of all) {
+    let p;
+    try { p = await WALLET.dec(key, e.enc); } catch (x) { bad.push(e.site); continue; }
+    if (!seen.has(p)) seen.set(p, []);
+    seen.get(p).push(e.site);
+    const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((re) => re.test(p)).length;
+    if (p.length < 10 || kinds < 3) weak.push(e.site);
+  }
+  const reused = [...seen.values()].filter((l) => l.length > 1);
+  const lines = [`Password controllate: ${all.length}.`];
+  lines.push(reused.length ? `\nRiutilizzate (stessa password su più siti):\n` + reused.map((l) => "• " + l.join(", ")).join("\n") : "\nNessuna password riutilizzata.");
+  lines.push(weak.length ? `\nDeboli (corte o poco varie):\n` + weak.map((s) => "• " + s).join("\n") : "\nNessuna password debole.");
+  if (bad.length) lines.push(`\nNon leggibili con questa parola chiave:\n` + bad.map((s) => "• " + s).join("\n"));
+  dialog({ title: "Controllo password", text: lines.join("\n"), ok: "Chiudi", cancel: null });
+}
+async function walletChangeKey() {
+  const old = await WALLET.unlock();
+  if (!old) return;
+  const nw = await WALLET.ask("Nuova parola chiave del Wallet", "Tutte le password verranno cifrate di nuovo con la nuova parola chiave.");
+  if (!nw) return;
+  flushEditor();
+  const changes = [];
+  for (const n of notes()) {
+    if (!n.html || !n.html.includes("data-enc")) continue;
+    const t = document.createElement("template"); t.innerHTML = n.html;
+    for (const el of t.content.querySelectorAll("span.secret[data-enc]")) {
+      try { el.dataset.enc = await WALLET.enc(nw.key, await WALLET.dec(old, el.dataset.enc)); }
+      catch (e) { toast(`Una password in “${n.title || "Senza titolo"}” non si legge: la parola chiave non è stata cambiata.`); return; }
+    }
+    changes.push([n.id, t.innerHTML]);
+  }
+  changes.forEach(([id, html]) => patchNote(id, { html }, false));
+  setPrefs({ wallet: nw.rec });
+  WALLET.key = nw.key; WALLET.touch();
+  if (ed.id && changes.some(([id]) => id === ed.id)) loadEditor();
+  toast("Parola chiave del Wallet cambiata");
+}
+function walletMenu(anchor) {
+  if (!WALLET.set) { newFromTemplate("b:" + BUILTIN_TPL.findIndex((t) => t.wallet)); return; }
+  openMenu(anchor, [
+    { head: "Wallet delle password: " + (WALLET.open ? "aperto" : "chiuso") },
+    { label: "Nuova nota WALLET", icon: "i-tpl", disabled: S.readOnly, action: () => newFromTemplate("b:" + BUILTIN_TPL.findIndex((t) => t.wallet)) },
+    { label: "Controllo password", icon: "i-task", action: walletCheck },
+    { label: "Cambia la parola chiave…", icon: "i-edit", disabled: S.readOnly, action: walletChangeKey },
+    WALLET.open && { label: "Chiudi il Wallet adesso", icon: "i-lock", action: () => { WALLET.forget(); toast("Wallet chiuso: per vedere le password servirà di nuovo la parola chiave."); } },
+  ]);
+}
+
 async function runCmd(cmd, btn) {
   if (!ed.id || S.readOnly) return;
   if (cmd === "sketch") { openSketch({ target: "note" }); return; }
@@ -3337,6 +3541,7 @@ async function runCmd(cmd, btn) {
     case "hr": exec("insertHorizontalRule"); break;
     case "clear": exec("removeFormat"); { const m = closestSel("mark"); if (m) m.replaceWith(...m.childNodes); const c = closestSel('span[class^="c-"]'); if (c) c.replaceWith(...c.childNodes); } break;
     case "color": colorMenu(btn || $('[data-cmd="color"]')); return;
+    case "secret": insertSecret(); return;
     case "table": if (closestSel("td,th")) { tableMenu(btn || $('[data-cmd="table"]')); return; } insertTable(); break;
     case "notelink": await addNoteLink(); break;
     case "indent": if (closestSel("li")) exec("indent"); else { toast("Il rientro si usa negli elenchi: crea prima un elenco."); return; } break;
@@ -3452,6 +3657,10 @@ function sanitize(html, rich) {
       const richAtt = t === "A" && c.classList.contains("att") && ((rich && c.hasAttribute("data-asset")) || odOk);
       const noteLink = t === "A" && /^[\w-]{1,80}$/.test(c.getAttribute("data-note") || "") && c.getAttribute("href") === "#nota-" + c.getAttribute("data-note");
       const colorSpan = t === "SPAN" && COLOR_RE.test(c.getAttribute("class") || "");
+      if (t === "SPAN" && c.getAttribute("class") === "secret" && SECRET_RE.test(c.getAttribute("data-enc") || "")) {
+        const enc = c.getAttribute("data-enc"); [...c.attributes].forEach((a) => c.removeAttribute(a.name));
+        c.className = "secret"; c.setAttribute("data-enc", enc); c.setAttribute("contenteditable", "false"); c.textContent = SECRET_DOTS; return;
+      }
       if (DROP.has(t) && !richImg) { c.remove(); return; }
       walk(c);
       if (colorSpan) { [...c.attributes].forEach((a) => { if (a.name !== "class") c.removeAttribute(a.name); }); return; }
@@ -4262,6 +4471,7 @@ const PIN = {
     if (!this.on || this.locked) return;
     flushEditor(); closeMenu(); if (!$("#palette").hidden) closePalette();
     if (typeof stopVoice === "function") stopVoice();
+    WALLET.forget();
     this.locked = true; this.typed = "";
     document.documentElement.classList.add("pin-locked");
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -4627,6 +4837,8 @@ edBody.addEventListener("click", (e) => {
     const r = li.getBoundingClientRect();
     if (e.clientX - r.left < 26) { li.dataset.checked = li.dataset.checked === "true" ? "false" : "true"; scheduleSave(); e.preventDefault(); return; }
   }
+  const sec = e.target.closest("span.secret[data-enc]");
+  if (sec) { e.preventDefault(); secretMenu(sec); return; }
   const vc = e.target.closest("a.att.voice");
   if (vc) { e.preventDefault(); playVoice(vc); return; }
   const skImg = e.target.closest('img[data-od][alt^="Schizzo"]');

@@ -248,6 +248,20 @@ E al contrario, il **calendario di Outlook** c'è solo qui: la versione su Claud
 - La prima volta il PC o il telefono chiede il permesso di usare il microfono.
 - La registrazione (fino a 15 minuti) è un allegato come gli altri: sta sul dispositivo e in OneDrive (cartella `files`). Nella nota compare come "🎤 Nota vocale · durata": un clic la fa ascoltare. Nelle copie leggibili `.html` c'è il lettore audio.
 
+## WALLET: le password cifrate
+
+Tra i modelli pronti c'è **WALLET** (Nuovo › Nota da modello…, oppure menu del tuo nome › **Wallet delle password…**). È una nota con una tabella come un gestore delle password: Sito, Nome utente, Password, Note. Una riga per sito; per una riga nuova premi Tab nell'ultima cella.
+
+- **Aggiungere una password**: metti il cursore nella colonna Password e premi il **lucchetto** nella barra degli strumenti. Puoi scriverla tu o premere **Genera una password sicura** (16 caratteri a caso).
+- **Vedere, copiare, cambiare, eliminare**: tocca la password (••••••••).
+- **La parola chiave del Wallet**: la scegli la prima volta che aggiungi una password e la ripeti per vedere le password. Resta aperta per 10 minuti, poi la richiede. Si chiude anche quando Quaderno si blocca con il PIN, e quando ricarichi la pagina.
+- **Non si può recuperare**: se dimentichi la parola chiave, le password salvate non si leggono più. Scegline una diversa dal PIN e dalla password di Microsoft.
+- **Cifrate davvero**: nelle note, in OneDrive, nei backup, nelle esportazioni e nelle copie leggibili `.html` c'è solo la password cifrata (AES-256, con chiave ricavata dalla parola chiave). Nemmeno chi apre i file di OneDrive può leggerla.
+- Nel menu **Wallet delle password…**:
+  - **Controllo password** trova le password riutilizzate su più siti e quelle deboli;
+  - **Cambia la parola chiave…** cifra di nuovo tutte le password;
+  - **Chiudi il Wallet adesso**.
+
 ## Sottoattività
 
 - Nella pagina **Attività**, il **+** accanto a un'attività aggiunge una sottoattività. Le sottoattività compaiono sotto l'attività, ognuna con la sua casella.
