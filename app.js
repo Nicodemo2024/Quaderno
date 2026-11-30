@@ -1437,15 +1437,24 @@ function acctMenu(anchor) {
     { label: "Personalizza menu…", icon: "i-gear", disabled: S.readOnly, action: customizeMenu },
     { label: "Colori dell'app…", icon: "i-swatch", disabled: S.readOnly, action: () => paletteMenu(anchor) },
     { label: "Sfondo della Home…", icon: "i-pattern", disabled: S.readOnly, action: () => homeBgMenu(anchor) },
-    { label: "Wallet delle password…", icon: "i-lock", k: !WALLET.set ? "da creare" : WALLET.open ? "aperto" : "chiuso", action: () => walletMenu(anchor) },
-    { label: PIN.on ? "Blocco con PIN…" : "Imposta un PIN…", icon: "i-hide", k: PIN.on ? "attivo" : "spento", disabled: S.readOnly, action: () => pinMenu(anchor) },
     !isDrawer() && { label: rail ? "Espandi il menu" : "Comprimi il menu", icon: rail ? "i-expand" : "i-collapse", action: toggleRail },
     { label: "Aggiorna", icon: "i-refresh", action: refreshApp },
     "Notification" in window && Notification.permission === "default" && { label: "Attiva le notifiche dei promemoria", icon: "i-bell", action: askNotify },
     "-",
+    { label: "Sicurezza", icon: "i-lock", k: "PIN · Wallet ›", action: () => securityMenu(anchor) },
     { label: "Avanzate", icon: "i-tools", k: "backup · import · export", action: () => advancedMenu(anchor) },
     "-",
     { label: cloud ? "Esci (cancella la copia da questo dispositivo)" : "Cancella le note da questo dispositivo", icon: "i-back", danger: !cloud, action: signOut },
+  ]);
+}
+/* Everything that protects Quaderno, in one place: the PIN lock and the password Wallet. */
+function securityMenu(anchor) {
+  openMenu(anchor, [
+    { head: "Sicurezza" },
+    { label: PIN.on ? "Blocco con PIN…" : "Imposta un PIN…", icon: "i-hide", k: PIN.on ? "attivo" : "spento", disabled: S.readOnly, action: () => pinMenu(anchor) },
+    { label: "Wallet delle password…", icon: "i-lock", k: !WALLET.set ? "da creare" : WALLET.open ? "aperto" : "chiuso", action: () => walletMenu(anchor) },
+    "-",
+    { label: "Torna al menu", icon: "i-back", action: () => acctMenu(anchor) },
   ]);
 }
 function advancedMenu(anchor) {

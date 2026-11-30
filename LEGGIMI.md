@@ -250,14 +250,14 @@ E al contrario, il **calendario di Outlook** c'è solo qui: la versione su Claud
 
 ## WALLET: le password cifrate
 
-Tra i modelli pronti c'è **WALLET** (Nuovo › Nota da modello…, oppure menu del tuo nome › **Wallet delle password…**). È una nota con una tabella come un gestore delle password: Sito, Nome utente, Password, Note. Una riga per sito; per una riga nuova premi Tab nell'ultima cella.
+Tra i modelli pronti c'è **WALLET** (Nuovo › Nota da modello…, oppure menu del tuo nome › **Sicurezza › Wallet delle password…**). È una nota con una tabella come un gestore delle password: Sito, Nome utente, Password, Note. Una riga per sito; per una riga nuova premi Tab nell'ultima cella.
 
 - **Aggiungere una password**: metti il cursore nella colonna Password e premi il **lucchetto** nella barra degli strumenti. Puoi scriverla tu o premere **Genera una password sicura** (16 caratteri a caso).
 - **Vedere, copiare, cambiare, eliminare**: tocca la password (••••••••).
 - **La parola chiave del Wallet**: la scegli la prima volta che aggiungi una password e la ripeti per vedere le password. Resta aperta per 10 minuti, poi la richiede. Si chiude anche quando Quaderno si blocca con il PIN, e quando ricarichi la pagina.
 - **Non si può recuperare**: se dimentichi la parola chiave, le password salvate non si leggono più. Scegline una diversa dal PIN e dalla password di Microsoft.
 - **Cifrate davvero**: nelle note, in OneDrive, nei backup, nelle esportazioni e nelle copie leggibili `.html` c'è solo la password cifrata (AES-256, con chiave ricavata dalla parola chiave). Nemmeno chi apre i file di OneDrive può leggerla.
-- Nel menu **Wallet delle password…**:
+- Nel menu **Sicurezza › Wallet delle password…**:
   - **Controllo password** trova le password riutilizzate su più siti e quelle deboli;
   - **Cambia la parola chiave…** cifra di nuovo tutte le password;
   - **Chiudi il Wallet adesso**.
@@ -305,6 +305,7 @@ La versione si legge da sola dal codice `?v=` di `app.js` in `index.html`: basta
 
 ## La Home
 
+- **Menu Sicurezza**: nel menu del tuo nome, la voce **Sicurezza** raccoglie il blocco con PIN e il Wallet delle password; **Torna al menu** riporta al menu principale.
 - **Menu Avanzate**: nel menu del tuo nome, la voce **Avanzate** contiene:
   - **Backup e ripristino**: tutti i salvataggi e i ripristini, su OneDrive, sul dispositivo e su Google Drive;
   - importa da Evernote;
@@ -324,7 +325,7 @@ La versione si legge da sola dal codice `?v=` di `app.js` in `index.html`: basta
 ## Blocco con PIN e apertura
 
 - Quaderno si apre **sempre sulla Home**.
-- **menu del tuo nome › Imposta un PIN…** attiva il blocco.
+- **menu del tuo nome › Sicurezza › Imposta un PIN…** attiva il blocco.
   - Il PIN ha da 4 a 8 cifre e va scritto due volte.
   - Vale su tutti i tuoi dispositivi: PC, sito e telefono.
 - Quando c'è il PIN, Quaderno si blocca:
