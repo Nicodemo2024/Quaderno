@@ -207,6 +207,10 @@ const Store = {
     let red = null;
     if (Cloud.Auth.configured) { try { red = await Cloud.Auth.handleRedirect(); } catch (e) { red = { error: "network" }; } }
     if (red && red.calendar) { onCalRedirect(red); red = null; }        // back from connecting the calendar account
+    if (red && red.todo) {                                                // back from the To Do sign-in
+      if (!red.ok) { lsSet("quaderno.todoPending", ""); const why = String(red.description || red.error || "").split("\n")[0].slice(0, 200); setTimeout(() => dialog({ title: "Microsoft To Do", text: "Il collegamento a To Do non è riuscito.\n\nRisposta di Microsoft: " + why, ok: "Chiudi", cancel: null }), 900); }
+      red = null;
+    }
     Cloud.Auth.load();
     if (red && red.ok) { try { sessionStorage.removeItem("quaderno.silent"); } catch (e) {} }
     if (red && red.ok && red.reset) PIN.resetOk = true;               // back from "PIN dimenticato?": password typed again
@@ -1185,7 +1189,7 @@ async function editTask(id) {
 const TODO = {
   busy: false, last: 0, err: "", errMsg: "", timer: 0, applying: false,
   get cfg() { return P().todo || {}; },
-  get on() { return !!this.cfg.on && Cloud.Auth.configured && Cloud.Auth.signedIn && !S.readOnly; },
+  get on() { return !!this.cfg.on && Cloud.Auth.configured && Cloud.TodoAuth.connected && !S.readOnly; },
   soon(ms = 4000) { if (!this.on) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.sync(), ms); },
   snap: (t) => JSON.stringify([t.title || "", !!t.done, t.due || "", subsOf(t).map((x) => [x.title || "", !!x.done])]),
   localId: (rid) => { let h = 2166136261; for (const ch of String(rid)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } let h2 = 5381; for (const ch of String(rid)) h2 = ((h2 * 33) ^ ch.charCodeAt(0)) >>> 0; return "ttd" + h.toString(36) + h2.toString(36); },
@@ -1321,20 +1325,18 @@ function todoErr(e, detail) {
   return t + (bits.length ? "\n\nRisposta di Microsoft: " + bits.join(" · ") : "") + "\n\nOra: " + fWhen.format(new Date());
 }
 async function todoConnect() {
-  if (!Cloud.Auth.configured || !Cloud.Auth.signedIn) { toast("Per sincronizzare con Microsoft To Do serve l'accesso con l'account Microsoft: collega prima OneDrive."); return; }
+  if (!Cloud.Auth.configured) { toast("Per sincronizzare con Microsoft To Do serve il codice dell'app Microsoft in config.js (vedi LEGGIMI)."); return; }
   let lists;
   try { toast("Leggo le liste di To Do…"); lists = await Cloud.Todo.lists(); $("#toast").hidden = true; }
   catch (e) {
-    if (e && e.code === "todo_consent" && Date.now() - (+lsGet("quaderno.todoAsked") || 0) < 15 * 60000) {
-      TODO.err = e.code; TODO.errMsg = todoErr(e, true);
-      dialog({ title: "Microsoft To Do non risponde", text: "Hai già dato il permesso poco fa, ma Microsoft continua a rifiutare l'accesso alle attività di To Do.\n\n" + TODO.errMsg + "\n\nMandami questo messaggio: serve a capire il motivo.", ok: "Chiudi", cancel: null });
-      return;
-    }
     if (e && e.code === "todo_consent") {
-      const ok = await ask({ title: "Permesso per Microsoft To Do", text: "Microsoft ti chiederà il permesso di leggere e modificare le tue attività di To Do. Si apre la pagina di accesso Microsoft; finito, torni qui e scegli le liste.", ok: "Continua" });
+      const again = Cloud.TodoAuth.connected || Date.now() - (+lsGet("quaderno.todoAsked") || 0) < 15 * 60000;
+      if (again) { TODO.err = e.code; TODO.errMsg = todoErr(e, true); }
+      const ok = await ask({ title: "Accesso a Microsoft To Do", text: (again ? "Microsoft non ha ancora dato a Quaderno l'accesso alle attività. Riproviamo mostrando la pagina del permesso.\n\n" + TODO.errMsg + "\n\n" : "")
+        + "Si apre la pagina di Microsoft: accedi con l'account dove usi To Do e accetta il permesso per le attività. Finito, torni qui e scegli le liste.", ok: "Continua" });
       if (!ok) return;
       flushEditor(); lsSet("quaderno.todoPending", "1"); lsSet("quaderno.todoAsked", String(Date.now()));
-      Cloud.Auth.signIn({ hint: (Cloud.Auth.account || {}).username || "", extra: "Tasks.ReadWrite" });
+      Cloud.TodoAuth.signIn({ hint: ((Cloud.TodoAuth.account || Cloud.Auth.account) || {}).username || "", consent: again });
       return;
     }
     TODO.err = (e && e.code) || "todo_error"; TODO.errMsg = todoErr(e, true);
@@ -1364,6 +1366,7 @@ async function todoDisconnect() {
   try { tasks().filter((t) => t.todo).forEach((t) => { const x = { ...S.items.get(t.id) }; delete x.todo; Store.put(t.id, x); }); }
   finally { TODO.applying = false; }
   setPrefs({ todo: { ...TODO.cfg, on: false }, todoGone: [] });
+  Cloud.TodoAuth.signOut();
   renderAll(true); toast("To Do scollegato");
 }
 function todoMenu(anchor) {
@@ -1371,7 +1374,7 @@ function todoMenu(anchor) {
   const st = TODO.busy ? "sincronizzo…" : TODO.err ? "ultimo tentativo non riuscito" : TODO.last ? "aggiornato " + relDate(TODO.last) : "collegato";
   const names = TODO.cfg.names || {};
   openMenu(anchor, [
-    { head: "Microsoft To Do: " + st },
+    { head: "Microsoft To Do: " + st + ((Cloud.TodoAuth.account || {}).username ? " · " + Cloud.TodoAuth.account.username : "") },
     { head: "Liste: " + (TODO.cfg.lists || []).map((l) => names[l] || "lista").join(", ") },
     { label: "Sincronizza ora", icon: "i-refresh", action: () => TODO.sync(true) },
     { label: "Scegli le liste…", icon: "i-task", action: todoConnect },
@@ -2021,7 +2024,7 @@ function pageTasks() {
   const groups = [["In ritardo", open.filter((x) => x.due && x.due < t0)], ["Oggi", open.filter((x) => x.due === t0)], ["Prossime", open.filter((x) => x.due && x.due > t0)], ["Senza scadenza", open.filter((x) => !x.due)]];
   let h = pgHead("Attività", "", open.length === 1 ? "1 da fare" : open.length + " da fare");
   if (TODO.on) h += `<p class="pg-note">${ic("i-task", "ic sm")} Sincronizzate con <b>Microsoft To Do</b> (${esc((TODO.cfg.lists || []).map((l) => (TODO.cfg.names || {})[l] || "lista").join(", "))}) · ${TODO.busy ? "sincronizzo…" : TODO.err ? "l'ultimo tentativo non è riuscito" : TODO.last ? "aggiornate " + esc(relDate(TODO.last)) : "in attesa"} <button class="link-btn" type="button" data-pg="todo-sync">Sincronizza ora</button></p>`;
-  else if (Cloud.Auth.configured && Cloud.Auth.signedIn && !ro) h += `<p class="pg-note">Usi Microsoft To Do? <button class="link-btn" type="button" data-pg="todo-connect">Sincronizza le attività con To Do…</button></p>`;
+  else if (Cloud.Auth.configured && !ro) h += `<p class="pg-note">Usi Microsoft To Do? <button class="link-btn" type="button" data-pg="todo-connect">Sincronizza le attività con To Do…</button></p>`;
   if (!ro) h += `<form class="add-row" data-form="task"><input class="field" name="t" type="text" placeholder="Nuova attività…" autocomplete="off" aria-label="Titolo della nuova attività"><input class="field" name="d" type="date" aria-label="Scadenza"><select class="field" name="n" aria-label="Nota collegata">${noteOptions().map((o) => `<option value="${esc(o.value)}">${o.value ? esc(o.label) : "Nessuna nota"}</option>`).join("")}</select><button class="btn primary" type="submit">Aggiungi</button></form>`;
   h += `<section class="w">`;
   groups.forEach(([lbl, arr]) => { if (arr.length) h += `<div class="grp-h">${esc(lbl)} <span class="n">${arr.length}</span></div><div class="rows">${arr.map((x) => taskRow(x, true)).join("")}</div>`; });

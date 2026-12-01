@@ -295,8 +295,10 @@ Nel menu del tuo nome, **Personalizza** raccoglie:
 ## Microsoft To Do
 
 Le **Attività** di Quaderno si possono sincronizzare con **Microsoft To Do**, nei due sensi.
-- Si collega da **menu del tuo nome › Microsoft To Do…** oppure dalla pagina Attività (**Sincronizza le attività con To Do…**). Serve l'accesso con l'account Microsoft (quello di OneDrive).
-- La prima volta Microsoft chiede il permesso di leggere e modificare le attività di To Do: si apre la pagina di accesso Microsoft, poi torni in Quaderno e scegli le liste.
+- Si collega da **menu del tuo nome › Microsoft To Do…** oppure dalla pagina Attività (**Sincronizza le attività con To Do…**).
+- To Do ha un **accesso suo**: si apre la pagina di Microsoft, accedi con l'account dove usi To Do (di solito lo stesso di OneDrive) e accetti il permesso per le attività. Poi torni in Quaderno e scegli le liste. Serve perché con gli account Microsoft personali l'accesso delle note non vale anche per To Do.
+- L'accesso a To Do si fa **su ogni dispositivo** (PC, telefono, Mac), una volta sola; le liste scelte valgono per tutti.
+- Se Microsoft rifiuta, Quaderno lo dice e mostra la risposta di Microsoft (menu To Do › **Dettagli dell'ultimo errore…**); riprovando, apre direttamente la pagina del permesso.
 - **Quali liste**: scegli una o più liste di To Do (di partenza la lista principale) e in quale lista vanno le attività nuove create in Quaderno. "Email contrassegnate" non si sincronizza.
 - **Cosa passa**: titolo, scadenza, fatta o da fare e le sottoattività, che in To Do si chiamano **passaggi**. La nota collegata resta solo in Quaderno.
 - **Quando**: all'apertura, pochi secondi dopo ogni modifica a un'attività, ogni 5 minuti mentre Quaderno è aperto, e con **Sincronizza ora** (pagina Attività o menu To Do).

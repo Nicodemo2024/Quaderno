@@ -73,6 +73,7 @@ const Auth = {
     history.replaceState(null, "", redirectUri() + location.hash);
     if (!saved || p.get("state") !== saved.state) return { error: "state_mismatch", description: "La risposta di accesso non corrisponde: riprova.", silent: !!(saved && saved.silent) };
     if (saved.purpose === "cal") return CalAuth.finish(p, saved);           // sign-in of the calendar account
+    if (saved.purpose === "todo") return TodoAuth.finish(p, saved);         // sign-in just for Microsoft To Do
     if (p.has("error")) return { error: p.get("error"), description: p.get("error_description") || "", silent: saved.silent };
     const r = await this.tokenRequest({ grant_type: "authorization_code", code: p.get("code"), redirect_uri: redirectUri(), code_verifier: saved.verifier });
     return r.ok ? { ok: true, silent: saved.silent, reset: !!saved.reset } : { error: r.error, description: r.description, silent: saved.silent };
@@ -138,42 +139,9 @@ const Auth = {
   },
   signOutUrl() { return AUTHORITY + "/oauth2/v2.0/logout?post_logout_redirect_uri=" + encodeURIComponent(redirectUri()); },
 
-  /* A token for Microsoft To Do (Tasks.ReadWrite). Throws code "todo_consent" when the user has not allowed it yet. */
-  todo: null,
-  todoRefreshing: null,
-  async todoToken() {
-    const t = this.tokens;
-    if (!t || !t.refresh) throw fail("reauth");
-    if (this.todo && this.todo.exp - 120000 > Date.now()) return this.todo.access;
-    if (!this.todoRefreshing) this.todoRefreshing = (async () => {
-      let res, j;
-      try {
-        res = await fetch(AUTHORITY + "/oauth2/v2.0/token", {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({ client_id: CFG.clientId, scope: TODO_SCOPES, grant_type: "refresh_token", refresh_token: this.tokens.refresh }),
-        });
-        j = await res.json();
-      } catch (e) { throw fail("offline"); }
-      if (!res.ok || !j.access_token) {
-        const why = (j.error || "") + " " + (j.error_description || "");
-        const info = { gcode: j.error || "", gmsg: String(j.error_description || "").split(/\r?\n/)[0].slice(0, 300), url: "token (Tasks.ReadWrite)" };
-        if (/consent|AADSTS65001|AADSTS70000|interaction_required|invalid_scope|AADSTS70011|unauthorized or expired|grant the client/i.test(why)) throw fail("todo_consent", info.gmsg, info);
-        // Personal Microsoft accounts answer "invalid_grant" also when only the To Do permission is missing:
-        // if the normal sign-in still works, the refresh token is fine and what is missing is the permission.
-        if (/invalid_grant/i.test(why)) {
-          let mainOk = false;
-          try { await this.token(); mainOk = true; } catch (e) {}
-          throw fail(mainOk ? "todo_consent" : "reauth", info.gmsg, info);
-        }
-        throw fail("todo_error", info.gmsg, info);
-      }
-      this.todo = { access: j.access_token, exp: Date.now() + (+j.expires_in || 3600) * 1000 };
-      if (j.refresh_token) this.save({ ...this.tokens, refresh: j.refresh_token });
-      return j.access_token;
-    })().finally(() => { this.todoRefreshing = null; });
-    return this.todoRefreshing;
-  },
+  /* Microsoft To Do has its own sign-in and its own key (TodoAuth): personal accounts do not let the notes key
+     be stretched to the tasks, even after the user has allowed it. */
+  todoToken() { return TodoAuth.token(); },
 };
 
 /* ---------- calendar account ----------
@@ -238,6 +206,69 @@ const CalAuth = {
   expire() { if (this.tokens) this.tokens.exp = 0; },
 };
 CalAuth.load();
+
+/* ---------- Microsoft To Do account ----------
+   Its own sign-in (scope Tasks.ReadWrite) and its own tokens ("quaderno.todoauth"), like the calendar account.
+   The code is redeemed for Tasks.ReadWrite itself, so the refresh token really carries that permission. */
+const TODO_TOKENS_KEY = "quaderno.todoauth";
+const TODO_SIGNIN = "openid profile offline_access Tasks.ReadWrite";
+const TodoAuth = {
+  tokens: null,
+  refreshing: null,
+  get connected() { return !!(this.tokens && this.tokens.refresh); },
+  get account() { return (this.tokens && this.tokens.account) || null; },
+  load() { try { this.tokens = JSON.parse(lsGet(TODO_TOKENS_KEY) || "null"); } catch (e) { this.tokens = null; } return this.tokens; },
+  save(t) { this.tokens = t; lsSet(TODO_TOKENS_KEY, t ? JSON.stringify(t) : null); },
+  signOut() { this.save(null); },
+  /* Leaves the page for Microsoft. consent: always show the permission page (when the last try was refused). */
+  async signIn({ hint = "", consent = false } = {}) {
+    if (!CFG.clientId) throw fail("not_configured", "Manca il clientId in config.js");
+    const verifier = randomString(48), state = randomString(16);
+    try { sessionStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state, purpose: "todo" })); } catch (e) {}
+    const q = new URLSearchParams({
+      client_id: CFG.clientId, response_type: "code", redirect_uri: redirectUri(), response_mode: "query",
+      scope: TODO_SIGNIN, state, code_challenge: b64url(await sha256(verifier)), code_challenge_method: "S256",
+      prompt: consent ? "consent" : "select_account",
+    });
+    if (hint) q.set("login_hint", hint);
+    location.assign(AUTHORITY + "/oauth2/v2.0/authorize?" + q);
+  },
+  async finish(p, saved) {
+    if (p.has("error")) return { todo: true, error: p.get("error"), description: p.get("error_description") || "" };
+    const r = await this.tokenRequest({ grant_type: "authorization_code", code: p.get("code"), redirect_uri: redirectUri(), code_verifier: saved.verifier });
+    return r.ok ? { todo: true, ok: true } : { todo: true, error: r.error, description: r.description };
+  },
+  async tokenRequest(params) {
+    let res, j;
+    try {
+      res = await fetch(AUTHORITY + "/oauth2/v2.0/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ client_id: CFG.clientId, scope: TODO_SIGNIN, ...params }),
+      });
+      j = await res.json();
+    } catch (e) { return { ok: false, error: "network" }; }
+    if (!res.ok || !j.access_token) return { ok: false, error: j.error || "token_error", description: j.error_description || "" };
+    const prev = this.tokens || {};
+    const cl = j.id_token ? jwtPayload(j.id_token) : null;
+    const account = cl ? { id: cl.oid || cl.sub || "", name: cl.name || "", username: cl.preferred_username || cl.email || "" } : prev.account || null;
+    this.save({ access: j.access_token, exp: Date.now() + (+j.expires_in || 3600) * 1000, refresh: j.refresh_token || prev.refresh || "", account });
+    return { ok: true };
+  },
+  /* A valid token for To Do. "todo_consent": not connected yet, or Microsoft wants the sign-in again. */
+  async token() {
+    const t = this.tokens;
+    if (!t || !t.refresh) throw fail("todo_consent", "", { gcode: "", gmsg: "", url: "" });
+    if (t.access && t.exp - 120000 > Date.now()) return t.access;
+    if (!this.refreshing) this.refreshing = this.tokenRequest({ grant_type: "refresh_token", refresh_token: t.refresh }).finally(() => { this.refreshing = null; });
+    const r = await this.refreshing;
+    if (r.ok) return this.tokens.access;
+    if (r.error === "network") throw fail("offline");
+    throw fail("todo_consent", r.description, { gcode: r.error || "", gmsg: String(r.description || "").split(/\r?\n/)[0].slice(0, 300), url: "token (Tasks.ReadWrite)" });
+  },
+  expire() { if (this.tokens) this.tokens.exp = 0; },
+};
+TodoAuth.load();
 
 /* ---------- Microsoft Graph ---------- */
 async function graph(path, { method = "GET", body, headers = {}, raw = false } = {}) {
@@ -452,7 +483,7 @@ async function todoFetch(url, { method = "GET", body } = {}) {
     try {
       res = await fetch(url, { method, headers: { Authorization: "Bearer " + tok, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
     } catch (e) { throw fail("offline"); }
-    if (res.status === 401 && attempt === 0) { Auth.todo = null; continue; }
+    if (res.status === 401 && attempt === 0) { TodoAuth.expire(); continue; }
     if ((res.status === 429 || res.status >= 500) && attempt < 3) { await sleep((+res.headers.get("Retry-After") || 2) * 1000 * (attempt + 1)); continue; }
     if (res.ok) return res.status === 204 ? null : res.json();
     // Microsoft's own words about the error, so Quaderno can show them
@@ -685,5 +716,5 @@ const GDrive = {
   async download(id) { return (await gFetch(`${GAPI}/drive/v3/files/${encodeURIComponent(id)}?alt=media`, G_SCOPES.drive)).blob(); },
 };
 
-window.Cloud = { Auth, CalAuth, graph, Drive, IDB, redirectUri, Cal, Todo, GAuth, GCal, GDrive, G_SCOPES };
+window.Cloud = { Auth, CalAuth, TodoAuth, graph, Drive, IDB, redirectUri, Cal, Todo, GAuth, GCal, GDrive, G_SCOPES };
 })();
