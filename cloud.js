@@ -157,7 +157,16 @@ const Auth = {
       } catch (e) { throw fail("offline"); }
       if (!res.ok || !j.access_token) {
         const why = (j.error || "") + " " + (j.error_description || "");
-        throw fail(/consent|AADSTS65001|interaction_required|invalid_scope|AADSTS70011/i.test(why) ? "todo_consent" : /invalid_grant/i.test(why) ? "reauth" : "todo_error", j.error_description || j.error || "");
+        const info = { gcode: j.error || "", gmsg: String(j.error_description || "").split(/\r?\n/)[0].slice(0, 300), url: "token (Tasks.ReadWrite)" };
+        if (/consent|AADSTS65001|AADSTS70000|interaction_required|invalid_scope|AADSTS70011|unauthorized or expired|grant the client/i.test(why)) throw fail("todo_consent", info.gmsg, info);
+        // Personal Microsoft accounts answer "invalid_grant" also when only the To Do permission is missing:
+        // if the normal sign-in still works, the refresh token is fine and what is missing is the permission.
+        if (/invalid_grant/i.test(why)) {
+          let mainOk = false;
+          try { await this.token(); mainOk = true; } catch (e) {}
+          throw fail(mainOk ? "todo_consent" : "reauth", info.gmsg, info);
+        }
+        throw fail("todo_error", info.gmsg, info);
       }
       this.todo = { access: j.access_token, exp: Date.now() + (+j.expires_in || 3600) * 1000 };
       if (j.refresh_token) this.save({ ...this.tokens, refresh: j.refresh_token });
