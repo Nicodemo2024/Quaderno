@@ -669,7 +669,7 @@ const SECTIONS = [
   { key: "recent", label: "Note recenti", icon: "i-clock", kids: true },
   { key: "all", label: "Note", icon: "i-notes" },
   { key: "tasks", label: "Attività", icon: "i-task" },
-  { key: "reminders", label: "Promemoria", icon: "i-bell" },
+  { key: "reminders", label: "Promemoria", icon: "i-bell", quick: true },   // a quick button under Schizzo and Vocale, not a menu item
   { key: "files", label: "File", icon: "i-clip" },
   { key: "calendar", label: "Calendario", icon: "i-cal" },
   { key: "templates", label: "Modelli", icon: "i-tpl" },
@@ -743,7 +743,7 @@ function renderSidebar() {
   const hidden = new Set(P().hidden || []);
   let h = "";
   for (const s of SECTIONS) {
-    if (hidden.has(s.key) || (s.cloud && !sharedOn())) continue;
+    if (s.quick || hidden.has(s.key) || (s.cloud && !sharedOn())) continue;
     const c = sectionCount(s.key);
     const open = s.kids && isOpen(s.key);
     const addLbl = s.add === "nb" ? "Nuovo taccuino" : "Nuovo spazio";
@@ -756,6 +756,10 @@ function renderSidebar() {
   $("#tagSuggest").innerHTML = tags.map((t) => `<option value="${esc(t)}"></option>`).join("");
   $("#btnNew").disabled = S.readOnly; $("#btnNew2").disabled = S.readOnly;
   ["#btnSketch", "#btnSketch2", "#btnVoice", "#btnVoice2"].forEach((s) => ($(s).disabled = S.readOnly));
+  const rc = sectionCount("reminders");
+  $("#remCount").textContent = rc || "";
+  $("#btnRem").classList.toggle("active", sectionActive("reminders"));
+  $("#btnRem").title = "Promemoria" + (rc ? ": " + rc + " da fare" : ": nessuno da fare");
   applyLook();
   renderAcct();
 }
@@ -814,7 +818,7 @@ function renderList() {
     if (f.type !== "notebook" && f.type !== "space" && containerName(n)) meta.push(`<span>· ${esc(containerName(n))}</span>`);
     if (n._shared && n.createdBy) { authors.push(n.createdBy); meta.push(`<span>· di ${esc(personName(n.createdBy))}</span>`); }
     if (n.isTemplate && f.type !== "templates") meta.push(`<span class="badge">Modello</span>`);
-    if (n.reminder && !n.reminderDone) meta.push(`<span title="Promemoria"${n.reminder < Date.now() ? ' style="color:var(--danger)"' : ""}>🔔 ${esc(remLabel(n.reminder))}</span>`);
+    if (n.reminder && !n.reminderDone) meta.push(`<span title="Promemoria"${n.reminder < Date.now() ? ' style="color:var(--danger)"' : ""}>🔔 ${esc(remText(n))}</span>`);
     if (p.atts.length) meta.push(`<span title="Allegati">📎 ${p.atts.length}</span>`);
     (n.tags || []).slice(0, 3).forEach((t) => meta.push(`<span class="chip">${esc(t)}</span>`));
     const thumb = imgTag(p.img && p.img.src, "thumb");
@@ -948,7 +952,7 @@ function renderEditorMeta() {
   bell.classList.toggle("is-on", hasRem); bell.disabled = locked;
   bell.title = hasRem ? "Promemoria: " + fWhen.format(new Date(n.reminder)) : "Imposta un promemoria";
   bell.setAttribute("aria-label", bell.title);
-  const remChip = n.reminder ? `<span class="lk rem${hasRem && n.reminder < Date.now() ? " late" : ""}${n.reminderDone ? " done" : ""}">${ic("i-bell", "ic sm")}<button class="t" type="button" data-rem="${esc(ed.id)}" title="Modifica promemoria">${esc(remLabel(n.reminder))}</button>${locked ? "" : `<button class="x" type="button" data-rem-done="${esc(ed.id)}">${n.reminderDone ? "Riattiva" : "Fatto"}</button>`}</span>` : "";
+  const remChip = n.reminder ? `<span class="lk rem${hasRem && n.reminder < Date.now() ? " late" : ""}${n.reminderDone ? " done" : ""}">${ic("i-bell", "ic sm")}<button class="t" type="button" data-rem="${esc(ed.id)}" title="Modifica promemoria">${esc(remText(n))}</button>${locked ? "" : `<button class="x" type="button" data-rem-done="${esc(ed.id)}">${n.reminderDone ? "Riattiva" : "Fatto"}</button>`}</span>` : "";
   const refs = liveNotes().filter((x) => x.id !== ed.id && parsed(x.id, x.html).links.includes(ed.id)).sort(byUpdated);
   $("#edBack").innerHTML = refs.length ? `<span>${ic("i-notelink", "ic sm")} Collegata da:</span>` + refs.map((x) => `<span class="lk"><button class="t" type="button" data-note="${esc(x.id)}">${esc(x.title || "Senza titolo")}</button></span>`).join("") : "";
   $("#edLinks").innerHTML = remChip + lt.map((t) => `<span class="lk${t.done ? " done" : ""}"><button class="chk${t.done ? " on" : ""}" type="button" data-task-toggle="${esc(t.id)}" aria-pressed="${!!t.done}" aria-label="${t.done ? "Segna da fare" : "Segna come fatta"}: ${esc(t.title)}"${S.readOnly ? " disabled" : ""}></button><button class="t" type="button" data-task-edit="${esc(t.id)}" title="Modifica attività">${esc(t.title || "Attività")}</button>${t.due ? `<span class="due${dueClass(t.due, t.done)}">${esc(dueLabel(t.due))}</span>` : ""}</span>`).join("")
@@ -1231,29 +1235,79 @@ function toggleChecklistItem(id, idx) {
 }
 
 /* ---------- reminders ---------- */
+/* ---------- recurring reminders: n.reminderRepeat = { u: "d"|"w"|"m"|"y", n: every how many, from: first time } ---------- */
+const REP_UNITS = { d: ["giorno", "giorni"], w: ["settimana", "settimane"], m: ["mese", "mesi"], y: ["anno", "anni"] };
+const repOk = (r) => !!(r && REP_UNITS[r.u] && r.n >= 1 && r.n <= 999 && r.from > 0);
+function repLabel(r) {
+  if (!repOk(r)) return "";
+  if (r.n === 1) return { d: "ogni giorno", w: "ogni settimana", m: "ogni mese", y: "ogni anno" }[r.u];
+  return "ogni " + r.n + " " + REP_UNITS[r.u][1];
+}
+const remText = (n) => remLabel(n.reminder) + (repOk(n.reminderRepeat) ? " ↻ " + repLabel(n.reminderRepeat) : "");
+/* The k-th repetition after the first time; months and years keep the same day, or the last day of a shorter month. */
+function repAt(r, k) {
+  const d = new Date(r.from), steps = k * r.n;
+  if (r.u === "d" || r.u === "w") { const x = new Date(d); x.setDate(d.getDate() + steps * (r.u === "w" ? 7 : 1)); return x.getTime(); }
+  const months = r.u === "m" ? steps : steps * 12, day = d.getDate();
+  const x = new Date(d.getFullYear(), d.getMonth() + months, 1, d.getHours(), d.getMinutes());
+  x.setDate(Math.min(day, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate()));
+  return x.getTime();
+}
+/* The first repetition later than `after`. */
+function repNext(r, after) {
+  let k = 1;
+  const span = { d: 864e5, w: 6048e5, m: 2592e6, y: 31536e6 }[r.u] * r.n;
+  if (after > r.from) k = Math.max(1, Math.floor((after - r.from) / span) - 1);
+  for (let i = 0; i < 5000; i++, k++) { const t = repAt(r, k); if (t > after) return t; }
+  return 0;
+}
 async function setReminder(id) {
   const n = S.items.get(id);
   if (!n || S.readOnly || n.trashed) return;
   const d = n.reminder ? new Date(n.reminder) : new Date(Date.now() + 3600000);
   if (!n.reminder) d.setMinutes(0, 0, 0);
-  const r = await dialog({
-    title: "Promemoria", text: "Quando vuoi che Quaderno ti ricordi questa nota? L'avviso compare qui nell'app, e la nota resta nella sezione Promemoria finché non la segni come fatta.",
-    fields: [{ name: "d", label: "Giorno", type: "date", value: ymd(d) }, { name: "t", label: "Ora", type: "time", value: hm(d) }],
+  const cr = repOk(n.reminderRepeat) ? n.reminderRepeat : null;
+  const preset = !cr ? "" : cr.n === 1 ? "1" + cr.u : "free";
+  const p = dialog({
+    title: "Promemoria", text: "Quando vuoi che Quaderno ti ricordi questa nota? L'avviso compare qui nell'app, e la nota resta nella sezione Promemoria finché non la segni come fatta. Un promemoria periodico, quando arriva, si sposta da solo alla volta successiva.",
+    fields: [{ name: "d", label: "Giorno", type: "date", value: ymd(d) }, { name: "t", label: "Ora", type: "time", value: hm(d) },
+      { name: "rep", label: "Ripeti", type: "select", value: preset, options: [{ value: "", label: "Una volta sola" }, { value: "1d", label: "Ogni giorno" }, { value: "1w", label: "Ogni settimana" }, { value: "1m", label: "Ogni mese" }, { value: "1y", label: "Ogni anno" }, { value: "free", label: "Libero: scegli ogni quanto…" }] },
+      { name: "every", label: "Ogni", type: "number", value: cr && cr.n > 1 ? cr.n : 2 },
+      { name: "unit", label: "Unità", type: "select", value: cr ? cr.u : "d", options: [{ value: "d", label: "giorni" }, { value: "w", label: "settimane" }, { value: "m", label: "mesi" }, { value: "y", label: "anni" }] }],
     ok: "Imposta", extra: n.reminder ? [{ label: "Rimuovi", value: "del", danger: true }] : [],
   });
+  // "Ogni" and "Unità" only show for the free choice.
+  const free = () => { const on = $("#mf2").value === "free"; ["#mf3", "#mf4"].forEach((s) => ($(s).closest("label").style.display = on ? "" : "none")); };
+  $("#mf3").min = "1"; $("#mf3").max = "999"; $("#mf3").step = "1";
+  $("#mf2").addEventListener("change", free); free();
+  const r = await p;
   if (!r) return;
-  if (r.action === "del") { patchNote(id, { reminder: null, reminderDone: false }, false); toast("Promemoria rimosso"); return; }
+  if (r.action === "del") { patchNote(id, { reminder: null, reminderDone: false, reminderRepeat: null }, false); toast("Promemoria rimosso"); return; }
   const [y, m, dd] = (r.values.d || "").split("-").map(Number), [hh, mm] = (r.values.t || "09:00").split(":").map(Number);
   const ts = y ? new Date(y, m - 1, dd, hh || 0, mm || 0).getTime() : 0;
   if (!ts) { toast("Scegli un giorno per il promemoria."); return; }
+  let repeat = null;
+  const v = r.values.rep;
+  if (v === "free") {
+    const every = Math.round(+r.values.every);
+    if (!(every >= 1 && every <= 999)) { toast("Scrivi ogni quanto ripetere: un numero da 1 a 999."); return; }
+    repeat = { u: REP_UNITS[r.values.unit] ? r.values.unit : "d", n: every, from: ts };
+  } else if (v) repeat = { u: v.slice(1), n: 1, from: ts };
+  let when = ts;
+  if (repeat && when <= Date.now()) when = repNext(repeat, Date.now());
   notified.delete(id);
-  patchNote(id, { reminder: ts, reminderDone: false }, false);
-  toast("Promemoria impostato: " + fWhen.format(new Date(ts)));
+  patchNote(id, { reminder: when, reminderDone: false, reminderRepeat: repeat }, false);
+  toast("Promemoria impostato: " + fWhen.format(new Date(when)) + (repeat ? ", poi " + repLabel(repeat) : ""));
   if ("Notification" in window && Notification.permission === "default") setTimeout(askNotify, 1200);
 }
 function toggleReminderDone(id) {
   const n = S.items.get(id);
   if (!n || S.readOnly) return;
+  // A recurring reminder never ends by itself: "Fatto" moves it to the next time.
+  if (!n.reminderDone && repOk(n.reminderRepeat)) {
+    const next = repNext(n.reminderRepeat, Math.max(Date.now(), n.reminder || 0));
+    if (next) { notified.delete(id); patchNote(id, { reminder: next, reminderDone: false }, false); toast("Fatto. Prossimo promemoria: " + fWhen.format(new Date(next))); return; }
+  }
   patchNote(id, { reminderDone: !n.reminderDone }, false);
   toast(n.reminderDone ? "Promemoria riattivato" : "Promemoria segnato come fatto");
 }
@@ -1264,7 +1318,12 @@ function checkReminders() {
   due.forEach((n) => notified.add(n.id));
   if (!due.length) return;
   toast("🔔 Promemoria: " + due.map((n) => n.title || "Senza titolo").join(", "));
-  due.filter((n) => Date.now() - n.reminder < 6 * 3600000).forEach((n) => notify("🔔 " + (n.title || "Promemoria"), "Promemoria di Quaderno · " + remLabel(n.reminder), n.id));
+  due.filter((n) => Date.now() - n.reminder < 6 * 3600000).forEach((n) => notify("🔔 " + (n.title || "Promemoria"), "Promemoria di Quaderno · " + remText(n), n.id));
+  // Recurring reminders move on to their next time as soon as they have rung (every device computes the same time).
+  if (!S.readOnly) due.filter((n) => repOk(n.reminderRepeat)).forEach((n) => {
+    const next = repNext(n.reminderRepeat, Date.now());
+    if (next) { const cur = S.items.get(n.id); Store.put(n.id, { ...cur, reminder: next, reminderDone: false }); notified.delete(n.id); }
+  });
   renderSidebar();
   if (ed.id && due.some((n) => n.id === ed.id)) renderEditorMeta();
 }
@@ -1395,11 +1454,11 @@ function hideSection(key) {
 async function customizeMenu() {
   if (S.readOnly) return;
   const hidden = new Set(P().hidden || []);
-  const fields = SECTIONS.filter((s) => !s.cloud || sharedOn()).map((s) => ({ name: s.key, label: s.label, type: "checkbox", value: !hidden.has(s.key) }));
+  const fields = SECTIONS.filter((s) => !s.quick && (!s.cloud || sharedOn())).map((s) => ({ name: s.key, label: s.label, type: "checkbox", value: !hidden.has(s.key) }));
   fields.push({ name: "_more", label: "Mostra «Altro» con le voci nascoste", type: "checkbox", value: P().showMore !== false });
   const r = await dialog({ title: "Personalizza il menu", text: "Scegli quali voci mostrare nel menu a sinistra. Puoi anche fare clic destro su una voce per nasconderla.", fields, ok: "Salva" });
   if (!r) return;
-  setPrefs({ hidden: SECTIONS.filter((s) => r.values[s.key] === false).map((s) => s.key), showMore: !!r.values._more });
+  setPrefs({ hidden: SECTIONS.filter((s) => !s.quick && r.values[s.key] === false).map((s) => s.key), showMore: !!r.values._more });
   renderAll();
 }
 function openMoreMenu(anchor) {
@@ -1622,7 +1681,7 @@ function pageHome() {
   const up = agenda(todayStr(), 14).slice(0, 7);
   const calW = `<section class="w"><header><h2>Prossimi 14 giorni</h2><button class="link-btn" type="button" data-go="calendar">Calendario</button></header><div class="rows">${up.length ? up.map(agendaRow).join("") : `<div class="empty-s">Niente in programma.${ro ? "" : ` <button class="link-btn" type="button" data-pg="new-event">Aggiungi un evento</button>`}</div>`}</div></section>`;
   const rems = activeReminders().slice(0, 7);
-  const remW = rems.length ? `<section class="w"><header><h2>Promemoria</h2><button class="link-btn" type="button" data-go="reminders">Tutti</button></header><div class="rows">${rems.map((n) => `<div class="row-i"><span class="due${n.reminder < Date.now() ? " late" : ymd(new Date(n.reminder)) === todayStr() ? " today" : ""}">${esc(remLabel(n.reminder))}</span><button class="grow" type="button" data-note="${esc(n.id)}">${esc(n.title || "Senza titolo")}</button>${ro ? "" : `<button class="link-btn" type="button" data-rem-done="${esc(n.id)}">Fatto</button>`}</div>`).join("")}</div></section>` : "";
+  const remW = rems.length ? `<section class="w"><header><h2>Promemoria</h2><button class="link-btn" type="button" data-go="reminders">Tutti</button></header><div class="rows">${rems.map((n) => `<div class="row-i"><span class="due${n.reminder < Date.now() ? " late" : ymd(new Date(n.reminder)) === todayStr() ? " today" : ""}">${esc(remText(n))}</span><button class="grow" type="button" data-note="${esc(n.id)}">${esc(n.title || "Senza titolo")}</button>${ro ? "" : `<button class="link-btn" type="button" data-rem-done="${esc(n.id)}">Fatto</button>`}</div>`).join("")}</div></section>` : "";
   const sc = shortcutItems().slice(0, 10);
   const scW = `<section class="w"><header><h2>Scorciatoie</h2></header><div class="rows">${sc.length ? sc.map((s) => `<div class="row-i">${ic(scIcon[s.t], "ic sm")}<button class="grow" type="button" ${scAttr(s)}>${esc(s.label)}</button></div>`).join("") : `<div class="empty-s">Tocca la stella in una nota, o fai clic destro su un taccuino o un tag nel menu.</div>`}</div></section>`;
   const padW = `<section class="w pad"><header><h2>Blocco appunti</h2>${ro ? "" : `<button class="link-btn" type="button" data-pg="scratch-note">Trasforma in nota</button>`}</header><textarea class="scratch" id="scratch" placeholder="Annota qualcosa al volo…" aria-label="Blocco appunti"${ro ? " readonly" : ""}>${esc(P().scratch || "")}</textarea></section>`;
@@ -1980,7 +2039,7 @@ const PALETTES = {
     light: { accent: "#be185d", "accent-soft": "#fce7f0", "accent-fg": "#ffffff", side: "#262626", "side-fg": "#e5e5e5", "side-muted": "#a3a3a3", "side-hover": "#333333", "side-active": "#404040", bg: "#f5f5f4", hb: "rgba(190,24,93,.07)", hbs: "rgba(190,24,93,.22)" },
     dark: { accent: "#f472b6", "accent-soft": "#3a1c2b", "accent-fg": "#1a0a12", side: "#111111", "side-fg": "#e2e2e2", "side-muted": "#8f8f8f", "side-hover": "#1c1c1c", "side-active": "#262626", bg: "#141414", hb: "rgba(244,114,182,.09)", hbs: "rgba(244,114,182,.26)" } },
 };
-const HOME_BGS = [["", "Nessuno"], ["acquerello", "Acquerello"], ["maiolica", "Maiolica"], ["terrazzo", "Terrazzo"], ["tartan", "Tartan"], ["marmo", "Venature"],
+const HOME_BGS = [["", "Nessuno"], ["sughero-chiaro", "Sughero chiaro"], ["acquerello", "Acquerello"], ["maiolica", "Maiolica"], ["terrazzo", "Terrazzo"], ["tartan", "Tartan"], ["marmo", "Venature"],
   ["notte-oro", "Notte e oro"], ["bosco-lime", "Bosco e lime"], ["petrolio-corallo", "Petrolio e corallo"], ["bianco-nero", "Bianco e nero"], ["viola-arancio", "Viola e arancio"], ["blu-giallo", "Blu e giallo"]];
 const curPalette = () => (PALETTES[P().palette] ? P().palette : "");
 const curHomeBg = () => (HOME_BGS.some((b) => b[0] === P().homeBg) ? P().homeBg : "");
@@ -4643,6 +4702,7 @@ $("#btnNew").onclick = (e) => newMenu(e.currentTarget);
 $("#btnNew2").onclick = () => newNote();
 ["#btnSketch", "#btnSketch2"].forEach((s) => ($(s).onclick = () => openSketch()));
 ["#btnVoice", "#btnVoice2"].forEach((s) => ($(s).onclick = () => recordVoice("new")));
+$("#btnRem").onclick = () => { closeDrawer(); setFilter({ type: "reminders" }); };
 $("#btnSearch").onclick = () => openPalette();
 $("#btnAcct").onclick = (e) => acctMenu(e.currentTarget);
 $("#btnCollapse").onclick = toggleRail;

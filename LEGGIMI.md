@@ -262,6 +262,15 @@ Tra i modelli pronti c'è **WALLET** (Nuovo › Nota da modello…, oppure menu 
   - **Cambia la parola chiave…** cifra di nuovo tutte le password;
   - **Chiudi il Wallet adesso**.
 
+## Promemoria
+
+- Il tasto **Promemoria** (campanella azzurra), sotto **Schizzo** e **Vocale**, apre l'elenco delle note con un promemoria da fare; il numero accanto dice quanti sono. La voce Promemoria non è più nell'elenco del menu.
+- Per mettere un promemoria a una nota: la **campanella** in alto nella nota.
+- **Promemoria periodici**: nella finestra del promemoria, **Ripeti** può essere Una volta sola, Ogni giorno, Ogni settimana, Ogni mese, Ogni anno oppure **Libero** (per esempio ogni 3 giorni, ogni 2 settimane, ogni 6 mesi).
+  - Quando un promemoria periodico arriva, si sposta da solo alla volta successiva; con **Fatto** passi subito alla volta successiva.
+  - Ogni mese e ogni anno tengono lo stesso giorno: un promemoria del 31, nei mesi più corti, arriva l'ultimo giorno del mese.
+  - Accanto alla data compare la ripetizione, per esempio "5 dic 09:00 ↻ ogni mese". Per fermarla scegli **Una volta sola**, oppure **Rimuovi**.
+
 ## Sottoattività
 
 - Nella pagina **Attività**, il **+** accanto a un'attività aggiunge una sottoattività. Le sottoattività compaiono sotto l'attività, ognuna con la sua casella.
@@ -312,7 +321,8 @@ La versione si legge da sola dal codice `?v=` di `app.js` in `index.html`: basta
   - esporta tutte le note (.md);
   - con OneDrive, le copie leggibili (.html).
 - **Fascia in alto**: una foto di un paesaggio naturale scelta a caso a ogni apertura, con la data, il saluto (Buongiorno, Buon pomeriggio, Buonasera), il nome dell'account e il meteo. Il pulsante con l'immagine in basso a destra della fascia cambia foto. Le foto arrivano da picsum.photos (foto libere di Unsplash). Se non sono raggiungibili, per esempio offline, compare un paesaggio disegnato con i colori dell'ora del giorno.
-- **Sfondo della Home** (menu del tuo nome): undici sfondi, oltre a Nessuno.
+- **Sfondo della Home** (menu del tuo nome): dodici sfondi, oltre a Nessuno.
+  - **Sughero chiaro**: la trama di una bacheca di sughero, con granelli di toni diversi.
   - Delicati, che prendono il tono dai colori dell'app: Acquerello, Maiolica, Terrazzo, Tartan, Venature.
   - A forte contrasto, con due colori pieni uguali in chiaro e in scuro: Notte e oro, Bosco e lime, Petrolio e corallo, Bianco e nero, Viola e arancio, Blu e giallo. I riquadri della Home restano sul loro fondo, quindi il testo si legge sempre bene.
 - **Note in Home come agende**: ogni anteprima è disegnata come una piccola agenda chiusa, vista in 3D, con copertina colorata, dorso cucito, elastico e il blocco delle pagine sui bordi. Il testo della nota sta sull'etichetta della copertina. Ogni nota tiene sempre lo stesso colore; due agende vicine non hanno mai lo stesso colore. Passandoci sopra con il mouse l'agenda si raddrizza; un clic apre la nota.

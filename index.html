@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=20261130c">
+<link rel="stylesheet" href="app.css?v=20261201">
 <!-- With a PIN, nothing of the notes is drawn until it is typed: the lock is on before the page appears. -->
 <script>try { if (localStorage.getItem("quaderno.pinon") === "1") document.documentElement.classList.add("pin-locked"); } catch (e) {}</script>
 </head>
@@ -100,6 +100,7 @@
     <div class="quick-new" role="group" aria-label="Note veloci">
       <button class="qn qn-pen" id="btnSketch" type="button" title="Nuova nota a mano: scrivi o disegna con il pennino o con il dito"><svg class="ic"><use href="#i-pen"/></svg><span class="lbl">Schizzo</span></button>
       <button class="qn qn-mic" id="btnVoice" type="button" title="Nuova nota vocale: registra con il microfono"><svg class="ic"><use href="#i-mic"/></svg><span class="lbl">Vocale</span></button>
+      <button class="qn qn-rem" id="btnRem" type="button" title="Promemoria: le note con un promemoria da fare"><svg class="ic"><use href="#i-bell"/></svg><span class="lbl">Promemoria</span><span class="qn-n" id="remCount"></span></button>
     </div>
     <nav id="nav" aria-label="Sezioni"></nav>
     <button class="nav-item side-info" id="btnInfo" type="button" title="Informazioni su Quaderno: versione, data di rilascio, sviluppatore"><svg class="ic"><use href="#i-info"/></svg><span class="lbl">Info</span><span class="n" id="infoVer"></span></button>
@@ -237,8 +238,8 @@
 <input type="file" id="enexInput" accept=".enex,application/enex+xml,application/xml,text/xml" multiple hidden>
 <input type="file" id="backupInput" accept=".json,application/json" hidden>
 
-<script src="config.js?v=20261130c"></script>
-<script src="cloud.js?v=20261130c"></script>
-<script src="app.js?v=20261130c"></script>
+<script src="config.js?v=20261201"></script>
+<script src="cloud.js?v=20261201"></script>
+<script src="app.js?v=20261201"></script>
 </body>
 </html>
