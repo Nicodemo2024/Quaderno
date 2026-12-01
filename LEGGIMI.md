@@ -278,6 +278,10 @@ Tra i modelli pronti c'è **WALLET** (Nuovo › Nota da modello…, oppure menu 
 - **Suoneria**: quando un promemoria scade, con Quaderno aperto, suona una suoneria (due volte). Si sceglie in **menu del tuo nome › Personalizza › Suoneria dei promemoria…** tra dieci suoni classici: Campanella, Carillon, Marimba, Arpa, Gocce, Sveglia classica, Cinguettio, Xilofono, Din don, Digitale; oppure Nessun suono. Toccando un suono lo senti.
   - I suoni sono creati da Quaderno stesso, nello stile delle suonerie classiche dei telefoni: non sono copie di suonerie di altre marche, che sono protette.
   - Il browser lascia suonare una pagina solo dopo che l'hai toccata almeno una volta: se apri Quaderno e non lo tocchi mai, il promemoria compare ma non suona.
+- **Silenziare**: l'altoparlante accanto al tasto **Promemoria** (o Personalizza › **Silenzia il suono…**) zittisce la suoneria per 1 ora, per 8 ore, fino a domani alle 8:00 oppure finché non la riattivi. Silenziando si ferma anche una suoneria che sta suonando.
+  - Quando il suono è silenziato l'altoparlante diventa rosso e barrato; passandoci sopra dice fino a quando.
+  - Gli avvisi dei promemoria compaiono lo stesso: si spegne solo il suono.
+  - Vale solo per il dispositivo dove lo imposti (per esempio puoi silenziare il PC e lasciare il suono sul telefono).
 
 ## Personalizza
 

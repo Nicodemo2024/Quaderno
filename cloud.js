@@ -444,18 +444,23 @@ async function todoFetch(url, { method = "GET", body } = {}) {
       res = await fetch(url, { method, headers: { Authorization: "Bearer " + tok, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
     } catch (e) { throw fail("offline"); }
     if (res.status === 401 && attempt === 0) { Auth.todo = null; continue; }
-    if (res.status === 403) throw fail("todo_consent");
-    if (res.status === 404) throw fail("not_found", "", { status: 404 });
     if ((res.status === 429 || res.status >= 500) && attempt < 3) { await sleep((+res.headers.get("Retry-After") || 2) * 1000 * (attempt + 1)); continue; }
-    if (!res.ok) throw fail("todo_error", "Errore " + res.status, { status: res.status });
-    return res.status === 204 ? null : res.json();
+    if (res.ok) return res.status === 204 ? null : res.json();
+    // Microsoft's own words about the error, so Quaderno can show them
+    let gcode = "", gmsg = "";
+    try { const j = await res.json(); gcode = (j.error && j.error.code) || ""; gmsg = (j.error && j.error.message) || ""; } catch (e) {}
+    const info = { status: res.status, gcode, gmsg, url: url.replace(/^https:\/\/graph\.microsoft\.com\/v1\.0/, "").split("?")[0].replace(/\/(lists|tasks|checklistItems)\/[^/]+/g, "/$1/…") };
+    if (res.status === 404) throw fail("not_found", gmsg, info);
+    if (res.status === 403 || (res.status === 401 && /consent|scope|permission|AccessDenied/i.test(gcode + " " + gmsg))) throw fail("todo_consent", gmsg, info);
+    if (res.status === 400) throw fail("bad_request", gmsg, info);
+    throw fail("todo_error", gmsg || "Errore " + res.status, info);
   }
 }
 const TODO_BASE = GRAPH + "/me/todo/lists";
 const Todo = {
   async lists() {
     const out = [];
-    let url = `${TODO_BASE}?$top=100`;
+    let url = TODO_BASE;
     for (let pages = 0; url && pages < 20; pages++) {
       const j = await todoFetch(url);
       for (const l of j.value || []) out.push({ id: l.id, name: l.displayName || "Senza nome", kind: l.wellknownListName || "none", shared: !!l.isShared });
@@ -463,18 +468,37 @@ const Todo = {
     }
     return out;
   },
-  /* Every task of a list, with its checklist (the steps). */
+  /* Every task of a list, with its checklist (the steps). If To Do refuses $expand, the steps are read task by task. */
+  expandOk: true,
   async tasks(list) {
-    const out = [];
-    let url = `${TODO_BASE}/${encodeURIComponent(list)}/tasks?$top=100&$expand=checklistItems`;
-    for (let pages = 0; url && pages < 50; pages++) {
-      const j = await todoFetch(url);
-      out.push(...(j.value || []));
-      url = j["@odata.nextLink"] || null;
+    const base = `${TODO_BASE}/${encodeURIComponent(list)}/tasks`;
+    const read = async (url) => {
+      const out = [];
+      for (let pages = 0; url && pages < 50; pages++) { const j = await todoFetch(url); out.push(...(j.value || [])); url = j["@odata.nextLink"] || null; }
+      return out;
+    };
+    if (this.expandOk) {
+      try { return await read(base + "?$expand=checklistItems"); }
+      catch (e) { if (e.code !== "bad_request") throw e; this.expandOk = false; }
     }
+    const out = await read(base);
+    for (const t of out) t.checklistItems = await this.steps(list, t.id);
     return out;
   },
-  task: (list, id) => todoFetch(`${TODO_BASE}/${encodeURIComponent(list)}/tasks/${encodeURIComponent(id)}?$expand=checklistItems`),
+  async steps(list, id) {
+    const j = await todoFetch(`${TODO_BASE}/${encodeURIComponent(list)}/tasks/${encodeURIComponent(id)}/checklistItems`);
+    return j.value || [];
+  },
+  async task(list, id) {
+    const url = `${TODO_BASE}/${encodeURIComponent(list)}/tasks/${encodeURIComponent(id)}`;
+    if (this.expandOk) {
+      try { return await todoFetch(url + "?$expand=checklistItems"); }
+      catch (e) { if (e.code !== "bad_request") throw e; this.expandOk = false; }
+    }
+    const t = await todoFetch(url);
+    t.checklistItems = await this.steps(list, id);
+    return t;
+  },
   create: (list, body) => todoFetch(`${TODO_BASE}/${encodeURIComponent(list)}/tasks`, { method: "POST", body }),
   update: (list, id, body) => todoFetch(`${TODO_BASE}/${encodeURIComponent(list)}/tasks/${encodeURIComponent(id)}`, { method: "PATCH", body }),
   remove: (list, id) => todoFetch(`${TODO_BASE}/${encodeURIComponent(list)}/tasks/${encodeURIComponent(id)}`, { method: "DELETE" }),

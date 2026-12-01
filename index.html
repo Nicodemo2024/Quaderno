@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=20261202">
+<link rel="stylesheet" href="app.css?v=20261202c">
 <!-- With a PIN, nothing of the notes is drawn until it is typed: the lock is on before the page appears. -->
 <script>try { if (localStorage.getItem("quaderno.pinon") === "1") document.documentElement.classList.add("pin-locked"); } catch (e) {}</script>
 </head>
@@ -88,6 +88,8 @@
   <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 7V4.5h14V7M12 4.5v15M9 19.5h6"/></symbol>
   <symbol id="i-hand" viewBox="0 0 24 24"><path d="M9 12V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M12 10.5V9a1.5 1.5 0 0 1 3 0v2"/><path d="M15 11a1.5 1.5 0 0 1 3 0v4a6 6 0 0 1-6 6h-.6a6 6 0 0 1-4.6-2.2l-2.6-3.2a1.5 1.5 0 0 1 2.3-1.9L9 16"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3M12 14.5v2.5"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+  <symbol id="i-vol-off" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/></symbol>
   <symbol id="i-grow" viewBox="0 0 24 24"><path d="M4 4h16M4 20h16M12 8v8M8.5 12.5 12 16l3.5-3.5"/></symbol>
 </svg>
@@ -104,7 +106,10 @@
     <div class="quick-new" role="group" aria-label="Note veloci">
       <button class="qn qn-pen" id="btnSketch" type="button" title="Nuova nota a mano: scrivi o disegna con il pennino o con il dito"><svg class="ic"><use href="#i-pen"/></svg><span class="lbl">Schizzo</span></button>
       <button class="qn qn-mic" id="btnVoice" type="button" title="Nuova nota vocale: registra con il microfono"><svg class="ic"><use href="#i-mic"/></svg><span class="lbl">Vocale</span></button>
-      <button class="qn qn-rem" id="btnRem" type="button" title="Promemoria: le note con un promemoria da fare"><svg class="ic"><use href="#i-bell"/></svg><span class="lbl">Promemoria</span><span class="qn-n" id="remCount"></span></button>
+      <div class="qn-remrow">
+        <button class="qn qn-rem" id="btnRem" type="button" title="Promemoria: le note con un promemoria da fare"><svg class="ic"><use href="#i-bell"/></svg><span class="lbl">Promemoria</span><span class="qn-n" id="remCount"></span></button>
+        <button class="qn qn-mute" id="btnMute" type="button" aria-haspopup="menu" title="Suono dei promemoria"><svg class="ic"><use href="#i-vol"/></svg></button>
+      </div>
     </div>
     </div>
     <nav id="nav" aria-label="Sezioni"></nav>
@@ -243,8 +248,8 @@
 <input type="file" id="enexInput" accept=".enex,application/enex+xml,application/xml,text/xml" multiple hidden>
 <input type="file" id="backupInput" accept=".json,application/json" hidden>
 
-<script src="config.js?v=20261202"></script>
-<script src="cloud.js?v=20261202"></script>
-<script src="app.js?v=20261202"></script>
+<script src="config.js?v=20261202c"></script>
+<script src="cloud.js?v=20261202c"></script>
+<script src="app.js?v=20261202c"></script>
 </body>
 </html>

@@ -143,6 +143,8 @@ button:disabled { cursor: default; }
   .app.rail .acct, .app.rail .nav-item, .app.rail .side-search, .app.rail .new-note { justify-content: center; padding-left: 0; padding-right: 0; }
   .app.rail .side-foot, .app.rail .od-foot { justify-content: center; padding-left: 0; padding-right: 0; }
   .app.rail .quick-new { grid-template-columns: minmax(0, 1fr); }
+  .app.rail .qn-remrow { flex-direction: column; }
+  .app.rail .qn.qn-mute { width: auto; }
   .app.rail .create-box { padding: 6px 4px; gap: 6px; border-radius: 12px; }
   .app.rail .qn { padding: 8px 0; }
 }
@@ -171,7 +173,13 @@ button:disabled { cursor: default; }
 .qn.qn-pen .ic { color: #f3bd4d; }
 .qn.qn-mic .ic { color: #ff8787; }
 /* Promemoria takes its colours from the app palette (Personalizza > Colori dell'app), mixed into the sidebar colour */
-.qn.qn-rem { grid-column: 1 / -1; background: color-mix(in srgb, var(--accent) 24%, var(--side)); border-color: color-mix(in srgb, var(--accent) 55%, var(--side)); }
+.qn-remrow { grid-column: 1 / -1; display: flex; gap: 6px; min-width: 0; }
+.qn-remrow .qn-rem { flex: 1; }
+.qn.qn-mute { flex: none; width: 40px; padding: 7px 0; }
+.qn.qn-mute .ic { color: var(--side-muted); }
+.qn.qn-mute.muted { background: color-mix(in srgb, #e5484d 22%, var(--side)); border-color: color-mix(in srgb, #e5484d 55%, var(--side)); }
+.qn.qn-mute.muted .ic { color: #ff9b9e; }
+.qn.qn-rem { background: color-mix(in srgb, var(--accent) 24%, var(--side)); border-color: color-mix(in srgb, var(--accent) 55%, var(--side)); }
 .qn.qn-rem:hover { background: color-mix(in srgb, var(--accent) 34%, var(--side)); border-color: color-mix(in srgb, var(--accent) 75%, var(--side)); }
 .qn.qn-rem .ic { color: color-mix(in srgb, var(--accent) 45%, #fff); }
 .qn.qn-rem.active { background: color-mix(in srgb, var(--accent) 42%, var(--side)); border-color: var(--accent); }

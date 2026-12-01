@@ -760,6 +760,7 @@ function renderSidebar() {
   $("#remCount").textContent = rc || "";
   $("#btnRem").classList.toggle("active", sectionActive("reminders"));
   $("#btnRem").title = "Promemoria" + (rc ? ": " + rc + " da fare" : ": nessuno da fare");
+  updateMuteBtn();
   applyLook();
   renderAcct();
 }
@@ -1182,7 +1183,7 @@ async function editTask(id) {
    A task brought from To Do gets an id made from the To Do id, so two devices syncing at once make the same task.
    Deleting a synced task in Quaderno leaves a note in prefs.todoGone, so the next sync deletes it in To Do too. */
 const TODO = {
-  busy: false, last: 0, err: "", timer: 0, applying: false,
+  busy: false, last: 0, err: "", errMsg: "", timer: 0, applying: false,
   get cfg() { return P().todo || {}; },
   get on() { return !!this.cfg.on && Cloud.Auth.configured && Cloud.Auth.signedIn && !S.readOnly; },
   soon(ms = 4000) { if (!this.on) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.sync(), ms); },
@@ -1232,7 +1233,7 @@ const TODO = {
   async sync(manual) {
     if (!this.on || this.busy || !S.ready) return;
     if (!navigator.onLine) { if (manual) toast("Sei offline: To Do si sincronizza quando torni in linea."); return; }
-    this.busy = true; this.err = "";
+    this.busy = true; this.err = ""; this.errMsg = "";
     let changed = 0;
     try {
       const cfg = this.cfg, lists = (cfg.lists || []).slice(), target = lists.includes(cfg.target) ? cfg.target : lists[0];
@@ -1299,6 +1300,7 @@ const TODO = {
       if (manual) toast("To Do sincronizzato" + (changed ? `: ${changed === 1 ? "1 attività aggiornata" : changed + " attività aggiornate"}` : ": già tutto uguale"));
     } catch (e) {
       this.err = (e && e.code) || "todo_error";
+      this.errMsg = todoErr(e, true);
       if (manual || this.err === "todo_consent") toast(todoErr(e));
     } finally {
       this.busy = false;
@@ -1306,26 +1308,38 @@ const TODO = {
     }
   },
 };
-function todoErr(e) {
+/* The error in plain words; detail: also Microsoft's own code and message (shown in the To Do menu). */
+function todoErr(e, detail) {
   const c = e && e.code;
-  if (c === "offline") return "Sei offline: To Do si sincronizza quando torni in linea.";
-  if (c === "todo_consent") return "Microsoft To Do non ha ancora il permesso: menu del tuo nome › Microsoft To Do… per concederlo.";
-  if (c === "reauth") return "Serve di nuovo l'accesso a Microsoft: tocca lo stato del salvataggio in basso a sinistra.";
-  return "To Do non risponde adesso" + (e && e.status ? " (errore " + e.status + ")" : "") + ": riprovo più tardi.";
+  let t;
+  if (c === "offline") t = "Sei offline: To Do si sincronizza quando torni in linea.";
+  else if (c === "todo_consent") t = "Microsoft non dà a Quaderno il permesso per To Do.";
+  else if (c === "reauth") t = "Serve di nuovo l'accesso a Microsoft: tocca lo stato del salvataggio in basso a sinistra.";
+  else t = "To Do ha rifiutato la richiesta" + (e && e.status ? " (errore " + e.status + ")" : "") + ".";
+  if (!detail) return t + (c === "todo_consent" ? " Apri menu del tuo nome › Microsoft To Do… per i dettagli." : "");
+  const bits = [e && e.gcode, e && e.gmsg, e && e.url].filter(Boolean);
+  return t + (bits.length ? "\n\nRisposta di Microsoft: " + bits.join(" · ") : "") + "\n\nOra: " + fWhen.format(new Date());
 }
 async function todoConnect() {
   if (!Cloud.Auth.configured || !Cloud.Auth.signedIn) { toast("Per sincronizzare con Microsoft To Do serve l'accesso con l'account Microsoft: collega prima OneDrive."); return; }
   let lists;
   try { toast("Leggo le liste di To Do…"); lists = await Cloud.Todo.lists(); $("#toast").hidden = true; }
   catch (e) {
+    if (e && e.code === "todo_consent" && Date.now() - (+lsGet("quaderno.todoAsked") || 0) < 15 * 60000) {
+      TODO.err = e.code; TODO.errMsg = todoErr(e, true);
+      dialog({ title: "Microsoft To Do non risponde", text: "Hai già dato il permesso poco fa, ma Microsoft continua a rifiutare l'accesso alle attività di To Do.\n\n" + TODO.errMsg + "\n\nMandami questo messaggio: serve a capire il motivo.", ok: "Chiudi", cancel: null });
+      return;
+    }
     if (e && e.code === "todo_consent") {
       const ok = await ask({ title: "Permesso per Microsoft To Do", text: "Microsoft ti chiederà il permesso di leggere e modificare le tue attività di To Do. Si apre la pagina di accesso Microsoft; finito, torni qui e scegli le liste.", ok: "Continua" });
       if (!ok) return;
-      flushEditor(); lsSet("quaderno.todoPending", "1");
+      flushEditor(); lsSet("quaderno.todoPending", "1"); lsSet("quaderno.todoAsked", String(Date.now()));
       Cloud.Auth.signIn({ hint: (Cloud.Auth.account || {}).username || "", extra: "Tasks.ReadWrite" });
       return;
     }
-    toast(todoErr(e)); return;
+    TODO.err = (e && e.code) || "todo_error"; TODO.errMsg = todoErr(e, true);
+    dialog({ title: "Microsoft To Do", text: "Non riesco a leggere le liste di To Do.\n\n" + TODO.errMsg, ok: "Chiudi", cancel: null });
+    return;
   }
   const usable = lists.filter((l) => l.kind !== "flaggedEmails");
   if (!usable.length) { toast("Non trovo liste in Microsoft To Do."); return; }
@@ -1361,6 +1375,7 @@ function todoMenu(anchor) {
     { head: "Liste: " + (TODO.cfg.lists || []).map((l) => names[l] || "lista").join(", ") },
     { label: "Sincronizza ora", icon: "i-refresh", action: () => TODO.sync(true) },
     { label: "Scegli le liste…", icon: "i-task", action: todoConnect },
+    TODO.errMsg && { label: "Dettagli dell'ultimo errore…", icon: "i-info", action: () => dialog({ title: "Microsoft To Do: ultimo errore", text: TODO.errMsg, ok: "Chiudi", cancel: null }) },
     "-",
     { label: "Scollega To Do", icon: "i-trash", danger: true, action: todoDisconnect },
   ]);
@@ -2331,6 +2346,7 @@ function personalizeMenu(anchor) {
     { label: "Colori dell'app…", icon: "i-swatch", k: (PALETTES[curPalette()] || {}).name || "", action: () => paletteMenu(anchor) },
     { label: "Colore e sfondo della Home…", icon: "i-pattern", k: (HOME_BGS.find((b) => b[0] === curHomeBg()) || ["", "Nessuno"])[1], action: () => homeBgMenu(anchor) },
     { label: "Suoneria dei promemoria…", icon: "i-bell", k: snd ? snd[1] : "", action: () => ringtoneMenu(anchor) },
+    { label: isMuted() ? "Suono silenziato" : "Silenzia il suono…", icon: isMuted() ? "i-vol-off" : "i-vol", k: isMuted() ? muteLabel() : "", action: () => muteMenu(anchor) },
     "-",
     { label: "Torna al menu", icon: "i-back", action: () => acctMenu(anchor) },
   ]);
@@ -2382,12 +2398,62 @@ const RING_PLAY = {
   dindon: (c, o, t) => [[76, 0], [72, 0.55]].forEach(([n, x]) => tone(c, o, { f: NOTE(n), t: t + x, d: 1.6, partials: BELL, g: 0.26 })),
   digitale: (c, o, t) => [0, 0.14, 0.28, 0.7, 0.84, 0.98].forEach((x) => tone(c, o, { f: 1318, t: t + x, d: 0.1, type: "square", g: 0.06, a: 0.002 })),
 };
-/* Plays a ringtone `times` times, with a short pause in between. */
-function playRingtone(key = curRingtone(), times = 1) {
+/* ---------- silencing the reminder sound (this device only) ----------
+   localStorage "quaderno.mute" = until when (milliseconds); a very large value means "until I turn it back on".
+   A silenced reminder still appears, with its notification: only the sound stays off. */
+const MUTE_KEY = "quaderno.mute", MUTE_EVER = 8e15;
+const muteUntil = () => { const v = +lsGet(MUTE_KEY) || 0; return v > Date.now() ? v : 0; };
+const isMuted = () => !!muteUntil();
+function muteLabel() {
+  const u = muteUntil();
+  if (!u) return "";
+  if (u >= MUTE_EVER) return "finché non lo riattivi";
+  const d = new Date(u);
+  return (ymd(d) === todayStr() ? "fino alle " : "fino a " + fWhen.format(d).replace(/,? \d{1,2}:\d{2}$/, "") + " alle ") + hm(d);
+}
+function setMute(until) {
+  lsSet(MUTE_KEY, until ? String(until) : "");
+  stopRingtone(); updateMuteBtn();
+  toast(until ? "Suono dei promemoria silenziato " + muteLabel() + ". Gli avvisi compaiono lo stesso." : "Suono dei promemoria riattivato");
+}
+function updateMuteBtn() {
+  const b = $("#btnMute");
+  if (!b) return;
+  const m = isMuted();
+  b.classList.toggle("muted", m);
+  b.innerHTML = ic(m ? "i-vol-off" : "i-vol");
+  b.title = m ? "Suono dei promemoria silenziato " + muteLabel() + ": tocca per riattivarlo o cambiare" : "Suono dei promemoria attivo: tocca per silenziarlo";
+  b.setAttribute("aria-label", b.title);
+  b.setAttribute("aria-pressed", m ? "true" : "false");
+}
+function muteMenu(anchor) {
+  const m = isMuted(), tomorrow8 = (() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0); return d.getTime(); })();
+  const snd = RINGTONES.find((r) => r[0] === curRingtone());
+  openMenu(anchor, [
+    { head: m ? "Suono silenziato " + muteLabel() : "Suono dei promemoria: " + (snd && snd[0] ? snd[1] : "nessuno") },
+    m && { label: "Riattiva il suono", icon: "i-vol", action: () => setMute(0) },
+    { label: "Silenzia per 1 ora", icon: "i-vol-off", action: () => setMute(Date.now() + 3600000) },
+    { label: "Silenzia per 8 ore", icon: "i-vol-off", action: () => setMute(Date.now() + 8 * 3600000) },
+    { label: "Silenzia fino a domani alle 8:00", icon: "i-vol-off", action: () => setMute(tomorrow8) },
+    { label: "Silenzia finché non lo riattivo", icon: "i-vol-off", action: () => setMute(MUTE_EVER) },
+    "-",
+    { label: "Scegli la suoneria…", icon: "i-bell", action: () => ringtoneMenu(anchor) },
+  ]);
+}
+/* Stops a ringtone that is playing now. */
+function stopRingtone() {
+  if (SND.out) { try { SND.out.gain.cancelScheduledValues(0); SND.out.gain.value = 0; SND.out.disconnect(); } catch (e) {} SND.out = null; }
+}
+/* Plays a ringtone `times` times, with a short pause in between; a reminder stays quiet while the sound is silenced
+   (preview: the user is choosing a ringtone, so it plays anyway). */
+function playRingtone(key = curRingtone(), times = 1, preview = false) {
+  if (!preview && isMuted()) return;
   const play = RING_PLAY[key];
   const ctx = play && sndCtx();
   if (!ctx) return;
+  stopRingtone();
   const out = ctx.createGain(); out.gain.value = 0.9; out.connect(ctx.destination);
+  SND.out = out;
   for (let i = 0; i < times; i++) play(ctx, out, ctx.currentTime + 0.05 + i * 2.2);
 }
 function ringtoneMenu(anchor) {
@@ -2396,8 +2462,8 @@ function ringtoneMenu(anchor) {
     items: RINGTONES,
     current: curRingtone,
     preview: (k) => `<span class="pv snd-pv" aria-hidden="true">${k ? "♪" : "—"}</span>`,
-    onPick: (k) => { setPrefs({ ringtone: k }); if (k) playRingtone(k); },
-    note: "Tocca un suono per sentirlo. Suona quando scade un promemoria, con Quaderno aperto.",
+    onPick: (k) => { setPrefs({ ringtone: k }); if (k) playRingtone(k, 1, true); },
+    note: "Tocca un suono per sentirlo. Suona quando scade un promemoria, con Quaderno aperto. Per silenziarlo usa l'altoparlante accanto a Promemoria.",
   });
 }
 
@@ -5078,6 +5144,8 @@ $("#btnNew2").onclick = () => newNote();
 ["#btnSketch", "#btnSketch2"].forEach((s) => ($(s).onclick = () => openSketch()));
 ["#btnVoice", "#btnVoice2"].forEach((s) => ($(s).onclick = () => recordVoice("new")));
 $("#btnRem").onclick = () => { closeDrawer(); setFilter({ type: "reminders" }); };
+$("#btnMute").onclick = (e) => { e.stopPropagation(); muteMenu($("#btnMute")); };
+setInterval(updateMuteBtn, 30000);
 $("#btnSearch").onclick = () => openPalette();
 $("#btnAcct").onclick = (e) => acctMenu(e.currentTarget);
 $("#btnCollapse").onclick = toggleRail;
