@@ -305,7 +305,11 @@ Le **Attività** di Quaderno si possono sincronizzare con **Microsoft To Do**, n
 - **Chi vince**: se una stessa attività cambia da entrambe le parti prima di sincronizzare, vale la modifica più recente.
 - **Eliminare**: un'attività eliminata in Quaderno viene eliminata anche in To Do, e viceversa.
 - Le attività già fatte in Quaderno, che non erano in To Do, restano solo in Quaderno.
-- **Scollega To Do** (nel menu To Do): le attività restano in tutti e due, ma non si aggiornano più tra loro.
+- **Togliere la sincronizzazione**: menu del tuo nome › Microsoft To Do… › **Togli la sincronizzazione con To Do…**, oppure **Togli la sincronizzazione** in cima alla pagina Attività.
+  - Vale per tutti i dispositivi e funziona anche da un dispositivo dove To Do non è collegato.
+  - In To Do non viene cancellato niente.
+  - In Quaderno scegli: **Togli e tieni le attività** (restano, ma non si aggiornano più) oppure **Togli e cancella da Quaderno quelle di To Do** (spariscono da Quaderno le attività arrivate da To Do; quelle nate in Quaderno restano).
+- Se la sincronizzazione è attiva ma su un dispositivo To Do non è collegato, quel dispositivo lo dice e propone **Collega qui** o **Togli la sincronizzazione**.
 
 ## Sottoattività
 

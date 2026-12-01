@@ -1359,17 +1359,46 @@ async function todoConnect() {
   toast("Sincronizzo con Microsoft To Do…");
   TODO.sync(true);
 }
+/* Turns the sync off on every device. Works even when this device was never connected to To Do.
+   The tasks stay in To Do; in Quaderno the user chooses to keep them or to remove the ones that came from To Do. */
 async function todoDisconnect() {
-  const ok = await ask({ title: "Scollegare Microsoft To Do?", text: "Le attività restano sia in Quaderno sia in To Do, ma da ora in poi non si aggiornano più tra loro.", ok: "Scollega" });
-  if (!ok) return;
+  const fromTodo = tasks().filter((t) => t.todo && /^ttd/.test(t.id)).length;
+  const r = await dialog({
+    title: "Togliere la sincronizzazione con To Do?",
+    text: "Quaderno e Microsoft To Do non si aggiorneranno più tra loro, su tutti i dispositivi. In To Do non viene cancellato niente."
+      + (fromTodo ? `\n\nIn Quaderno ${fromTodo === 1 ? "c'è 1 attività arrivata da To Do: puoi tenerla o toglierla" : "ci sono " + fromTodo + " attività arrivate da To Do: puoi tenerle o toglierle"} da Quaderno.` : ""),
+    ok: fromTodo ? "Togli e tieni le attività" : "Togli la sincronizzazione", danger: true,
+    extra: fromTodo ? [{ label: "Togli e cancella da Quaderno quelle di To Do", value: "drop", danger: true }] : [],
+  });
+  if (!r) return;
+  clearTimeout(TODO.timer);
   TODO.applying = true;
-  try { tasks().filter((t) => t.todo).forEach((t) => { const x = { ...S.items.get(t.id) }; delete x.todo; Store.put(t.id, x); }); }
-  finally { TODO.applying = false; }
+  let dropped = 0;
+  try {
+    tasks().filter((t) => t.todo).forEach((t) => {
+      if (r.action === "drop" && /^ttd/.test(t.id)) { Store.remove(t.id); dropped++; return; }
+      const x = { ...S.items.get(t.id) }; delete x.todo; Store.put(t.id, x);
+    });
+  } finally { TODO.applying = false; }
   setPrefs({ todo: { ...TODO.cfg, on: false }, todoGone: [] });
   Cloud.TodoAuth.signOut();
-  renderAll(true); toast("To Do scollegato");
+  TODO.err = ""; TODO.errMsg = ""; TODO.last = 0;
+  lsSet("quaderno.todoPending", ""); lsSet("quaderno.todoAsked", "");
+  renderAll(true);
+  toast("Sincronizzazione con To Do tolta" + (dropped ? `: ${dropped === 1 ? "1 attività tolta" : dropped + " attività tolte"} da Quaderno` : ""));
 }
 function todoMenu(anchor) {
+  // Sync turned on (maybe on another device) but not connected here: offer to connect or to turn it off.
+  if (!TODO.on && TODO.cfg.on) {
+    openMenu(anchor, [
+      { head: "Microsoft To Do: attivo, ma non collegato su questo dispositivo" },
+      { label: "Collega To Do su questo dispositivo…", icon: "i-task", action: todoConnect },
+      TODO.errMsg && { label: "Dettagli dell'ultimo errore…", icon: "i-info", action: () => dialog({ title: "Microsoft To Do: ultimo errore", text: TODO.errMsg, ok: "Chiudi", cancel: null }) },
+      "-",
+      { label: "Togli la sincronizzazione con To Do…", icon: "i-trash", danger: true, action: todoDisconnect },
+    ]);
+    return;
+  }
   if (!TODO.on) { todoConnect(); return; }
   const st = TODO.busy ? "sincronizzo…" : TODO.err ? "ultimo tentativo non riuscito" : TODO.last ? "aggiornato " + relDate(TODO.last) : "collegato";
   const names = TODO.cfg.names || {};
@@ -1380,7 +1409,7 @@ function todoMenu(anchor) {
     { label: "Scegli le liste…", icon: "i-task", action: todoConnect },
     TODO.errMsg && { label: "Dettagli dell'ultimo errore…", icon: "i-info", action: () => dialog({ title: "Microsoft To Do: ultimo errore", text: TODO.errMsg, ok: "Chiudi", cancel: null }) },
     "-",
-    { label: "Scollega To Do", icon: "i-trash", danger: true, action: todoDisconnect },
+    { label: "Togli la sincronizzazione con To Do…", icon: "i-trash", danger: true, action: todoDisconnect },
   ]);
 }
 /* Every change to a task wakes the sync; deleting a synced task remembers to delete it in To Do as well. */
@@ -1715,7 +1744,7 @@ function acctMenu(anchor) {
     cloud && { label: "Apri la cartella in OneDrive", icon: "i-book", action: openDriveFolder },
     Cloud.Auth.configured && { label: "Calendario Outlook…", icon: "i-cal", k: calLinked() ? "collegato" : "scollegato", action: calendarAccount },
     { label: "Google: Calendar e Drive…", icon: "i-cal", k: GG.on ? "collegato" : Cloud.GAuth.configured ? "scollegato" : "da configurare", action: googleAccount },
-    Cloud.Auth.configured && { label: "Microsoft To Do…", icon: "i-task", k: TODO.on ? (TODO.err ? "errore" : "collegato") : "scollegato", action: () => todoMenu(anchor) },
+    Cloud.Auth.configured && { label: "Microsoft To Do…", icon: "i-task", k: TODO.on ? (TODO.err ? "errore" : "collegato") : TODO.cfg.on ? "da collegare qui" : "scollegato", action: () => todoMenu(anchor) },
     !cloud && { label: "Collega OneDrive…", icon: "i-cloud", action: connectOneDrive },
     "-",
     { label: "Personalizza", icon: "i-gear", k: "menu · colori · suoni ›", disabled: S.readOnly, action: () => personalizeMenu(anchor) },
@@ -2023,7 +2052,8 @@ function pageTasks() {
   const open = list.filter((x) => !x.done).sort(byDue), done = list.filter((x) => x.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
   const groups = [["In ritardo", open.filter((x) => x.due && x.due < t0)], ["Oggi", open.filter((x) => x.due === t0)], ["Prossime", open.filter((x) => x.due && x.due > t0)], ["Senza scadenza", open.filter((x) => !x.due)]];
   let h = pgHead("Attività", "", open.length === 1 ? "1 da fare" : open.length + " da fare");
-  if (TODO.on) h += `<p class="pg-note">${ic("i-task", "ic sm")} Sincronizzate con <b>Microsoft To Do</b> (${esc((TODO.cfg.lists || []).map((l) => (TODO.cfg.names || {})[l] || "lista").join(", "))}) · ${TODO.busy ? "sincronizzo…" : TODO.err ? "l'ultimo tentativo non è riuscito" : TODO.last ? "aggiornate " + esc(relDate(TODO.last)) : "in attesa"} <button class="link-btn" type="button" data-pg="todo-sync">Sincronizza ora</button></p>`;
+  if (TODO.on) h += `<p class="pg-note">${ic("i-task", "ic sm")} Sincronizzate con <b>Microsoft To Do</b> (${esc((TODO.cfg.lists || []).map((l) => (TODO.cfg.names || {})[l] || "lista").join(", "))}) · ${TODO.busy ? "sincronizzo…" : TODO.err ? "l'ultimo tentativo non è riuscito" : TODO.last ? "aggiornate " + esc(relDate(TODO.last)) : "in attesa"} <button class="link-btn" type="button" data-pg="todo-sync">Sincronizza ora</button> <button class="link-btn" type="button" data-pg="todo-off">Togli la sincronizzazione</button></p>`;
+  else if (TODO.cfg.on && !ro) h += `<p class="pg-note">${ic("i-task", "ic sm")} La sincronizzazione con <b>Microsoft To Do</b> è attiva, ma su questo dispositivo To Do non è collegato. <button class="link-btn" type="button" data-pg="todo-connect">Collega qui</button> <button class="link-btn" type="button" data-pg="todo-off">Togli la sincronizzazione</button></p>`;
   else if (Cloud.Auth.configured && !ro) h += `<p class="pg-note">Usi Microsoft To Do? <button class="link-btn" type="button" data-pg="todo-connect">Sincronizza le attività con To Do…</button></p>`;
   if (!ro) h += `<form class="add-row" data-form="task"><input class="field" name="t" type="text" placeholder="Nuova attività…" autocomplete="off" aria-label="Titolo della nuova attività"><input class="field" name="d" type="date" aria-label="Scadenza"><select class="field" name="n" aria-label="Nota collegata">${noteOptions().map((o) => `<option value="${esc(o.value)}">${o.value ? esc(o.label) : "Nessuna nota"}</option>`).join("")}</select><button class="btn primary" type="submit">Aggiungi</button></form>`;
   h += `<section class="w">`;
@@ -5198,6 +5228,7 @@ pagePane.addEventListener("click", (e) => {
     if (d.pg === "g-account") return googleAccount();
     if (d.pg === "todo-sync") { TODO.sync(true); renderPage(); return; }
     if (d.pg === "todo-connect") { todoConnect(); return; }
+    if (d.pg === "todo-off") { todoDisconnect(); return; }
     if (d.pg === "g-refresh") { if (!Cloud.GAuth.valid(Cloud.G_SCOPES.cal)) return gConnect(); GG.tried = 0; GG.ensure(todayStr(), addDays(todayStr(), 14), true); toast("Aggiorno Google Calendar…"); return; }
     if (d.pg === "ol-refresh") { OL.state = OL.state === "ok" ? "ok" : ""; OL.ensure(todayStr(), addDays(todayStr(), 14), true); toast("Aggiorno il calendario di Outlook…"); return; }
     if (d.pg === "ol-on") { setPrefs({ outlook: true }); renderPage(true); return; }
