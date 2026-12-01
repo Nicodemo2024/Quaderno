@@ -270,6 +270,18 @@ Tra i modelli pronti c'è **WALLET** (Nuovo › Nota da modello…, oppure menu 
   - Quando un promemoria periodico arriva, si sposta da solo alla volta successiva; con **Fatto** passi subito alla volta successiva.
   - Ogni mese e ogni anno tengono lo stesso giorno: un promemoria del 31, nei mesi più corti, arriva l'ultimo giorno del mese.
   - Accanto alla data compare la ripetizione, per esempio "5 dic 09:00 ↻ ogni mese". Per fermarla scegli **Una volta sola**, oppure **Rimuovi**.
+- **Suoneria**: quando un promemoria scade, con Quaderno aperto, suona una suoneria (due volte). Si sceglie in **menu del tuo nome › Personalizza › Suoneria dei promemoria…** tra dieci suoni classici: Campanella, Carillon, Marimba, Arpa, Gocce, Sveglia classica, Cinguettio, Xilofono, Din don, Digitale; oppure Nessun suono. Toccando un suono lo senti.
+  - I suoni sono creati da Quaderno stesso, nello stile delle suonerie classiche dei telefoni: non sono copie di suonerie di altre marche, che sono protette.
+  - Il browser lascia suonare una pagina solo dopo che l'hai toccata almeno una volta: se apri Quaderno e non lo tocchi mai, il promemoria compare ma non suona.
+
+## Personalizza
+
+Nel menu del tuo nome, **Personalizza** raccoglie:
+- **Voci del menu…**: quali sezioni mostrare nel menu a sinistra;
+- **Colori dell'app…**: la tavolozza di colori;
+- **Colore e sfondo della Home…**: lo sfondo della Home;
+- **Suoneria dei promemoria…**;
+- **Torna al menu**.
 
 ## Sottoattività
 
@@ -321,7 +333,7 @@ La versione si legge da sola dal codice `?v=` di `app.js` in `index.html`: basta
   - esporta tutte le note (.md);
   - con OneDrive, le copie leggibili (.html).
 - **Fascia in alto**: una foto di un paesaggio naturale scelta a caso a ogni apertura, con la data, il saluto (Buongiorno, Buon pomeriggio, Buonasera), il nome dell'account e il meteo. Il pulsante con l'immagine in basso a destra della fascia cambia foto. Le foto arrivano da picsum.photos (foto libere di Unsplash). Se non sono raggiungibili, per esempio offline, compare un paesaggio disegnato con i colori dell'ora del giorno.
-- **Sfondo della Home** (menu del tuo nome): dodici sfondi, oltre a Nessuno.
+- **Sfondo della Home** (menu del tuo nome › Personalizza › Colore e sfondo della Home): dodici sfondi, oltre a Nessuno.
   - **Sughero chiaro**: la trama di una bacheca di sughero, con granelli di toni diversi.
   - Delicati, che prendono il tono dai colori dell'app: Acquerello, Maiolica, Terrazzo, Tartan, Venature.
   - A forte contrasto, con due colori pieni uguali in chiaro e in scuro: Notte e oro, Bosco e lime, Petrolio e corallo, Bianco e nero, Viola e arancio, Blu e giallo. I riquadri della Home restano sul loro fondo, quindi il testo si legge sempre bene.

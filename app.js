@@ -1318,6 +1318,7 @@ function checkReminders() {
   due.forEach((n) => notified.add(n.id));
   if (!due.length) return;
   toast("🔔 Promemoria: " + due.map((n) => n.title || "Senza titolo").join(", "));
+  if (due.some((n) => Date.now() - n.reminder < 6 * 3600000)) playRingtone(curRingtone(), 2);
   due.filter((n) => Date.now() - n.reminder < 6 * 3600000).forEach((n) => notify("🔔 " + (n.title || "Promemoria"), "Promemoria di Quaderno · " + remText(n), n.id));
   // Recurring reminders move on to their next time as soon as they have rung (every device computes the same time).
   if (!S.readOnly) due.filter((n) => repOk(n.reminderRepeat)).forEach((n) => {
@@ -1493,9 +1494,7 @@ function acctMenu(anchor) {
     { label: "Google: Calendar e Drive…", icon: "i-cal", k: GG.on ? "collegato" : Cloud.GAuth.configured ? "scollegato" : "da configurare", action: googleAccount },
     !cloud && { label: "Collega OneDrive…", icon: "i-cloud", action: connectOneDrive },
     "-",
-    { label: "Personalizza menu…", icon: "i-gear", disabled: S.readOnly, action: customizeMenu },
-    { label: "Colori dell'app…", icon: "i-swatch", disabled: S.readOnly, action: () => paletteMenu(anchor) },
-    { label: "Sfondo della Home…", icon: "i-pattern", disabled: S.readOnly, action: () => homeBgMenu(anchor) },
+    { label: "Personalizza", icon: "i-gear", k: "menu · colori · suoni ›", disabled: S.readOnly, action: () => personalizeMenu(anchor) },
     !isDrawer() && { label: rail ? "Espandi il menu" : "Comprimi il menu", icon: rail ? "i-expand" : "i-collapse", action: toggleRail },
     { label: "Aggiorna", icon: "i-refresh", action: refreshApp },
     "Notification" in window && Notification.permission === "default" && { label: "Attiva le notifiche dei promemoria", icon: "i-bell", action: askNotify },
@@ -2115,6 +2114,85 @@ function applyHomeBg() {
   const k = S.filter.type === "home" ? curHomeBg() : "";
   if (k) pagePane.dataset.hbg = k; else delete pagePane.dataset.hbg;
 }
+/* ---------- Personalizza: the menu, the colours of the app and of the Home, the reminder sound ---------- */
+function personalizeMenu(anchor) {
+  const snd = RINGTONES.find((r) => r[0] === curRingtone());
+  openMenu(anchor, [
+    { head: "Personalizza" },
+    { label: "Voci del menu…", icon: "i-gear", action: customizeMenu },
+    { label: "Colori dell'app…", icon: "i-swatch", k: (PALETTES[curPalette()] || {}).name || "", action: () => paletteMenu(anchor) },
+    { label: "Colore e sfondo della Home…", icon: "i-pattern", k: (HOME_BGS.find((b) => b[0] === curHomeBg()) || ["", "Nessuno"])[1], action: () => homeBgMenu(anchor) },
+    { label: "Suoneria dei promemoria…", icon: "i-bell", k: snd ? snd[1] : "", action: () => ringtoneMenu(anchor) },
+    "-",
+    { label: "Torna al menu", icon: "i-back", action: () => acctMenu(anchor) },
+  ]);
+}
+
+/* ---------- reminder ringtones ----------
+   Ten short classic-style tunes, all made here with the Web Audio API (no sound files, nothing copied from phone makers).
+   prefs.ringtone holds the choice ("" = no sound). Browsers only allow sound after the first tap or key on the page:
+   the audio is unlocked then, so a reminder that arrives later can ring. */
+const RINGTONES = [
+  ["campanella", "Campanella"], ["carillon", "Carillon"], ["marimba", "Marimba"], ["arpa", "Arpa"], ["gocce", "Gocce"],
+  ["sveglia", "Sveglia classica"], ["cinguettio", "Cinguettio"], ["xilofono", "Xilofono"], ["dindon", "Din don"], ["digitale", "Digitale"],
+  ["", "Nessun suono"],
+];
+const curRingtone = () => { const r = P().ringtone; return r === undefined ? "campanella" : RINGTONES.some((x) => x[0] === r) ? r : "campanella"; };
+const SND = { ctx: null };
+function sndCtx() {
+  if (!SND.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; SND.ctx = new AC(); }
+  if (SND.ctx.state === "suspended") SND.ctx.resume().catch(() => {});
+  return SND.ctx;
+}
+const unlockSound = () => { sndCtx(); removeEventListener("pointerdown", unlockSound, true); removeEventListener("keydown", unlockSound, true); };
+addEventListener("pointerdown", unlockSound, true);
+addEventListener("keydown", unlockSound, true);
+const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12);   // MIDI note number -> Hz
+/* One note: a few partials with their own loudness, a quick attack and an exponential decay. */
+function tone(ctx, out, { f, t, d = 0.6, type = "sine", g = 0.3, partials = [[1, 1]], glide = 0, a = 0.005 }) {
+  partials.forEach(([mul, amp]) => {
+    const o = ctx.createOscillator(), v = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f * mul, t);
+    if (glide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f * mul * glide), t + d);
+    v.gain.setValueAtTime(0.0001, t);
+    v.gain.exponentialRampToValueAtTime(g * amp, t + a);
+    v.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(v); v.connect(out); o.start(t); o.stop(t + d + 0.05);
+  });
+}
+const BELL = [[1, 1], [2.76, 0.45], [5.4, 0.25], [8.93, 0.12]];
+const MALLET = [[1, 1], [4, 0.25], [10, 0.08]];
+const RING_PLAY = {
+  campanella: (c, o, t) => [0, 0.32, 0.64].forEach((x, i) => tone(c, o, { f: NOTE([84, 81, 84][i]), t: t + x, d: 1.4, partials: BELL, g: 0.22 })),
+  carillon: (c, o, t) => [76, 79, 83, 88, 83, 79, 76, 84].forEach((n, i) => tone(c, o, { f: NOTE(n), t: t + i * 0.17, d: 0.9, partials: [[1, 1], [3, 0.3], [6, 0.1]], g: 0.2 })),
+  marimba: (c, o, t) => [[60, 0], [64, 0.13], [67, 0.26], [72, 0.39], [67, 0.65], [72, 0.78]].forEach(([n, x]) => tone(c, o, { f: NOTE(n), t: t + x, d: 0.45, partials: MALLET, g: 0.32 })),
+  arpa: (c, o, t) => [60, 64, 67, 71, 74, 77, 81, 84].forEach((n, i) => tone(c, o, { f: NOTE(n), t: t + i * 0.07, d: 1.3, type: "triangle", partials: [[1, 1], [2, 0.2]], g: 0.18 })),
+  gocce: (c, o, t) => [0, 0.22, 0.38, 0.7].forEach((x, i) => tone(c, o, { f: NOTE([79, 84, 81, 88][i]), t: t + x, d: 0.25, glide: 1.9, g: 0.3 })),
+  sveglia: (c, o, t) => { for (let i = 0; i < 8; i++) tone(c, o, { f: i % 2 ? 1760 : 2093, t: t + i * 0.12, d: 0.1, type: "square", g: 0.07, a: 0.002 }); },
+  cinguettio: (c, o, t) => [0, 0.1, 0.2, 0.55, 0.65].forEach((x) => tone(c, o, { f: 2600 + Math.random() * 600, t: t + x, d: 0.08, glide: 1.6, g: 0.16, a: 0.003 })),
+  xilofono: (c, o, t) => [72, 74, 76, 79, 81, 84].forEach((n, i) => tone(c, o, { f: NOTE(n), t: t + i * 0.1, d: 0.35, partials: [[1, 1], [3.9, 0.35]], g: 0.28, a: 0.002 })),
+  dindon: (c, o, t) => [[76, 0], [72, 0.55]].forEach(([n, x]) => tone(c, o, { f: NOTE(n), t: t + x, d: 1.6, partials: BELL, g: 0.26 })),
+  digitale: (c, o, t) => [0, 0.14, 0.28, 0.7, 0.84, 0.98].forEach((x) => tone(c, o, { f: 1318, t: t + x, d: 0.1, type: "square", g: 0.06, a: 0.002 })),
+};
+/* Plays a ringtone `times` times, with a short pause in between. */
+function playRingtone(key = curRingtone(), times = 1) {
+  const play = RING_PLAY[key];
+  const ctx = play && sndCtx();
+  if (!ctx) return;
+  const out = ctx.createGain(); out.gain.value = 0.9; out.connect(ctx.destination);
+  for (let i = 0; i < times; i++) play(ctx, out, ctx.currentTime + 0.05 + i * 2.2);
+}
+function ringtoneMenu(anchor) {
+  choicePop(anchor, {
+    title: "Suoneria dei promemoria",
+    items: RINGTONES,
+    current: curRingtone,
+    preview: (k) => `<span class="pv snd-pv" aria-hidden="true">${k ? "♪" : "—"}</span>`,
+    onPick: (k) => { setPrefs({ ringtone: k }); if (k) playRingtone(k); },
+    note: "Tocca un suono per sentirlo. Suona quando scade un promemoria, con Quaderno aperto.",
+  });
+}
+
 /* ---------- Info: version, release date, developer ----------
    The version is the ?v= tag of app.js in index.html (bumped at every release), so it never needs a second edit. */
 const APP = (() => {
