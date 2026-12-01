@@ -52,7 +52,7 @@ const Auth = {
   /* Leaves the page for Microsoft's sign-in page. silent: try without showing anything (prompt=none). */
   /* reset: "PIN dimenticato?" — Microsoft always asks the password again (prompt=login). */
   async signIn({ silent = false, hint = "", reset = false, extra = "" } = {}) {
-    if (!this.configured) throw fail("not_configured", "Manca il clientId in config.js");
+    if (!this.configured) throw fail("not_configured", _t("Manca il clientId in config.js"));
     const verifier = randomString(48), state = randomString(16);
     try { sessionStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state, silent, reset })); } catch (e) {}
     const q = new URLSearchParams({
@@ -71,7 +71,7 @@ const Auth = {
     let saved = null;
     try { saved = JSON.parse(sessionStorage.getItem(PKCE_KEY) || "null"); sessionStorage.removeItem(PKCE_KEY); } catch (e) {}
     history.replaceState(null, "", redirectUri() + location.hash);
-    if (!saved || p.get("state") !== saved.state) return { error: "state_mismatch", description: "La risposta di accesso non corrisponde: riprova.", silent: !!(saved && saved.silent) };
+    if (!saved || p.get("state") !== saved.state) return { error: "state_mismatch", description: _t("La risposta di accesso non corrisponde: riprova."), silent: !!(saved && saved.silent) };
     if (saved.purpose === "cal") return CalAuth.finish(p, saved);           // sign-in of the calendar account
     if (saved.purpose === "todo") return TodoAuth.finish(p, saved);         // sign-in just for Microsoft To Do
     if (p.has("error")) return { error: p.get("error"), description: p.get("error_description") || "", silent: saved.silent };
@@ -160,7 +160,7 @@ const CalAuth = {
 
   /* Leaves the page for Microsoft: the user picks any account. silent: renew without showing anything. */
   async signIn({ silent = false, hint = "" } = {}) {
-    if (!CFG.clientId) throw fail("not_configured", "Manca il clientId in config.js");
+    if (!CFG.clientId) throw fail("not_configured", _t("Manca il clientId in config.js"));
     const verifier = randomString(48), state = randomString(16);
     try { sessionStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state, silent, purpose: "cal" })); } catch (e) {}
     const q = new URLSearchParams({
@@ -222,7 +222,7 @@ const TodoAuth = {
   signOut() { this.save(null); },
   /* Leaves the page for Microsoft. consent: always show the permission page (when the last try was refused). */
   async signIn({ hint = "", consent = false } = {}) {
-    if (!CFG.clientId) throw fail("not_configured", "Manca il clientId in config.js");
+    if (!CFG.clientId) throw fail("not_configured", _t("Manca il clientId in config.js"));
     const verifier = randomString(48), state = randomString(16);
     try { sessionStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state, purpose: "todo" })); } catch (e) {}
     const q = new URLSearchParams({
@@ -288,7 +288,7 @@ async function graph(path, { method = "GET", body, headers = {}, raw = false } =
     if (!res.ok) {
       let j = null; try { j = await res.json(); } catch (e) {}
       const err = j && j.error;
-      throw fail((err && err.code) || "http_" + res.status, (err && err.message) || "Errore " + res.status, { status: res.status });
+      throw fail((err && err.code) || "http_" + res.status, (err && err.message) || _t("Errore ") + res.status, { status: res.status });
     }
     if (res.status === 204) return null;
     const ct = res.headers.get("content-type") || "";
@@ -329,7 +329,7 @@ const Drive = {
     }
     const r = await graph(`/me/drive/items/${encodeURIComponent(item.id)}/content`, { raw: true });
     if (r.status === 404) return null;
-    if (!r.ok) throw fail("http_" + r.status, "Download non riuscito", { status: r.status });
+    if (!r.ok) throw fail("http_" + r.status, _t("Download non riuscito"), { status: r.status });
     return r.blob();
   },
   async downloadText(item) { const b = await this.download(item); return b ? b.text() : null; },
@@ -355,7 +355,7 @@ const Drive = {
         if ((res.status >= 500 || res.status === 429) && attempt < 3) { await sleep(2000 * (attempt + 1)); continue; }
         break;
       }
-      if (!res.ok) throw fail("upload_failed", "Caricamento non riuscito", { status: res.status });
+      if (!res.ok) throw fail("upload_failed", _t("Caricamento non riuscito"), { status: res.status });
       last = res;
     }
     return last.json();
@@ -424,7 +424,7 @@ async function calFetch(url, which) {
     if (res.status === 401 && attempt === 0) { if (other) CalAuth.expire(); else Auth.cal = null; continue; }
     if (res.status === 403) throw fail("cal_consent");
     if ((res.status === 429 || res.status >= 500) && attempt < 3) { await sleep(2000 * (attempt + 1)); continue; }
-    if (!res.ok) throw fail("cal_error", "Errore " + res.status, { status: res.status });
+    if (!res.ok) throw fail("cal_error", _t("Errore ") + res.status, { status: res.status });
     return res.json();
   }
 }
@@ -432,7 +432,7 @@ async function calFetch(url, which) {
 function normEvent(ev) {
   const st = ev.start || {}, en = ev.end || {};
   if (!st.dateTime) return null;
-  const base = { id: ev.id, title: ev.subject || "(senza titolo)", location: (ev.location && ev.location.displayName) || "", link: ev.webLink || "" };
+  const base = { id: ev.id, title: ev.subject || _t("(senza titolo)"), location: (ev.location && ev.location.displayName) || "", link: ev.webLink || "" };
   if (ev.isAllDay) {
     const d = st.dateTime.slice(0, 10), last = new Date((en.dateTime || st.dateTime).slice(0, 10) + "T12:00:00");
     last.setDate(last.getDate() - 1);
@@ -448,7 +448,7 @@ const Cal = {
   async calendars(which) {
     const sel = "$select=id,name,hexColor,color,isDefaultCalendar,canEdit,owner&$top=200";
     const out = new Map();
-    const add = (list, group) => (list || []).forEach((c) => { if (c && c.id && !out.has(c.id)) out.set(c.id, { id: c.id, name: c.name || "Senza nome", color: /^#[0-9a-f]{6}$/i.test(c.hexColor || "") ? c.hexColor : "", main: !!c.isDefaultCalendar, group: group || "", owner: (c.owner && c.owner.address) || "" }); });
+    const add = (list, group) => (list || []).forEach((c) => { if (c && c.id && !out.has(c.id)) out.set(c.id, { id: c.id, name: c.name || _t("Senza nome"), color: /^#[0-9a-f]{6}$/i.test(c.hexColor || "") ? c.hexColor : "", main: !!c.isDefaultCalendar, group: group || "", owner: (c.owner && c.owner.address) || "" }); });
     const j = await calFetch(`${GRAPH}/me/calendars?${sel}`, which);
     add(j.value, "");
     try {
@@ -493,7 +493,7 @@ async function todoFetch(url, { method = "GET", body } = {}) {
     if (res.status === 404) throw fail("not_found", gmsg, info);
     if (res.status === 403 || (res.status === 401 && /consent|scope|permission|AccessDenied/i.test(gcode + " " + gmsg))) throw fail("todo_consent", gmsg, info);
     if (res.status === 400) throw fail("bad_request", gmsg, info);
-    throw fail("todo_error", gmsg || "Errore " + res.status, info);
+    throw fail("todo_error", gmsg || _t("Errore ") + res.status, info);
   }
 }
 const TODO_BASE = GRAPH + "/me/todo/lists";
@@ -503,7 +503,7 @@ const Todo = {
     let url = TODO_BASE;
     for (let pages = 0; url && pages < 20; pages++) {
       const j = await todoFetch(url);
-      for (const l of j.value || []) out.push({ id: l.id, name: l.displayName || "Senza nome", kind: l.wellknownListName || "none", shared: !!l.isShared });
+      for (const l of j.value || []) out.push({ id: l.id, name: l.displayName || _t("Senza nome"), kind: l.wellknownListName || "none", shared: !!l.isShared });
       url = j["@odata.nextLink"] || null;
     }
     return out;
@@ -616,9 +616,9 @@ async function gFetch(url, scope, opts = {}) {
     if (res.status === 403) {
       let why = "";
       try { const j = await res.clone().json(); why = (j.error && ((j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || j.error.status)) || ""; } catch (e) {}
-      throw fail(/accessNotConfigured|SERVICE_DISABLED/i.test(why) ? "g_api_off" : "g_denied", "Errore 403" + (why ? " " + why : ""), { status: 403 });
+      throw fail(/accessNotConfigured|SERVICE_DISABLED/i.test(why) ? "g_api_off" : "g_denied", _t("Errore 403") + (why ? " " + why : ""), { status: 403 });
     }
-    if (!res.ok) throw fail("g_error", "Errore " + res.status, { status: res.status });
+    if (!res.ok) throw fail("g_error", _t("Errore ") + res.status, { status: res.status });
     return res;
   }
 }
@@ -626,7 +626,7 @@ const GAPI = "https://www.googleapis.com";
 function normGEvent(ev) {
   if (!ev || ev.status === "cancelled") return null;
   const st = ev.start || {}, en = ev.end || {};
-  const base = { id: "g:" + ev.id, title: ev.summary || "(senza titolo)", location: ev.location || "", link: ev.htmlLink || "", src: "google" };
+  const base = { id: "g:" + ev.id, title: ev.summary || _t("(senza titolo)"), location: ev.location || "", link: ev.htmlLink || "", src: "google" };
   if (st.date) {
     const last = new Date((en.date || st.date) + "T12:00:00");
     last.setDate(last.getDate() - 1);
@@ -644,7 +644,7 @@ const GCal = {
     let url = base;
     for (let pages = 0; url && pages < 10; pages++) {
       const j = await (await gFetch(url, G_SCOPES.cal)).json();
-      for (const c of j.items || []) out.push({ id: c.id, name: c.summaryOverride || c.summary || "Senza nome", color: /^#[0-9a-f]{6}$/i.test(c.backgroundColor || "") ? c.backgroundColor : "", main: !!c.primary, hidden: !!c.hidden, group: "", owner: "" });
+      for (const c of j.items || []) out.push({ id: c.id, name: c.summaryOverride || c.summary || _t("Senza nome"), color: /^#[0-9a-f]{6}$/i.test(c.backgroundColor || "") ? c.backgroundColor : "", main: !!c.primary, hidden: !!c.hidden, group: "", owner: "" });
       url = j.nextPageToken ? base + "&pageToken=" + encodeURIComponent(j.nextPageToken) : null;
     }
     return out;
@@ -693,7 +693,7 @@ const GDrive = {
     });
     const upId = init.headers.get("X-GUploader-UploadID");
     const loc = init.headers.get("Location") || (upId ? `${GAPI}/upload/drive/v3/files?uploadType=resumable&fields=id,name,size,webViewLink&upload_id=${encodeURIComponent(upId)}` : "");
-    if (!loc) throw fail("g_error", "Google Drive non ha aperto il caricamento");
+    if (!loc) throw fail("g_error", _t("Google Drive non ha aperto il caricamento"));
     const CH = 8 * 1024 * 1024;
     let off = 0;
     for (let guard = 0; guard < 100000; guard++) {
@@ -703,7 +703,7 @@ const GDrive = {
       catch (e) { throw fail("offline"); }
       if (res.status === 308) { const rg = res.headers.get("Range"); off = rg ? +rg.split("-")[1] + 1 : end; if (onProgress) onProgress(off / blob.size); continue; }
       if (res.ok) { if (onProgress) onProgress(1); return res.json(); }
-      throw fail("g_error", "Errore " + res.status, { status: res.status });
+      throw fail("g_error", _t("Errore ") + res.status, { status: res.status });
     }
     throw fail("g_error");
   },

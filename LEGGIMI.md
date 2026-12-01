@@ -283,6 +283,15 @@ Tra i modelli pronti c'è **WALLET** (Nuovo › Nota da modello…, oppure menu 
   - Gli avvisi dei promemoria compaiono lo stesso: si spegne solo il suono.
   - Vale solo per il dispositivo dove lo imposti (per esempio puoi silenziare il PC e lasciare il suono sul telefono).
 
+## Lingua: italiano o inglese
+
+Quaderno è in **italiano** e in **inglese**. Si sceglie da menu del tuo nome › Personalizza › **Lingua / Language** (Customise › Lingua / Language in inglese). Quaderno si ricarica nella lingua scelta.
+- La scelta vale per il dispositivo dove la fai: puoi avere il PC in italiano e il telefono in inglese.
+- La prima volta Quaderno segue la lingua del browser: italiano per i browser in italiano, inglese per gli altri.
+- In inglese cambiano anche date, giorni della settimana, notizie (Google News in inglese) e modelli pronti nuovi. Le note già scritte non vengono tradotte.
+- Nella ricerca le parole chiave restano quelle italiane: `tag:`, `taccuino:` (notebook), `titolo:` (title), `todo:`, `promemoria:`.
+- Per chi modifica il codice: ogni testo dell'interfaccia passa da `_t("testo italiano")`; le traduzioni inglesi sono in `i18n-en.js` (testo italiano → testo inglese). Un testo nuovo senza traduzione appare in italiano anche nella versione inglese.
+
 ## Personalizza
 
 Nel menu del tuo nome, **Personalizza** raccoglie:

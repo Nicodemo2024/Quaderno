@@ -3,7 +3,7 @@
    Every file is asked to the server first, bypassing the browser's short-term cache: otherwise, right after
    an update, a new index.html could run with an old app.js / app.css (buttons without style that do nothing). */
 const CACHE = "quaderno-v2";
-const SHELL = ["./", "index.html", "app.css", "app.js", "cloud.js", "config.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png"];
+const SHELL = ["./", "index.html", "app.css", "app.js", "cloud.js", "config.js", "i18n.js", "i18n-en.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));

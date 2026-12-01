@@ -1,5 +1,6 @@
 (() => {
 "use strict";
+L10N.dom(document.body);   // index.html texts in the chosen language
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const app = $("#app"), noteList = $("#noteList"), edBody = $("#edBody"), edTitle = $("#edTitle"), pagePane = $("#pagePane");
@@ -22,23 +23,23 @@ const ic = (id, cls = "ic") => `<svg class="${cls}" aria-hidden="true"><use href
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const byUpdated = (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0);
 const byName = (x, y) => (x.name || "").localeCompare(y.name || "", "it");
-const fmtSize = (b) => !b ? "" : b < 1024 ? b + " B" : b < 1048576 ? Math.round(b / 1024) + " KB" : (b / 1048576).toFixed(1).replace(".", ",") + " MB";
+const fmtSize = (b) => !b ? "" : b < 1024 ? b + _t(" B") : b < 1048576 ? Math.round(b / 1024) + _t(" KB") : (b / 1048576).toFixed(1).replace(".", ",") + _t(" MB");
 const extOf = (name) => { const m = /\.([a-z0-9]{1,6})$/i.exec(name || ""); return m ? m[1].toUpperCase() : "FILE"; };
 
-const fTime = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit" });
-const fDay = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short" });
-const fFull = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", year: "numeric" });
-const fLong = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "numeric", month: "long" });
-const fMonth = new Intl.DateTimeFormat("it-IT", { month: "long", year: "numeric" });
-const fWhen = new Intl.DateTimeFormat("it-IT", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const fTime = new Intl.DateTimeFormat(L10N.locale, { hour: "2-digit", minute: "2-digit" });
+const fDay = new Intl.DateTimeFormat(L10N.locale, { day: "numeric", month: "short" });
+const fFull = new Intl.DateTimeFormat(L10N.locale, { day: "numeric", month: "short", year: "numeric" });
+const fLong = new Intl.DateTimeFormat(L10N.locale, { weekday: "long", day: "numeric", month: "long" });
+const fMonth = new Intl.DateTimeFormat(L10N.locale, { month: "long", year: "numeric" });
+const fWhen = new Intl.DateTimeFormat(L10N.locale, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const hm = (d) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
 const remLabel = (ts) => { const d = new Date(ts); return dueLabel(ymd(d)) + " " + hm(d); };
 function relDate(ts) {
   if (!ts) return "";
   const d = new Date(ts), now = new Date(), diff = (now - d) / 1000;
-  if (diff < 60) return "adesso";
+  if (diff < 60) return _t("adesso");
   if (diff < 0) return fWhen.format(d);
-  if (diff < 3600) return Math.floor(diff / 60) + " min fa";
+  if (diff < 3600) return Math.floor(diff / 60) + _t(" min fa");
   if (d.toDateString() === now.toDateString()) return "oggi, " + fTime.format(d);
   const y = new Date(now); y.setDate(now.getDate() - 1);
   if (d.toDateString() === y.toDateString()) return "ieri, " + fTime.format(d);
@@ -51,9 +52,9 @@ const addDays = (s, n) => { const d = parseYmd(s); d.setDate(d.getDate() + n); r
 function dueLabel(s) {
   if (!s) return "";
   const t = todayStr();
-  if (s === t) return "Oggi";
-  if (s === addDays(t, 1)) return "Domani";
-  if (s === addDays(t, -1)) return "Ieri";
+  if (s === t) return _t("Oggi");
+  if (s === addDays(t, 1)) return _t("Domani");
+  if (s === addDays(t, -1)) return _t("Ieri");
   const d = parseYmd(s);
   return d.getFullYear() === new Date().getFullYear() ? fDay.format(d) : fFull.format(d);
 }
@@ -68,8 +69,8 @@ function parsed(id, html) {
   const atts = [];
   t.content.querySelectorAll("img, a[data-asset], a[data-od]").forEach((el) => {
     const od = el.dataset.od || "";
-    if (el.tagName === "IMG") atts.push({ kind: "img", src: od ? "" : el.getAttribute("src") || "", od, name: el.getAttribute("alt") || "Immagine", asset: el.dataset.asset || "" });
-    else atts.push({ kind: "doc", src: od ? "" : el.getAttribute("href") || "", od, name: el.dataset.name || el.textContent.trim() || "File", size: +el.dataset.size || 0, asset: el.dataset.asset || "" });
+    if (el.tagName === "IMG") atts.push({ kind: "img", src: od ? "" : el.getAttribute("src") || "", od, name: el.getAttribute("alt") || _t("Immagine"), asset: el.dataset.asset || "" });
+    else atts.push({ kind: "doc", src: od ? "" : el.getAttribute("href") || "", od, name: el.dataset.name || el.textContent.trim() || _t("File"), size: +el.dataset.size || 0, asset: el.dataset.asset || "" });
   });
   const firstImg = atts.find((a) => a.kind === "img");
   const img = firstImg ? { src: firstImg.od ? "od:" + firstImg.od : firstImg.src } : null;
@@ -79,7 +80,7 @@ function parsed(id, html) {
   parseCache.set(id, out);
   return out;
 }
-const emptySnip = (p) => p.atts.some((a) => a.kind === "img" && /^Schizzo/.test(a.name)) ? "Nota a mano" : p.atts.some((a) => a.kind === "img") ? "Immagine" : "Nessun contenuto";
+const emptySnip = (p) => p.atts.some((a) => a.kind === "img" && /^Schizzo/.test(a.name)) ? _t("Nota a mano") : p.atts.some((a) => a.kind === "img") ? _t("Immagine") : _t("Nessun contenuto");
 
 let toastTimer;
 function toast(msg) {
@@ -92,7 +93,7 @@ function toast(msg) {
 /* ---------- dialogs ---------- */
 /* fields: [{name, label, type: text|date|time|select|checkbox, value, options:[{value,label}|{group, options}]}]
    extra: [{label, value, danger}] — extra buttons; resolves {action, values} or null. */
-function dialog({ title, text = "", fields = [], ok = "OK", danger = false, extra = [], cancel = "Annulla" }) {
+function dialog({ title, text = "", fields = [], ok = "OK", danger = false, extra = [], cancel = _t("Annulla") }) {
   return new Promise((resolve) => {
     closeMenu();
     const root = $("#modal"), form = $("#modalForm"), box = $("#modalFields"), okBtn = $("#modalOk"), ex = $("#modalExtra");
@@ -104,7 +105,7 @@ function dialog({ title, text = "", fields = [], ok = "OK", danger = false, extr
       if (f.type === "checkbox") return `<label class="chk-l"><input type="checkbox" id="${id}"${f.value ? " checked" : ""}>${esc(f.label)}</label>`;
       const lab = f.label ? esc(f.label) : "";
       if (f.type === "select") return `<label class="fld">${lab}<select id="${id}">${f.options.map((o) => o.group ? `<optgroup label="${esc(o.group)}">${o.options.map(opt).join("")}</optgroup>` : opt(o)).join("")}</select></label>`;
-      return `<label class="fld">${lab}<input id="${id}" type="${f.type || "text"}" value="${esc(f.value ?? "")}"${f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : ""} autocomplete="off"${f.label ? "" : ' aria-label="Valore"'}></label>`;
+      return `<label class="fld">${lab}<input id="${id}" type="${f.type || "text"}" value="${esc(f.value ?? "")}"${f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : ""} autocomplete="off"${f.label ? "" : _t(' aria-label="Valore"')}></label>`;
     }).join("");
     fields.forEach((f, i) => { if (f.type === "select") $("#mf" + i).value = f.value ?? ""; });
     ex.innerHTML = extra.map((e, i) => `<button type="button" class="btn${e.danger ? " danger-o" : ""}" data-x="${i}">${esc(e.label)}</button>`).join("");
@@ -203,12 +204,12 @@ const Store = {
 
   async init() {
     this.persistOk = await idb.open(window.QUADERNO_IDB_NAME || "quaderno");
-    if (!this.persistOk) toast("Questo browser non permette di salvare dati sul dispositivo: le note restano solo finché la pagina è aperta.");
+    if (!this.persistOk) toast(_t("Questo browser non permette di salvare dati sul dispositivo: le note restano solo finché la pagina è aperta."));
     let red = null;
     if (Cloud.Auth.configured) { try { red = await Cloud.Auth.handleRedirect(); } catch (e) { red = { error: "network" }; } }
     if (red && red.calendar) { onCalRedirect(red); red = null; }        // back from connecting the calendar account
     if (red && red.todo) {                                                // back from the To Do sign-in
-      if (!red.ok) { lsSet("quaderno.todoPending", ""); const why = String(red.description || red.error || "").split("\n")[0].slice(0, 200); setTimeout(() => dialog({ title: "Microsoft To Do", text: "Il collegamento a To Do non è riuscito.\n\nRisposta di Microsoft: " + why, ok: "Chiudi", cancel: null }), 900); }
+      if (!red.ok) { lsSet("quaderno.todoPending", ""); const why = String(red.description || red.error || "").split("\n")[0].slice(0, 200); setTimeout(() => dialog({ title: _t("Microsoft To Do"), text: _t("Il collegamento a To Do non è riuscito.\n\nRisposta di Microsoft: ") + why, ok: _t("Chiudi"), cancel: null }), 900); }
       red = null;
     }
     Cloud.Auth.load();
@@ -220,7 +221,7 @@ const Store = {
       return this.start("cloud");
     }
     if (lsGet("quaderno.mode") === "local") return this.start("local");
-    showWelcome(red && red.error ? "Accesso non riuscito: " + (red.description || red.error).split("\n")[0].slice(0, 220) : "");
+    showWelcome(red && red.error ? _t("Accesso non riuscito: ") + (red.description || red.error).split("\n")[0].slice(0, 220) : "");
   },
 
   async start(mode) {
@@ -276,7 +277,7 @@ const Store = {
     const old = this.recs.get(id) || {};
     const rec = { data: clean, eTag: old.eTag || null, dirty: true, deleted: false, ver: (old.ver || 0) + 1 };
     this.recs.set(id, rec); this.pending.add(id);
-    idb.set("items", id, rec).catch(() => toast("Non riesco a salvare su questo dispositivo: lo spazio del browser è pieno o bloccato."));
+    idb.set("items", id, rec).catch(() => toast(_t("Non riesco a salvare su questo dispositivo: lo spazio del browser è pieno o bloccato.")));
     OD.onPut(id, clean, prev);
     this.schedulePush();
   },
@@ -335,15 +336,15 @@ const Store = {
       this.needAuth = true; setBanner("");
       return;
     }
-    if (code === "quotaLimitReached") this.syncErr = "OneDrive è pieno: libera spazio per continuare a salvare.";
-    else this.syncErr = "Sincronizzazione non riuscita (" + (e && e.message ? String(e.message).slice(0, 80) : "errore") + "). Riprovo tra poco.";
+    if (code === "quotaLimitReached") this.syncErr = _t("OneDrive è pieno: libera spazio per continuare a salvare.");
+    else this.syncErr = _t("Sincronizzazione non riuscita (") + (e && e.message ? String(e.message).slice(0, 80) : _t("errore")) + _t("). Riprovo tra poco.");
   },
 
   async uploadFiles() {
     const list = [...this.upq];
     await pool(list, 3, async (path) => {
       const blob = await idb.get("blobs", path);
-      if (blob) { this.progress = "Carico gli allegati su OneDrive…"; updateSync(); await Cloud.Drive.put(path, blob, { contentType: blob.type || "application/octet-stream" }); }
+      if (blob) { this.progress = _t("Carico gli allegati su OneDrive…"); updateSync(); await Cloud.Drive.put(path, blob, { contentType: blob.type || "application/octet-stream" }); }
       this.upq = this.upq.filter((p) => p !== path);
       await idb.set("meta", "upq", this.upq);
     });
@@ -357,7 +358,7 @@ const Store = {
       if (!rec || !rec.dirty) { this.pending.delete(id); return; }
       const ver = rec.ver, path = "items/" + id + ".json";
       this.inflight.add(id);
-      if (ids.length > 10) { this.progress = `Salvo su OneDrive: ${++done} di ${ids.length}`; updateSync(); }
+      if (ids.length > 10) { this.progress = `${_t("Salvo su OneDrive:")} ${++done} ${_t("di")} ${ids.length}`; updateSync(); }
       try {
         if (rec.deleted) {
           await Cloud.Drive.remove(path);
@@ -409,7 +410,7 @@ const Store = {
       const cur = this.recs.get(id);
       if (cur && cur.dirty) return;                      // edited here meanwhile: this device's version is uploaded next
       this.applyRemote(id, data, it.eTag); changed++;
-      if (want.length > 15) { this.progress = `Scarico da OneDrive: ${done} di ${want.length}`; updateSync(); if (done % 40 === 0) renderAll(true); }
+      if (want.length > 15) { this.progress = `${_t("Scarico da OneDrive:")} ${done} ${_t("di")} ${want.length}`; updateSync(); if (done % 40 === 0) renderAll(true); }
     });
     if (changed) renderAll(true);
   },
@@ -463,14 +464,14 @@ function hydrate(root, lazy) { root.querySelectorAll("img[data-od]:not([src])").
 async function openAttachment(a) {
   const p = a.dataset.od, name = a.dataset.name || a.textContent.trim() || "file";
   if (!p) { if (a.href) openUrl(a.href); return; }
-  toast("Apro “" + name + "”…");
+  toast(_t("Apro “") + name + "”…");
   try {
     const b = await Files.blob(p);
-    if (!b) { toast("Non trovo questo file: forse non è ancora stato caricato da un altro dispositivo."); return; }
+    if (!b) { toast(_t("Non trovo questo file: forse non è ancora stato caricato da un altro dispositivo.")); return; }
     if (/^(image\/|application\/pdf|text\/plain|video\/|audio\/)/.test(b.type)) { const u = await Files.url(p); if (u) openUrl(u); }
     else saveBlob(name, b);
     $("#toast").hidden = true;
-  } catch (e) { toast(e && e.code === "offline" ? "Sei offline e questo file non è sul dispositivo." : "Non riesco ad aprire il file."); }
+  } catch (e) { toast(e && e.code === "offline" ? _t("Sei offline e questo file non è sul dispositivo.") : _t("Non riesco ad aprire il file.")); }
 }
 
 function updateSync() {
@@ -478,21 +479,21 @@ function updateSync() {
   const busy = Store.syncing || Store.pending.size > 0 || Store.upq.length > 0 || ed.dirty;
   dot.className = "dot";
   let t, cls = "ok";
-  if (Store.mode === "loading") { txt.textContent = "Apro le note…"; return; }
-  if (S.readOnly) { cls = "err"; t = "Sola lettura"; }
-  else if (Store.mode === "local") { t = busy && ed.dirty ? "Salvataggio…" : "Salvato su questo dispositivo"; cls = busy && ed.dirty ? "busy" : "ok"; }
-  else if (Store.needAuth) { cls = "err"; t = "Accedi di nuovo per sincronizzare"; }
-  else if (Store.offline) { cls = "busy"; t = "Offline: salvo sul dispositivo"; }
+  if (Store.mode === "loading") { txt.textContent = _t("Apro le note…"); return; }
+  if (S.readOnly) { cls = "err"; t = _t("Sola lettura"); }
+  else if (Store.mode === "local") { t = busy && ed.dirty ? _t("Salvataggio…") : _t("Salvato su questo dispositivo"); cls = busy && ed.dirty ? "busy" : "ok"; }
+  else if (Store.needAuth) { cls = "err"; t = _t("Accedi di nuovo per sincronizzare"); }
+  else if (Store.offline) { cls = "busy"; t = _t("Offline: salvo sul dispositivo"); }
   else if (Store.syncErr) { cls = "err"; t = Store.syncErr; }
   else if (Store.progress) { cls = "busy"; t = Store.progress; }
-  else if (busy) { cls = "busy"; t = "Salvataggio su OneDrive…"; }
-  else t = Store.lastSync ? "Sincronizzato con OneDrive" : "Collegamento a OneDrive…";
+  else if (busy) { cls = "busy"; t = _t("Salvataggio su OneDrive…"); }
+  else t = Store.lastSync ? _t("Sincronizzato con OneDrive") : _t("Collegamento a OneDrive…");
   dot.classList.add(cls);
   txt.textContent = t;
-  dot.parentElement.title = t + (Store.lastSync ? " · ultima sincronizzazione " + relDate(Store.lastSync) : "");
+  dot.parentElement.title = t + (Store.lastSync ? _t(" · ultima sincronizzazione ") + relDate(Store.lastSync) : "");
   dot.parentElement.style.cursor = Store.needAuth ? "pointer" : "";
   const ss = $("#saveState");
-  if (ss) ss.textContent = ed.dirty ? "Salvataggio…" : ed.id ? (Store.mode === "cloud" && (Store.pending.has(ed.id) || Store.offline) ? "Salvata sul dispositivo" : "Salvata") : "";
+  if (ss) ss.textContent = ed.dirty ? _t("Salvataggio…") : ed.id ? (Store.mode === "cloud" && (Store.pending.has(ed.id) || Store.offline) ? _t("Salvata sul dispositivo") : _t("Salvata")) : "";
 }
 function setBanner(msg) { const b = $("#banner"); b.textContent = msg; b.hidden = !msg; }
 
@@ -502,7 +503,7 @@ function showWelcome(msg) {
   w.hidden = false;
   const conf = Cloud.Auth.configured;
   $("#btnSignIn").disabled = !conf;
-  $("#welcomeMsg").textContent = msg || (conf ? "" : "Per salvare in OneDrive manca ancora il codice dell'app Microsoft nel file config.js (vedi LEGGIMI). Intanto puoi usare Quaderno solo su questo dispositivo.");
+  $("#welcomeMsg").textContent = msg || (conf ? "" : _t("Per salvare in OneDrive manca ancora il codice dell'app Microsoft nel file config.js (vedi LEGGIMI). Intanto puoi usare Quaderno solo su questo dispositivo."));
 }
 function hideWelcome() { $("#welcome").hidden = true; }
 
@@ -512,10 +513,10 @@ async function signOut() {
   const local = Store.mode === "local";
   const waiting = Store.pending.size + Store.upq.length;
   const ok = await ask({
-    title: local ? "Cancellare le note da questo dispositivo?" : "Uscire da Quaderno?",
-    text: local ? "In questa modalità le note esistono solo su questo dispositivo: verranno cancellate per sempre. Se vuoi tenerle, prima fai un Backup completo oppure collega OneDrive."
-      : (waiting ? `Attenzione: ${waiting === 1 ? "1 modifica non è ancora arrivata" : waiting + " modifiche non sono ancora arrivate"} su OneDrive e andrebbe persa. ` : "Le tue note restano al sicuro nel tuo OneDrive. ") + "Da questo dispositivo verrà cancellata la copia delle note.",
-    ok: local ? "Cancella" : "Esci", danger: local || !!waiting,
+    title: local ? _t("Cancellare le note da questo dispositivo?") : _t("Uscire da Quaderno?"),
+    text: local ? _t("In questa modalità le note esistono solo su questo dispositivo: verranno cancellate per sempre. Se vuoi tenerle, prima fai un Backup completo oppure collega OneDrive.")
+      : (waiting ? `${_t("Attenzione:")} ${waiting === 1 ? _t("1 modifica non è ancora arrivata") : waiting + _t(" modifiche non sono ancora arrivate")} ${_t("su OneDrive e andrebbe persa.")} ` : _t("Le tue note restano al sicuro nel tuo OneDrive. ")) + _t("Da questo dispositivo verrà cancellata la copia delle note."),
+    ok: local ? _t("Cancella") : _t("Esci"), danger: local || !!waiting,
   });
   if (!ok) return;
   await Store.wipeLocal();
@@ -526,14 +527,14 @@ async function signOut() {
   location.assign(Cloud.Auth.signOutUrl());
 }
 async function connectOneDrive() {
-  if (!Cloud.Auth.configured) { toast("Manca il codice dell'app Microsoft in config.js: vedi LEGGIMI."); return; }
+  if (!Cloud.Auth.configured) { toast(_t("Manca il codice dell'app Microsoft in config.js: vedi LEGGIMI.")); return; }
   flushEditor();
-  try { await Cloud.Auth.signIn(); } catch (e) { toast("Accesso non disponibile."); }
+  try { await Cloud.Auth.signIn(); } catch (e) { toast(_t("Accesso non disponibile.")); }
 }
 
 async function loadMe() {}
 async function resolveNames() {}
-const personName = (id) => (id === S.me ? "te" : "qualcuno");
+const personName = (id) => (id === S.me ? "te" : _t("qualcuno"));
 
 /* ---------- data access ---------- */
 const all = (kind) => { const a = []; for (const [id, d] of S.items) if (d && d.kind === kind) a.push({ id, ...d }); return a; };
@@ -545,7 +546,7 @@ const tasks = () => all("task");
 const events = () => all("event");
 const P = () => S.items.get("prefs") || {};
 function setPrefs(patch) { if (S.readOnly) return; const cur = { ...P() }; delete cur._shared; Store.put("prefs", { ...cur, kind: "prefs", ...patch }); }
-const nbName = (id) => { const n = S.items.get(id); return n && (n.kind === "notebook" || n.kind === "space") ? n.name || "Senza nome" : ""; };
+const nbName = (id) => { const n = S.items.get(id); return n && (n.kind === "notebook" || n.kind === "space") ? n.name || _t("Senza nome") : ""; };
 const containerName = (n) => nbName(n.spaceId || n.notebookId);
 const hasContainer = (n) => !!nbName(n.spaceId || n.notebookId);
 const sharedOn = () => false;            // shared spaces need a shared server: not in the standalone app
@@ -562,7 +563,7 @@ function defaultNotebook() {
   const nbs = notebooks().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
   if (nbs.length) return nbs[0].id;
   const id = newId("b");
-  Store.put(id, { kind: "notebook", name: "Il mio taccuino", createdAt: Date.now() });
+  Store.put(id, { kind: "notebook", name: _t("Il mio taccuino"), createdAt: Date.now() });
   return id;
 }
 function containerForNew() {
@@ -645,7 +646,7 @@ function visibleNotes() {
 /* ---------- shortcuts ---------- */
 function shortcutItems() {
   const out = [];
-  liveNotes().filter((n) => n.pinned).sort(byUpdated).forEach((n) => out.push({ t: "note", id: n.id, label: n.title || "Senza titolo" }));
+  liveNotes().filter((n) => n.pinned).sort(byUpdated).forEach((n) => out.push({ t: "note", id: n.id, label: n.title || _t("Senza titolo") }));
   const tags = allTags();
   (P().shortcuts || []).forEach((s) => {
     const it = S.items.get(s.id);
@@ -661,26 +662,26 @@ function toggleShortcut(t, id) {
   const on = isShortcut(t, id);
   setPrefs({ shortcuts: on ? cur.filter((s) => !(s.t === t && s.id === id)) : [...cur, { t, id }] });
   renderAll();
-  toast(on ? "Tolto dalle scorciatoie" : "Aggiunto alle scorciatoie");
+  toast(on ? _t("Tolto dalle scorciatoie") : _t("Aggiunto alle scorciatoie"));
 }
 const scIcon = { note: "i-notes", notebook: "i-book", space: "i-space", tag: "i-tag" };
 const scAttr = (s) => `data-${s.t === "notebook" ? "nb" : s.t}="${esc(s.id)}"`;
 
 /* ---------- sidebar ---------- */
 const SECTIONS = [
-  { key: "home", label: "Home", icon: "i-home" },
-  { key: "shortcuts", label: "Scorciatoie", icon: "i-star", kids: true },
-  { key: "recent", label: "Note recenti", icon: "i-clock", kids: true },
-  { key: "all", label: "Note", icon: "i-notes" },
-  { key: "tasks", label: "Attività", icon: "i-task" },
-  { key: "reminders", label: "Promemoria", icon: "i-bell", quick: true },   // a quick button under Schizzo and Vocale, not a menu item
-  { key: "files", label: "File", icon: "i-clip" },
-  { key: "calendar", label: "Calendario", icon: "i-cal" },
-  { key: "templates", label: "Modelli", icon: "i-tpl" },
-  { key: "notebooks", label: "Taccuini", icon: "i-book", kids: true, add: "nb" },
-  { key: "tags", label: "Tag", icon: "i-tag", kids: true },
-  { key: "shared", label: "Condivisi con me", icon: "i-users", cloud: true },
-  { key: "trash", label: "Cestino", icon: "i-trash" },
+  { key: "home", label: _t("Home"), icon: "i-home" },
+  { key: "shortcuts", label: _t("Scorciatoie"), icon: "i-star", kids: true },
+  { key: "recent", label: _t("Note recenti"), icon: "i-clock", kids: true },
+  { key: "all", label: _t("Note"), icon: "i-notes" },
+  { key: "tasks", label: _t("Attività"), icon: "i-task" },
+  { key: "reminders", label: _t("Promemoria"), icon: "i-bell", quick: true },   // a quick button under Schizzo and Vocale, not a menu item
+  { key: "files", label: _t("File (sezione)"), icon: "i-clip" },
+  { key: "calendar", label: _t("Calendario"), icon: "i-cal" },
+  { key: "templates", label: _t("Modelli"), icon: "i-tpl" },
+  { key: "notebooks", label: _t("Taccuini"), icon: "i-book", kids: true, add: "nb" },
+  { key: "tags", label: _t("Tag"), icon: "i-tag", kids: true },
+  { key: "shared", label: _t("Condivisi con me"), icon: "i-users", cloud: true },
+  { key: "trash", label: _t("Cestino"), icon: "i-trash" },
 ];
 const SEC = Object.fromEntries(SECTIONS.map((s) => [s.key, s]));
 const goFilter = (key) => (key === "shortcuts" ? { type: "starred" } : { type: key });
@@ -711,34 +712,34 @@ function kidsHtml(key) {
   const f = S.filter, live = liveNotes();
   if (key === "recent") {
     const rec = liveNotes().sort(byUpdated).slice(0, 6);
-    return rec.length ? rec.map((n) => kid(`data-note="${esc(n.id)}"`, "i-notes", n.title || "Senza titolo", "", S.activeId === n.id && LIST_TYPES.has(f.type))).join("") : `<div class="nav-empty">Le note che modifichi compaiono qui.</div>`;
+    return rec.length ? rec.map((n) => kid(`data-note="${esc(n.id)}"`, "i-notes", n.title || _t("Senza titolo"), "", S.activeId === n.id && LIST_TYPES.has(f.type))).join("") : `<div class="nav-empty">${_t("Le note che modifichi compaiono qui.")}</div>`;
   }
   if (key === "shortcuts") {
     const items = shortcutItems();
-    if (!items.length) return `<div class="nav-empty">Tocca la stella in una nota, o usa il tasto destro su un taccuino o un tag.</div>`;
+    if (!items.length) return `<div class="nav-empty">${_t("Tocca la stella in una nota, o usa il tasto destro su un taccuino o un tag.")}</div>`;
     return items.map((s) => kid(scAttr(s), scIcon[s.t], s.label, "",
       s.t === "note" ? S.activeId === s.id && LIST_TYPES.has(f.type) : s.t === "tag" ? f.type === "tag" && f.tag === s.id : (f.type === "notebook" || f.type === "space") && f.id === s.id)).join("");
   }
   if (key === "notebooks") {
     const nbs = notebooks();
-    if (!nbs.length) return `<div class="nav-empty">Nessun taccuino.</div>`;
-    const nbBtn = (nb) => kid(`data-nb="${esc(nb.id)}"`, "i-book", nb.name || "Senza nome", live.filter((n) => n.notebookId === nb.id && !n.spaceId).length || "", f.type === "notebook" && f.id === nb.id);
+    if (!nbs.length) return `<div class="nav-empty">${_t("Nessun taccuino.")}</div>`;
+    const nbBtn = (nb) => kid(`data-nb="${esc(nb.id)}"`, "i-book", nb.name || _t("Senza nome"), live.filter((n) => n.notebookId === nb.id && !n.spaceId).length || "", f.type === "notebook" && f.id === nb.id);
     const stacks = [...new Set(nbs.map((n) => n.stack).filter(Boolean))].sort((a, b) => a.localeCompare(b, "it"));
     let h = "";
     for (const st of stacks) {
       const op = isOpen("stack:" + st);
-      h += `<div class="nav-row"><button class="caret" type="button" data-toggle="stack:${esc(st)}" aria-expanded="${op}" aria-label="${op ? "Comprimi" : "Espandi"} la pila ${esc(st)}">${ic("i-caret")}</button><button class="nav-item" type="button" data-stack="${esc(st)}" title="Pila: ${esc(st)}">${ic("i-stack")}<span class="lbl">${esc(st)}</span></button></div>`;
+      h += `<div class="nav-row"><button class="caret" type="button" data-toggle="stack:${esc(st)}" aria-expanded="${op}" aria-label="${op ? _t("Comprimi") : _t("Espandi")} ${_t("la pila")} ${esc(st)}">${ic("i-caret")}</button><button class="nav-item" type="button" data-stack="${esc(st)}" title="${_t("Pila:")} ${esc(st)}">${ic("i-stack")}<span class="lbl">${esc(st)}</span></button></div>`;
       if (op) h += `<div class="nav-kids">${nbs.filter((n) => n.stack === st).map(nbBtn).join("")}</div>`;
     }
     return h + nbs.filter((n) => !n.stack).map(nbBtn).join("");
   }
   if (key === "tags") {
     const m = allTags(), tags = [...m.keys()].sort((a, b) => a.localeCompare(b, "it"));
-    return tags.length ? tags.map((t) => kid(`data-tag="${esc(t)}"`, "i-tag", t, m.get(t), f.type === "tag" && f.tag === t)).join("") : `<div class="nav-empty">I tag che aggiungi alle note compaiono qui.</div>`;
+    return tags.length ? tags.map((t) => kid(`data-tag="${esc(t)}"`, "i-tag", t, m.get(t), f.type === "tag" && f.tag === t)).join("") : `<div class="nav-empty">${_t("I tag che aggiungi alle note compaiono qui.")}</div>`;
   }
   if (key === "spaces") {
     const sps = spaces();
-    return sps.length ? sps.map((s) => kid(`data-space="${esc(s.id)}"`, "i-space", s.name || "Senza nome", live.filter((n) => n.spaceId === s.id).length || "", f.type === "space" && f.id === s.id)).join("") : `<div class="nav-empty">Nessuno spazio. Crea uno spazio per lavorare insieme ad altri.</div>`;
+    return sps.length ? sps.map((s) => kid(`data-space="${esc(s.id)}"`, "i-space", s.name || _t("Senza nome"), live.filter((n) => n.spaceId === s.id).length || "", f.type === "space" && f.id === s.id)).join("") : `<div class="nav-empty">${_t("Nessuno spazio. Crea uno spazio per lavorare insieme ad altri.")}</div>`;
   }
   return "";
 }
@@ -750,11 +751,11 @@ function renderSidebar() {
     if (s.quick || hidden.has(s.key) || (s.cloud && !sharedOn())) continue;
     const c = sectionCount(s.key);
     const open = s.kids && isOpen(s.key);
-    const addLbl = s.add === "nb" ? "Nuovo taccuino" : "Nuovo spazio";
-    h += `<div class="nav-row">${s.kids ? `<button class="caret" type="button" data-toggle="${s.key}" aria-expanded="${open}" aria-label="${open ? "Comprimi" : "Espandi"} ${esc(s.label)}">${ic("i-caret")}</button>` : `<span class="caret-sp"></span>`}<button class="nav-item${sectionActive(s.key) ? " active" : ""}" type="button" data-go="${s.key}" data-sec="${s.key}" title="${esc(s.label)}">${ic(s.icon)}<span class="lbl">${esc(s.label)}</span><span class="n">${c || ""}</span></button>${s.add && !S.readOnly ? `<button class="nav-add" type="button" data-add="${s.add}" aria-label="${addLbl}" title="${addLbl}">${ic("i-plus", "ic sm")}</button>` : ""}</div>`;
+    const addLbl = s.add === "nb" ? _t("Nuovo taccuino") : _t("Nuovo spazio");
+    h += `<div class="nav-row">${s.kids ? `<button class="caret" type="button" data-toggle="${s.key}" aria-expanded="${open}" aria-label="${open ? _t("Comprimi") : _t("Espandi")} ${esc(s.label)}">${ic("i-caret")}</button>` : `<span class="caret-sp"></span>`}<button class="nav-item${sectionActive(s.key) ? " active" : ""}" type="button" data-go="${s.key}" data-sec="${s.key}" title="${esc(s.label)}">${ic(s.icon)}<span class="lbl">${esc(s.label)}</span><span class="n">${c || ""}</span></button>${s.add && !S.readOnly ? `<button class="nav-add" type="button" data-add="${s.add}" aria-label="${addLbl}" title="${addLbl}">${ic("i-plus", "ic sm")}</button>` : ""}</div>`;
     if (open) h += `<div class="nav-kids">${kidsHtml(s.key)}</div>`;
   }
-  if (hidden.size && P().showMore !== false) h += `<div class="nav-row"><span class="caret-sp"></span><button class="nav-item" type="button" id="btnMoreNav" title="Altro" aria-haspopup="menu">${ic("i-more")}<span class="lbl">Altro</span></button></div>`;
+  if (hidden.size && P().showMore !== false) h += `<div class="nav-row"><span class="caret-sp"></span><button class="nav-item" type="button" id="btnMoreNav" title="${_t("Altro")}" aria-haspopup="menu">${ic("i-more")}<span class="lbl">${_t("Altro")}</span></button></div>`;
   $("#nav").innerHTML = h;
   const tags = [...allTags().keys()].sort((a, b) => a.localeCompare(b, "it"));
   $("#tagSuggest").innerHTML = tags.map((t) => `<option value="${esc(t)}"></option>`).join("");
@@ -763,56 +764,56 @@ function renderSidebar() {
   const rc = sectionCount("reminders");
   $("#remCount").textContent = rc || "";
   $("#btnRem").classList.toggle("active", sectionActive("reminders"));
-  $("#btnRem").title = "Promemoria" + (rc ? ": " + rc + " da fare" : ": nessuno da fare");
+  $("#btnRem").title = _t("Promemoria") + (rc ? ": " + rc + _t(" da fare") : _t(": nessuno da fare"));
   updateMuteBtn();
   applyLook();
   renderAcct();
 }
 
 function renderAcct() {
-  const name = S.myName || "Quaderno";
+  const name = S.myName || _t("Quaderno");
   $("#acctName").textContent = name;
   // the account button shows the Quaderno logo (icons/icon-192.png), not an initial
   const rail = app.classList.contains("rail");
   const b = $("#btnCollapse");
   b.innerHTML = ic(rail ? "i-expand" : "i-collapse");
-  b.title = rail ? "Espandi il menu" : "Comprimi il menu";
+  b.title = rail ? _t("Espandi il menu") : _t("Comprimi il menu");
   b.setAttribute("aria-label", b.title);
 }
 
 /* ---------- note list ---------- */
 function listTitle() {
   const f = S.filter;
-  return ({ recent: "Note recenti", starred: "Scorciatoie", reminders: "Promemoria", trash: "Cestino", templates: "Modelli", shared: "Condivisi con me" })[f.type]
-    || (f.type === "notebook" ? nbName(f.id) || "Taccuino" : f.type === "space" ? nbName(f.id) || "Spazio" : f.type === "tag" ? "#" + f.tag : "Note");
+  return ({ recent: _t("Note recenti"), starred: _t("Scorciatoie"), reminders: _t("Promemoria"), trash: _t("Cestino"), templates: _t("Modelli"), shared: _t("Condivisi con me") })[f.type]
+    || (f.type === "notebook" ? nbName(f.id) || _t("Taccuino") : f.type === "space" ? nbName(f.id) || _t("Spazio") : f.type === "tag" ? "#" + f.tag : _t("Note"));
 }
 
 function renderList() {
   if (!S.ready || app.classList.contains("paged")) return;
   const arr = visibleNotes();
   $("#listTitle").textContent = listTitle();
-  $("#listCount").textContent = (arr.length === 1 ? "1 " : arr.length + " ") + (S.filter.type === "templates" ? (arr.length === 1 ? "modello" : "modelli") : arr.length === 1 ? "nota" : "note");
+  $("#listCount").textContent = (arr.length === 1 ? "1 " : arr.length + " ") + (S.filter.type === "templates" ? (arr.length === 1 ? _t("modello") : _t("modelli")) : arr.length === 1 ? _t("nota") : _t("note"));
   const f = S.filter, acts = $("#listActions");
   if (S.readOnly) acts.innerHTML = "";
-  else if (f.type === "notebook") acts.innerHTML = `<button class="text-btn" type="button" data-act="nb-menu" aria-haspopup="menu">Azioni ⋯</button>`;
-  else if (f.type === "space") acts.innerHTML = `<button class="text-btn" type="button" data-act="space-menu" aria-haspopup="menu">Azioni ⋯</button>`;
-  else if (f.type === "templates") acts.innerHTML = `<button class="text-btn" type="button" data-act="from-tpl">Usa un modello</button>`;
-  else if (f.type === "trash" && arr.length) acts.innerHTML = `<button class="text-btn danger" type="button" data-act="empty-trash">Svuota cestino</button>`;
+  else if (f.type === "notebook") acts.innerHTML = `<button class="text-btn" type="button" data-act="nb-menu" aria-haspopup="menu">${_t("Azioni ⋯")}</button>`;
+  else if (f.type === "space") acts.innerHTML = `<button class="text-btn" type="button" data-act="space-menu" aria-haspopup="menu">${_t("Azioni ⋯")}</button>`;
+  else if (f.type === "templates") acts.innerHTML = `<button class="text-btn" type="button" data-act="from-tpl">${_t("Usa un modello")}</button>`;
+  else if (f.type === "trash" && arr.length) acts.innerHTML = `<button class="text-btn danger" type="button" data-act="empty-trash">${_t("Svuota cestino")}</button>`;
   else acts.innerHTML = "";
 
   if (!arr.length) {
     const total = liveNotes().length;
     let html;
-    const newBtn = (label = "Nuova nota") => S.readOnly ? "" : `<span class="row"><button class="btn primary" type="button" data-act="new">${label}</button></span>`;
-    if (S.query) html = `<strong>Nessun risultato</strong><span>Nessuna nota corrisponde a “${esc(S.query)}”.</span><span>Puoi cercare anche con <code>tag:casa</code>, <code>-tag:casa</code>, <code>taccuino:lavoro</code>, <code>titolo:spesa</code>, <code>todo:false</code>, <code>promemoria:*</code>, <code>"frase esatta"</code> e <code>-parola</code>.</span>`;
-    else if (f.type === "reminders") html = `<strong>Nessun promemoria</strong><span>Apri una nota e tocca la campanella in alto per farti ricordare qualcosa a un giorno e un'ora precisi.</span>`;
-    else if (f.type === "trash") html = `<strong>Il cestino è vuoto</strong><span>Le note eliminate restano qui finché non svuoti il cestino.</span>`;
-    else if (f.type === "starred") html = `<strong>Nessuna scorciatoia</strong><span>Tocca la stella in una nota per ritrovarla qui. Per taccuini e tag usa il tasto destro nel menu.</span>`;
-    else if (f.type === "templates") html = `<strong>Nessun modello tuo</strong><span>Crea un modello qui, oppure apri una nota e scegli ⋯ › Salva come modello.</span>${S.readOnly ? "" : `<span class="row"><button class="btn primary" type="button" data-act="new">Nuovo modello</button><button class="btn" type="button" data-act="from-tpl">Modelli pronti</button></span>`}`;
-    else if (f.type === "shared") html = `<strong>Niente di condiviso con te</strong><span>Qui compaiono le note che altre persone scrivono negli spazi condivisi.</span>`;
-    else if (f.type === "space") html = `<strong>Spazio vuoto</strong><span>Le note di questo spazio sono visibili a tutte le persone con cui condividi Quaderno.</span>${newBtn()}`;
-    else if (!total && !S.readOnly) html = `<strong>Il tuo quaderno è vuoto</strong><span>Scrivi la prima nota, importa da Evernote o carica qualche nota di esempio.</span><span class="row"><button class="btn primary" type="button" data-act="new">Nuova nota</button><button class="btn" type="button" data-act="import">Importa da Evernote</button><button class="btn" type="button" data-act="samples">Note di esempio</button></span>`;
-    else html = `<strong>Nessuna nota qui</strong>${newBtn()}`;
+    const newBtn = (label = _t("Nuova nota")) => S.readOnly ? "" : `<span class="row"><button class="btn primary" type="button" data-act="new">${label}</button></span>`;
+    if (S.query) html = `<strong>${_t("Nessun risultato")}</strong><span>${_t("Nessuna nota corrisponde a “")}${esc(S.query)}”.</span><span>${_t("Puoi cercare anche con")} <code>tag:casa</code>, <code>-tag:casa</code>, <code>taccuino:lavoro</code>, <code>titolo:spesa</code>, <code>todo:false</code>, <code>promemoria:*</code>, <code>"frase esatta"</code> ${_t("e")} <code>-parola</code>.</span>`;
+    else if (f.type === "reminders") html = `<strong>${_t("Nessun promemoria")}</strong><span>${_t("Apri una nota e tocca la campanella in alto per farti ricordare qualcosa a un giorno e un'ora precisi.")}</span>`;
+    else if (f.type === "trash") html = `<strong>${_t("Il cestino è vuoto")}</strong><span>${_t("Le note eliminate restano qui finché non svuoti il cestino.")}</span>`;
+    else if (f.type === "starred") html = `<strong>${_t("Nessuna scorciatoia")}</strong><span>${_t("Tocca la stella in una nota per ritrovarla qui. Per taccuini e tag usa il tasto destro nel menu.")}</span>`;
+    else if (f.type === "templates") html = `<strong>${_t("Nessun modello tuo")}</strong><span>${_t("Crea un modello qui, oppure apri una nota e scegli ⋯ › Salva come modello.")}</span>${S.readOnly ? "" : `<span class="row"><button class="btn primary" type="button" data-act="new">${_t("Nuovo modello")}</button><button class="btn" type="button" data-act="from-tpl">${_t("Modelli pronti")}</button></span>`}`;
+    else if (f.type === "shared") html = `<strong>${_t("Niente di condiviso con te")}</strong><span>${_t("Qui compaiono le note che altre persone scrivono negli spazi condivisi.")}</span>`;
+    else if (f.type === "space") html = `<strong>${_t("Spazio vuoto")}</strong><span>${_t("Le note di questo spazio sono visibili a tutte le persone con cui condividi Quaderno.")}</span>${newBtn()}`;
+    else if (!total && !S.readOnly) html = `<strong>${_t("Il tuo quaderno è vuoto")}</strong><span>${_t("Scrivi la prima nota, importa da Evernote o carica qualche nota di esempio.")}</span><span class="row"><button class="btn primary" type="button" data-act="new">${_t("Nuova nota")}</button><button class="btn" type="button" data-act="import">${_t("Importa da Evernote")}</button><button class="btn" type="button" data-act="samples">${_t("Note di esempio")}</button></span>`;
+    else html = `<strong>${_t("Nessuna nota qui")}</strong>${newBtn()}`;
     noteList.innerHTML = `<div class="list-empty">${html}</div>`;
     return;
   }
@@ -821,15 +822,15 @@ function renderList() {
     const p = parsed(n.id, n.html);
     const meta = [`<span>${esc(relDate(S.sort === "created" ? n.createdAt : n.updatedAt))}</span>`];
     if (f.type !== "notebook" && f.type !== "space" && containerName(n)) meta.push(`<span>· ${esc(containerName(n))}</span>`);
-    if (n._shared && n.createdBy) { authors.push(n.createdBy); meta.push(`<span>· di ${esc(personName(n.createdBy))}</span>`); }
-    if (n.isTemplate && f.type !== "templates") meta.push(`<span class="badge">Modello</span>`);
-    if (n.reminder && !n.reminderDone) meta.push(`<span title="Promemoria"${n.reminder < Date.now() ? ' style="color:var(--danger)"' : ""}>🔔 ${esc(remText(n))}</span>`);
-    if (p.atts.length) meta.push(`<span title="Allegati">📎 ${p.atts.length}</span>`);
+    if (n._shared && n.createdBy) { authors.push(n.createdBy); meta.push(`<span>${_t("· di")} ${esc(personName(n.createdBy))}</span>`); }
+    if (n.isTemplate && f.type !== "templates") meta.push(`<span class="badge">${_t("Modello")}</span>`);
+    if (n.reminder && !n.reminderDone) meta.push(`<span title="${_t("Promemoria")}"${n.reminder < Date.now() ? ' style="color:var(--danger)"' : ""}>🔔 ${esc(remText(n))}</span>`);
+    if (p.atts.length) meta.push(`<span title="${_t("Allegati")}">📎 ${p.atts.length}</span>`);
     (n.tags || []).slice(0, 3).forEach((t) => meta.push(`<span class="chip">${esc(t)}</span>`));
     const thumb = imgTag(p.img && p.img.src, "thumb");
     return `<button class="card${n.id === S.activeId ? " active" : ""}" type="button" data-id="${esc(n.id)}">
       <span class="card-main">
-        <span class="card-title">${paperColor(n) ? `<span class="ppdot pp-${paperColor(n)}" title="Sfondo colorato"></span>` : ""}${n.pinned ? ic("i-star") : ""}<span>${esc(n.title || "Senza titolo")}</span></span>
+        <span class="card-title">${paperColor(n) ? `<span class="ppdot pp-${paperColor(n)}" title="${_t("Sfondo colorato")}"></span>` : ""}${n.pinned ? ic("i-star") : ""}<span>${esc(n.title || _t("Senza titolo"))}</span></span>
         <span class="card-snip">${esc(p.text.slice(0, 220)) || `<em>${emptySnip(p)}</em>`}</span>
         <span class="card-meta">${meta.join("")}</span>
       </span>${thumb}</button>`;
@@ -878,7 +879,7 @@ function setFilter(f) {
 
 function goNote(id) {
   const n = S.items.get(id);
-  if (!n || n.kind !== "note") { toast("Questa nota non esiste più."); return; }
+  if (!n || n.kind !== "note") { toast(_t("Questa nota non esiste più.")); return; }
   flushEditor();
   const f = S.filter;
   const fits = LIST_TYPES.has(f.type) && (f.type === "trash" ? n.trashed : !n.trashed) && (f.type === "templates" ? n.isTemplate : !n.isTemplate || f.type === "trash");
@@ -925,21 +926,21 @@ function renderEditorMeta() {
   if (!n) { $("#edEmpty").hidden = false; $("#edWrap").hidden = true; return; }
   const locked = S.readOnly || !!n.trashed;
   const sel = $("#edNotebook");
-  const nbOpts = notebooks().map((nb) => `<option value="nb:${esc(nb.id)}">${esc(nb.name || "Senza nome")}</option>`).join("");
-  const spOpts = sharedOn() ? spaces().map((s) => `<option value="sp:${esc(s.id)}">${esc(s.name || "Senza nome")}</option>`).join("") : "";
-  sel.innerHTML = (spOpts ? `<optgroup label="Taccuini">${nbOpts}</optgroup><optgroup label="Spazi condivisi">${spOpts}</optgroup>` : nbOpts) + (hasContainer(n) ? "" : `<option value="">Nessun taccuino</option>`);
+  const nbOpts = notebooks().map((nb) => `<option value="nb:${esc(nb.id)}">${esc(nb.name || _t("Senza nome"))}</option>`).join("");
+  const spOpts = sharedOn() ? spaces().map((s) => `<option value="sp:${esc(s.id)}">${esc(s.name || _t("Senza nome"))}</option>`).join("") : "";
+  sel.innerHTML = (spOpts ? `<optgroup label="Taccuini">${nbOpts}</optgroup><optgroup label="Spazi condivisi">${spOpts}</optgroup>` : nbOpts) + (hasContainer(n) ? "" : `<option value="">${_t("Nessun taccuino")}</option>`);
   sel.value = hasContainer(n) ? (n.spaceId ? "sp:" + n.spaceId : "nb:" + n.notebookId) : "";
   sel.disabled = locked;
   const star = $("#btnStar");
   star.classList.toggle("is-on", !!n.pinned);
   star.setAttribute("aria-pressed", n.pinned ? "true" : "false");
-  star.title = n.pinned ? "Togli dalle scorciatoie" : "Aggiungi alle scorciatoie";
+  star.title = n.pinned ? _t("Togli dalle scorciatoie") : _t("Aggiungi alle scorciatoie");
   star.setAttribute("aria-label", star.title);
   star.disabled = locked;
   const hb = $("#btnHome");
   hb.classList.toggle("is-on", !!n.home);
   hb.setAttribute("aria-pressed", n.home ? "true" : "false");
-  hb.title = n.home ? "In evidenza nella Home: tocca per togliere" : "Metti in evidenza nella Home";
+  hb.title = n.home ? _t("In evidenza nella Home: tocca per togliere") : _t("Metti in evidenza nella Home");
   hb.setAttribute("aria-label", hb.title);
   hb.disabled = locked;
   $("#btnTrash").hidden = !!n.trashed; $("#btnTrash").disabled = S.readOnly;
@@ -951,26 +952,26 @@ function renderEditorMeta() {
   applyPaper($("#edScroll"), n);
   $("#btnPaper").disabled = locked;
   $("#tagInput").hidden = locked;
-  $("#tagChips").innerHTML = (n.tags || []).map((t, i) => `<span class="tag-chip">${esc(t)}${locked ? "" : `<button type="button" data-rmtag="${i}" aria-label="Rimuovi tag ${esc(t)}">×</button>`}</span>`).join("");
+  $("#tagChips").innerHTML = (n.tags || []).map((t, i) => `<span class="tag-chip">${esc(t)}${locked ? "" : `<button type="button" data-rmtag="${i}" aria-label="${_t("Rimuovi tag")} ${esc(t)}">×</button>`}</span>`).join("");
   const lt = tasks().filter((t) => t.noteId === ed.id).sort(byDue), le = events().filter((e) => e.noteId === ed.id).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
   const bell = $("#btnBell"), hasRem = !!(n.reminder && !n.reminderDone);
   bell.classList.toggle("is-on", hasRem); bell.disabled = locked;
-  bell.title = hasRem ? "Promemoria: " + fWhen.format(new Date(n.reminder)) : "Imposta un promemoria";
+  bell.title = hasRem ? _t("Promemoria: ") + fWhen.format(new Date(n.reminder)) : _t("Imposta un promemoria");
   bell.setAttribute("aria-label", bell.title);
-  const remChip = n.reminder ? `<span class="lk rem${hasRem && n.reminder < Date.now() ? " late" : ""}${n.reminderDone ? " done" : ""}">${ic("i-bell", "ic sm")}<button class="t" type="button" data-rem="${esc(ed.id)}" title="Modifica promemoria">${esc(remText(n))}</button>${locked ? "" : `<button class="x" type="button" data-rem-done="${esc(ed.id)}">${n.reminderDone ? "Riattiva" : "Fatto"}</button>`}</span>` : "";
+  const remChip = n.reminder ? `<span class="lk rem${hasRem && n.reminder < Date.now() ? " late" : ""}${n.reminderDone ? " done" : ""}">${ic("i-bell", "ic sm")}<button class="t" type="button" data-rem="${esc(ed.id)}" title="${_t("Modifica promemoria")}">${esc(remText(n))}</button>${locked ? "" : `<button class="x" type="button" data-rem-done="${esc(ed.id)}">${n.reminderDone ? _t("Riattiva") : _t("Fatto")}</button>`}</span>` : "";
   const refs = liveNotes().filter((x) => x.id !== ed.id && parsed(x.id, x.html).links.includes(ed.id)).sort(byUpdated);
-  $("#edBack").innerHTML = refs.length ? `<span>${ic("i-notelink", "ic sm")} Collegata da:</span>` + refs.map((x) => `<span class="lk"><button class="t" type="button" data-note="${esc(x.id)}">${esc(x.title || "Senza titolo")}</button></span>`).join("") : "";
-  $("#edLinks").innerHTML = remChip + lt.map((t) => `<span class="lk${t.done ? " done" : ""}"><button class="chk${t.done ? " on" : ""}" type="button" data-task-toggle="${esc(t.id)}" aria-pressed="${!!t.done}" aria-label="${t.done ? "Segna da fare" : "Segna come fatta"}: ${esc(t.title)}"${S.readOnly ? " disabled" : ""}></button><button class="t" type="button" data-task-edit="${esc(t.id)}" title="Modifica attività">${esc(t.title || "Attività")}</button>${t.due ? `<span class="due${dueClass(t.due, t.done)}">${esc(dueLabel(t.due))}</span>` : ""}</span>`).join("")
-    + le.map((e) => `<span class="lk">${ic("i-cal", "ic sm")}<button class="t" type="button" data-ev="${esc(e.id)}" title="Modifica evento">${esc(dueLabel(e.date))}${e.time ? " " + esc(e.time) : ""} · ${esc(e.title || "Evento")}</button></span>`).join("");
+  $("#edBack").innerHTML = refs.length ? `<span>${ic("i-notelink", "ic sm")} ${_t("Collegata da:")}</span>` + refs.map((x) => `<span class="lk"><button class="t" type="button" data-note="${esc(x.id)}">${esc(x.title || _t("Senza titolo"))}</button></span>`).join("") : "";
+  $("#edLinks").innerHTML = remChip + lt.map((t) => `<span class="lk${t.done ? " done" : ""}"><button class="chk${t.done ? " on" : ""}" type="button" data-task-toggle="${esc(t.id)}" aria-pressed="${!!t.done}" aria-label="${t.done ? _t("Segna da fare") : _t("Segna come fatta")}: ${esc(t.title)}"${S.readOnly ? " disabled" : ""}></button><button class="t" type="button" data-task-edit="${esc(t.id)}" title="${_t("Modifica attività")}">${esc(t.title || _t("Attività"))}</button>${t.due ? `<span class="due${dueClass(t.due, t.done)}">${esc(dueLabel(t.due))}</span>` : ""}</span>`).join("")
+    + le.map((e) => `<span class="lk">${ic("i-cal", "ic sm")}<button class="t" type="button" data-ev="${esc(e.id)}" title="${_t("Modifica evento")}">${esc(dueLabel(e.date))}${e.time ? " " + esc(e.time) : ""} · ${esc(e.title || _t("Evento"))}</button></span>`).join("");
   updateFoot(n);
 }
 
 function updateFoot(n) {
   const text = (edBody.innerText || "").trim();
   const words = text ? text.split(/\s+/).length : 0;
-  const bits = [`<span>${words} ${words === 1 ? "parola" : "parole"}</span>`, `<span>Creata ${esc(relDate(n.createdAt))}</span>`, `<span>Modificata ${esc(relDate(n.updatedAt))}</span>`];
-  if (n._shared && n.createdBy) bits.push(`<span>Scritta da ${esc(personName(n.createdBy))}</span>`);
-  if (n.isTemplate) bits.push(`<span class="badge">Modello</span>`);
+  const bits = [`<span>${words} ${words === 1 ? _t("parola") : _t("parole")}</span>`, `<span>${_t("Creata")} ${esc(relDate(n.createdAt))}</span>`, `<span>${_t("Modificata")} ${esc(relDate(n.updatedAt))}</span>`];
+  if (n._shared && n.createdBy) bits.push(`<span>${_t("Scritta da")} ${esc(personName(n.createdBy))}</span>`);
+  if (n.isTemplate) bits.push(`<span class="badge">${_t("Modello")}</span>`);
   $("#edFoot").innerHTML = bits.join("");
 }
 
@@ -1004,7 +1005,7 @@ function flushEditor() {
   if (!n) return;
   const next = { ...n, tags: [...(n.tags || [])], title: edTitle.value.trim(), html: cleanBodyHtml(), updatedAt: Date.now() };
   if (next.spaceId) next.updatedBy = S.me;
-  if (JSON.stringify(next).length > MAX_DOC) { toast("Questa nota è troppo lunga per essere salvata. Dividila in più note."); ed.dirty = true; updateSync(); return; }
+  if (JSON.stringify(next).length > MAX_DOC) { toast(_t("Questa nota è troppo lunga per essere salvata. Dividila in più note.")); ed.dirty = true; updateSync(); return; }
   ed.stamp = next.updatedAt;
   Store.put(ed.id, next);
   renderList(); renderSidebar(); updateFoot(next); updateSync();
@@ -1031,7 +1032,7 @@ function moveNote(id, val) {
   else { next.notebookId = val.slice(3); delete next.spaceId; }
   Store.put(id, next);
   renderAll();
-  toast("Nota spostata in “" + containerName(next) + "”");
+  toast(_t("Nota spostata in “") + containerName(next) + "”");
 }
 
 function newNote(extra = {}) {
@@ -1056,22 +1057,22 @@ function duplicateNote() {
   if (!n || S.readOnly) return;
   flushEditor();
   const src = S.items.get(ed.id), now = Date.now(), id = newId("n");
-  const copy = { ...src, title: (src.title || "Senza titolo") + " (copia)", tags: [...(src.tags || [])], pinned: false, home: null, reminder: null, reminderDone: false, createdAt: now, updatedAt: now };
+  const copy = { ...src, title: (src.title || _t("Senza titolo")) + " (copia)", tags: [...(src.tags || [])], pinned: false, home: null, reminder: null, reminderDone: false, createdAt: now, updatedAt: now };
   if (copy.spaceId) copy.createdBy = S.me;
   Store.put(id, copy);
   showView(); openNote(id);
-  toast("Nota duplicata");
+  toast(_t("Nota duplicata"));
 }
 
 /* ---------- templates ---------- */
 const BUILTIN_TPL = [
-  { title: "Verbale di riunione", html: "<h2>Partecipanti</h2><ul><li><br></li></ul><h2>Ordine del giorno</h2><ol><li><br></li></ol><h2>Decisioni</h2><p><br></p><h2>Prossimi passi</h2><ul data-type=\"checklist\"><li data-checked=\"false\"><br></li></ul>", noteTitle: () => "Riunione del " + fFull.format(new Date()) },
-  { title: "Diario", html: "<h2>Come mi sento</h2><p><br></p><h2>Cosa è successo oggi</h2><p><br></p><h2>Per cosa sono grato</h2><ul><li><br></li></ul>", noteTitle: () => cap(fLong.format(new Date())) },
-  { title: "Lista di cose da fare", html: "<ul data-type=\"checklist\"><li data-checked=\"false\"><br></li></ul>", noteTitle: () => "Da fare" },
-  { title: "Piano di progetto", html: "<h2>Obiettivo</h2><p><br></p><h2>Tappe</h2><ol><li><br></li></ol><h2>Rischi</h2><ul><li><br></li></ul><h2>Risorse</h2><p><br></p>", noteTitle: () => "" },
-  { title: "Ricetta", html: "<h2>Ingredienti</h2><ul data-type=\"checklist\"><li data-checked=\"false\"><br></li></ul><h2>Preparazione</h2><ol><li><br></li></ol><h2>Note</h2><p><br></p>", noteTitle: () => "" },
-  { title: "Resoconto settimanale", html: "<h2>Fatto questa settimana</h2><ul><li><br></li></ul><h2>Ostacoli</h2><ul><li><br></li></ul><h2>Piano per la prossima</h2><ul data-type=\"checklist\"><li data-checked=\"false\"><br></li></ul>", noteTitle: () => "Settimana del " + fFull.format(new Date()) },
-  { title: "WALLET", wallet: true, html: "<p>Le tue password, un sito per riga, come in un gestore delle password. Ogni password è <b>cifrata</b> con la parola chiave del Wallet: toccala per vederla, copiarla o cambiarla. Per aggiungerne una, metti il cursore nella colonna Password e premi il <b>lucchetto</b> nella barra degli strumenti; per una riga nuova premi Tab nell'ultima cella.</p><table><tbody><tr><th>Sito</th><th>Nome utente</th><th>Password</th><th>Note</th></tr><tr><td><br></td><td><br></td><td><br></td><td><br></td></tr><tr><td><br></td><td><br></td><td><br></td><td><br></td></tr><tr><td><br></td><td><br></td><td><br></td><td><br></td></tr></tbody></table><p><br></p>", noteTitle: () => "WALLET" },
+  { title: _t("Verbale di riunione"), html: _t("<h2>Partecipanti</h2><ul><li><br></li></ul><h2>Ordine del giorno</h2><ol><li><br></li></ol><h2>Decisioni</h2><p><br></p><h2>Prossimi passi</h2><ul data-type=\"checklist\"><li data-checked=\"false\"><br></li></ul>"), noteTitle: () => _t("Riunione del ") + fFull.format(new Date()) },
+  { title: _t("Diario"), html: _t("<h2>Come mi sento</h2><p><br></p><h2>Cosa è successo oggi</h2><p><br></p><h2>Per cosa sono grato</h2><ul><li><br></li></ul>"), noteTitle: () => cap(fLong.format(new Date())) },
+  { title: _t("Lista di cose da fare"), html: "<ul data-type=\"checklist\"><li data-checked=\"false\"><br></li></ul>", noteTitle: () => _t("Da fare") },
+  { title: _t("Piano di progetto"), html: "<h2>Obiettivo</h2><p><br></p><h2>Tappe</h2><ol><li><br></li></ol><h2>Rischi</h2><ul><li><br></li></ul><h2>Risorse</h2><p><br></p>", noteTitle: () => "" },
+  { title: _t("Ricetta"), html: _t("<h2>Ingredienti</h2><ul data-type=\"checklist\"><li data-checked=\"false\"><br></li></ul><h2>Preparazione</h2><ol><li><br></li></ol><h2>Note</h2><p><br></p>"), noteTitle: () => "" },
+  { title: _t("Resoconto settimanale"), html: _t("<h2>Fatto questa settimana</h2><ul><li><br></li></ul><h2>Ostacoli</h2><ul><li><br></li></ul><h2>Piano per la prossima</h2><ul data-type=\"checklist\"><li data-checked=\"false\"><br></li></ul>"), noteTitle: () => _t("Settimana del ") + fFull.format(new Date()) },
+  { title: "WALLET", wallet: true, html: _t("<p>Le tue password, un sito per riga, come in un gestore delle password. Ogni password è <b>cifrata</b> con la parola chiave del Wallet: toccala per vederla, copiarla o cambiarla. Per aggiungerne una, metti il cursore nella colonna Password e premi il <b>lucchetto</b> nella barra degli strumenti; per una riga nuova premi Tab nell'ultima cella.</p><table><tbody><tr><th>Sito</th><th>Nome utente</th><th>Password</th><th>Note</th></tr><tr><td><br></td><td><br></td><td><br></td><td><br></td></tr><tr><td><br></td><td><br></td><td><br></td><td><br></td></tr><tr><td><br></td><td><br></td><td><br></td><td><br></td></tr></tbody></table><p><br></p>"), noteTitle: () => "WALLET" },
 ];
 async function newFromTemplate(preset) {
   if (S.readOnly) return;
@@ -1079,11 +1080,11 @@ async function newFromTemplate(preset) {
   let v = preset;
   if (!v) {
     const r = await dialog({
-      title: "Nuova nota da modello",
-      fields: [{ name: "tpl", label: "Modello", type: "select", value: mine[0] ? "u:" + mine[0].id : "b:0",
-        options: [...(mine.length ? [{ group: "I miei modelli", options: mine.map((n) => ({ value: "u:" + n.id, label: n.title || "Senza titolo" })) }] : []),
-          { group: "Modelli pronti", options: BUILTIN_TPL.map((t, i) => ({ value: "b:" + i, label: t.title })) }] }],
-      ok: "Crea nota",
+      title: _t("Nuova nota da modello"),
+      fields: [{ name: "tpl", label: _t("Modello"), type: "select", value: mine[0] ? "u:" + mine[0].id : "b:0",
+        options: [...(mine.length ? [{ group: _t("I miei modelli"), options: mine.map((n) => ({ value: "u:" + n.id, label: n.title || _t("Senza titolo") })) }] : []),
+          { group: _t("Modelli pronti"), options: BUILTIN_TPL.map((t, i) => ({ value: "b:" + i, label: t.title })) }] }],
+      ok: _t("Crea nota"),
     });
     if (!r) return;
     v = r.values.tpl;
@@ -1098,7 +1099,7 @@ async function newFromTemplate(preset) {
 /* ---------- tasks & events ---------- */
 const byDue = (a, b) => ((a.due || "9999") < (b.due || "9999") ? -1 : (a.due || "9999") > (b.due || "9999") ? 1 : (a.createdAt || 0) - (b.createdAt || 0));
 function noteOptions() {
-  return [{ value: "", label: "Nessuna" }, ...liveNotes().sort((a, b) => (a.title || "").localeCompare(b.title || "", "it")).slice(0, 400).map((n) => ({ value: n.id, label: (n.title || "Senza titolo").slice(0, 70) }))];
+  return [{ value: "", label: _t("Nessuna") }, ...liveNotes().sort((a, b) => (a.title || "").localeCompare(b.title || "", "it")).slice(0, 400).map((n) => ({ value: n.id, label: (n.title || _t("Senza titolo")).slice(0, 70) }))];
 }
 function addTask({ title, due = "", noteId = "" }) {
   if (S.readOnly || !title) return;
@@ -1122,7 +1123,7 @@ function putSubs(id, subs, fromSub) {
   const t = S.items.get(id);
   if (!t || S.readOnly) return false;
   let done = !!t.done, msg = "";
-  if (fromSub && subs.length && subs.every((s) => s.done) && !done) { done = true; msg = "Tutte le sottoattività sono fatte: attività completata"; }
+  if (fromSub && subs.length && subs.every((s) => s.done) && !done) { done = true; msg = _t("Tutte le sottoattività sono fatte: attività completata"); }
   else if (done && subs.some((s) => !s.done)) done = false;
   Store.put(id, { ...t, subs, done, doneAt: done ? t.doneAt || Date.now() : null, updatedAt: Date.now() });
   renderAll(true);
@@ -1137,41 +1138,41 @@ function toggleSub(id, sid) {
 async function addSub(id) {
   const t = S.items.get(id);
   if (!t || S.readOnly) return;
-  if (subsOf(t).length >= SUB_MAX) { toast("Un'attività può avere al massimo " + SUB_MAX + " sottoattività."); return; }
-  const title = await ask({ title: "Nuova sottoattività", text: "Fa parte di: " + (t.title || "Senza titolo"), input: "", ok: "Aggiungi" });
+  if (subsOf(t).length >= SUB_MAX) { toast(_t("Un'attività può avere al massimo ") + SUB_MAX + _t(" sottoattività.")); return; }
+  const title = await ask({ title: _t("Nuova sottoattività"), text: _t("Fa parte di: ") + (t.title || _t("Senza titolo")), input: "", ok: _t("Aggiungi") });
   if (!title || !title.trim()) return;
   const cur = S.items.get(id) || t;
   putSubs(id, [...subsOf(cur), { id: newId("s"), title: title.trim().slice(0, 300), done: false }]);
-  toast("Sottoattività aggiunta");
+  toast(_t("Sottoattività aggiunta"));
 }
 async function editSub(id, sid) {
   const t = S.items.get(id), s = subsOf(t).find((x) => x.id === sid);
   if (!t || !s) return;
-  if (S.readOnly) { toast("Sola lettura: non puoi modificare le attività."); return; }
-  const r = await dialog({ title: "Sottoattività", text: "Fa parte di: " + (t.title || "Senza titolo"), fields: [{ name: "title", label: "Titolo", value: s.title }, { name: "done", label: "Fatta", type: "checkbox", value: !!s.done }], ok: "Salva", extra: [{ label: "Elimina", value: "del", danger: true }] });
+  if (S.readOnly) { toast(_t("Sola lettura: non puoi modificare le attività.")); return; }
+  const r = await dialog({ title: _t("Sottoattività"), text: _t("Fa parte di: ") + (t.title || _t("Senza titolo")), fields: [{ name: "title", label: _t("Titolo"), value: s.title }, { name: "done", label: _t("Fatta"), type: "checkbox", value: !!s.done }], ok: _t("Salva"), extra: [{ label: _t("Elimina"), value: "del", danger: true }] });
   if (!r) return;
   const cur = subsOf(S.items.get(id));
-  if (r.action === "del") { if (!putSubs(id, cur.filter((x) => x.id !== sid), true)) toast("Sottoattività eliminata"); return; }
+  if (r.action === "del") { if (!putSubs(id, cur.filter((x) => x.id !== sid), true)) toast(_t("Sottoattività eliminata")); return; }
   putSubs(id, cur.map((x) => (x.id === sid ? { ...x, title: r.values.title.trim().slice(0, 300) || x.title, done: r.values.done } : x)), r.values.done !== !!s.done);
 }
 async function newTaskDialog(noteId = "", due = "") {
   if (S.readOnly) return;
-  const r = await dialog({ title: "Nuova attività", fields: [{ name: "title", label: "Cosa devi fare?", value: "" }, { name: "due", label: "Scadenza", type: "date", value: due }, { name: "noteId", label: "Nota collegata", type: "select", value: noteId, options: noteOptions() }], ok: "Aggiungi" });
+  const r = await dialog({ title: _t("Nuova attività"), fields: [{ name: "title", label: _t("Cosa devi fare?"), value: "" }, { name: "due", label: _t("Scadenza"), type: "date", value: due }, { name: "noteId", label: _t("Nota collegata"), type: "select", value: noteId, options: noteOptions() }], ok: _t("Aggiungi") });
   if (!r) return;
   const title = r.values.title.trim();
-  if (!title) { toast("Scrivi il titolo dell'attività."); return; }
+  if (!title) { toast(_t("Scrivi il titolo dell'attività.")); return; }
   addTask({ title, due: r.values.due, noteId: r.values.noteId });
-  toast("Attività aggiunta");
+  toast(_t("Attività aggiunta"));
 }
 async function editTask(id) {
   const t = S.items.get(id);
   if (!t) return;
-  if (S.readOnly) { toast("Sola lettura: non puoi modificare le attività."); return; }
+  if (S.readOnly) { toast(_t("Sola lettura: non puoi modificare le attività.")); return; }
   const subs = subsOf(t);
-  const subFields = subs.map((s) => ({ name: "s_" + s.id, label: "Sottoattività: " + s.title, type: "checkbox", value: !!s.done }));
-  const r = await dialog({ title: "Attività", fields: [{ name: "title", label: "Titolo", value: t.title }, { name: "due", label: "Scadenza", type: "date", value: t.due || "" }, { name: "noteId", label: "Nota collegata", type: "select", value: S.items.get(t.noteId) ? t.noteId : "", options: noteOptions() }, { name: "done", label: "Completata", type: "checkbox", value: !!t.done }, ...subFields], ok: "Salva", extra: [{ label: "Aggiungi sottoattività…", value: "sub" }, { label: "Elimina", value: "del", danger: true }] });
+  const subFields = subs.map((s) => ({ name: "s_" + s.id, label: _t("Sottoattività: ") + s.title, type: "checkbox", value: !!s.done }));
+  const r = await dialog({ title: _t("Attività"), fields: [{ name: "title", label: _t("Titolo"), value: t.title }, { name: "due", label: _t("Scadenza"), type: "date", value: t.due || "" }, { name: "noteId", label: _t("Nota collegata"), type: "select", value: S.items.get(t.noteId) ? t.noteId : "", options: noteOptions() }, { name: "done", label: _t("Completata"), type: "checkbox", value: !!t.done }, ...subFields], ok: _t("Salva"), extra: [{ label: _t("Aggiungi sottoattività…"), value: "sub" }, { label: _t("Elimina"), value: "del", danger: true }] });
   if (!r) return;
-  if (r.action === "del") { Store.remove(id); renderAll(true); toast(subs.length ? "Attività eliminata, con le sue sottoattività" : "Attività eliminata"); return; }
+  if (r.action === "del") { Store.remove(id); renderAll(true); toast(subs.length ? _t("Attività eliminata, con le sue sottoattività") : _t("Attività eliminata")); return; }
   const v = r.values;
   let newSubs = subs.map((s) => ({ ...s, done: !!v["s_" + s.id] }));
   if (v.done && !t.done) newSubs = newSubs.map((s) => ({ ...s, done: true }));
@@ -1205,13 +1206,13 @@ const TODO = {
     const prev = new Map(subsOf(old).filter((x) => x.rid).map((x) => [x.rid, x]));
     const subs = (r.checklistItems || []).map((ci) => ({ id: (prev.get(ci.id) || {}).id || newId("s"), rid: ci.id, title: (ci.displayName || "").slice(0, 300), done: !!ci.isChecked }));
     const done = r.status === "completed";
-    return { title: (r.title || "").slice(0, 300) || "Senza titolo", done, doneAt: done ? (old && old.doneAt) || Date.parse(r.completedDateTime && r.completedDateTime.dateTime ? r.completedDateTime.dateTime + "Z" : "") || Date.now() : null, due: this.dueIn(r.dueDateTime), subs };
+    return { title: (r.title || "").slice(0, 300) || _t("Senza titolo"), done, doneAt: done ? (old && old.doneAt) || Date.parse(r.completedDateTime && r.completedDateTime.dateTime ? r.completedDateTime.dateTime + "Z" : "") || Date.now() : null, due: this.dueIn(r.dueDateTime), subs };
   },
   /* Sends a Quaderno task to To Do (new when id is empty) with its steps; returns the To Do task as it is now.
      If To Do stops answering half way, partial is true: the link is kept (so the task is never created twice)
      and the next sync sends the rest. */
   async push(t, list, id, rem) {
-    const body = { title: t.title || "Senza titolo", status: t.done ? "completed" : "notStarted", dueDateTime: this.dueOut(t.due) };
+    const body = { title: t.title || _t("Senza titolo"), status: t.done ? "completed" : "notStarted", dueDateTime: this.dueOut(t.due) };
     let cur = rem;
     if (!id) { if (!body.dueDateTime) delete body.dueDateTime; cur = await Cloud.Todo.create(list, body); id = cur.id; rem = null; }
     const subs = subsOf(t).map((x) => ({ ...x }));
@@ -1236,7 +1237,7 @@ const TODO = {
   drop(id) { this.applying = true; try { Store.remove(id); } finally { this.applying = false; } },
   async sync(manual) {
     if (!this.on || this.busy || !S.ready) return;
-    if (!navigator.onLine) { if (manual) toast("Sei offline: To Do si sincronizza quando torni in linea."); return; }
+    if (!navigator.onLine) { if (manual) toast(_t("Sei offline: To Do si sincronizza quando torni in linea.")); return; }
     this.busy = true; this.err = ""; this.errMsg = "";
     let changed = 0;
     try {
@@ -1301,7 +1302,7 @@ const TODO = {
         if (p.partial) throw p.error;
       }
       this.last = Date.now();
-      if (manual) toast("To Do sincronizzato" + (changed ? `: ${changed === 1 ? "1 attività aggiornata" : changed + " attività aggiornate"}` : ": già tutto uguale"));
+      if (manual) toast(_t("To Do sincronizzato") + (changed ? `: ${changed === 1 ? _t("1 attività aggiornata") : changed + _t(" attività aggiornate")}` : _t(": già tutto uguale")));
     } catch (e) {
       this.err = (e && e.code) || "todo_error";
       this.errMsg = todoErr(e, true);
@@ -1316,47 +1317,47 @@ const TODO = {
 function todoErr(e, detail) {
   const c = e && e.code;
   let t;
-  if (c === "offline") t = "Sei offline: To Do si sincronizza quando torni in linea.";
-  else if (c === "todo_consent") t = "Microsoft non dà a Quaderno il permesso per To Do.";
-  else if (c === "reauth") t = "Serve di nuovo l'accesso a Microsoft: tocca lo stato del salvataggio in basso a sinistra.";
-  else t = "To Do ha rifiutato la richiesta" + (e && e.status ? " (errore " + e.status + ")" : "") + ".";
-  if (!detail) return t + (c === "todo_consent" ? " Apri menu del tuo nome › Microsoft To Do… per i dettagli." : "");
+  if (c === "offline") t = _t("Sei offline: To Do si sincronizza quando torni in linea.");
+  else if (c === "todo_consent") t = _t("Microsoft non dà a Quaderno il permesso per To Do.");
+  else if (c === "reauth") t = _t("Serve di nuovo l'accesso a Microsoft: tocca lo stato del salvataggio in basso a sinistra.");
+  else t = _t("To Do ha rifiutato la richiesta") + (e && e.status ? " (errore " + e.status + ")" : "") + ".";
+  if (!detail) return t + (c === "todo_consent" ? _t(" Apri menu del tuo nome › Microsoft To Do… per i dettagli.") : "");
   const bits = [e && e.gcode, e && e.gmsg, e && e.url].filter(Boolean);
-  return t + (bits.length ? "\n\nRisposta di Microsoft: " + bits.join(" · ") : "") + "\n\nOra: " + fWhen.format(new Date());
+  return t + (bits.length ? _t("\n\nRisposta di Microsoft: ") + bits.join(" · ") : "") + _t("\n\nOra: ") + fWhen.format(new Date());
 }
 async function todoConnect() {
-  if (!Cloud.Auth.configured) { toast("Per sincronizzare con Microsoft To Do serve il codice dell'app Microsoft in config.js (vedi LEGGIMI)."); return; }
+  if (!Cloud.Auth.configured) { toast(_t("Per sincronizzare con Microsoft To Do serve il codice dell'app Microsoft in config.js (vedi LEGGIMI).")); return; }
   let lists;
-  try { toast("Leggo le liste di To Do…"); lists = await Cloud.Todo.lists(); $("#toast").hidden = true; }
+  try { toast(_t("Leggo le liste di To Do…")); lists = await Cloud.Todo.lists(); $("#toast").hidden = true; }
   catch (e) {
     if (e && e.code === "todo_consent") {
       const again = Cloud.TodoAuth.connected || Date.now() - (+lsGet("quaderno.todoAsked") || 0) < 15 * 60000;
       if (again) { TODO.err = e.code; TODO.errMsg = todoErr(e, true); }
-      const ok = await ask({ title: "Accesso a Microsoft To Do", text: (again ? "Microsoft non ha ancora dato a Quaderno l'accesso alle attività. Riproviamo mostrando la pagina del permesso.\n\n" + TODO.errMsg + "\n\n" : "")
-        + "Si apre la pagina di Microsoft: accedi con l'account dove usi To Do e accetta il permesso per le attività. Finito, torni qui e scegli le liste.", ok: "Continua" });
+      const ok = await ask({ title: _t("Accesso a Microsoft To Do"), text: (again ? _t("Microsoft non ha ancora dato a Quaderno l'accesso alle attività. Riproviamo mostrando la pagina del permesso.\n\n") + TODO.errMsg + "\n\n" : "")
+        + _t("Si apre la pagina di Microsoft: accedi con l'account dove usi To Do e accetta il permesso per le attività. Finito, torni qui e scegli le liste."), ok: _t("Continua") });
       if (!ok) return;
       flushEditor(); lsSet("quaderno.todoPending", "1"); lsSet("quaderno.todoAsked", String(Date.now()));
       Cloud.TodoAuth.signIn({ hint: ((Cloud.TodoAuth.account || Cloud.Auth.account) || {}).username || "", consent: again });
       return;
     }
     TODO.err = (e && e.code) || "todo_error"; TODO.errMsg = todoErr(e, true);
-    dialog({ title: "Microsoft To Do", text: "Non riesco a leggere le liste di To Do.\n\n" + TODO.errMsg, ok: "Chiudi", cancel: null });
+    dialog({ title: _t("Microsoft To Do"), text: _t("Non riesco a leggere le liste di To Do.\n\n") + TODO.errMsg, ok: _t("Chiudi"), cancel: null });
     return;
   }
   const usable = lists.filter((l) => l.kind !== "flaggedEmails");
-  if (!usable.length) { toast("Non trovo liste in Microsoft To Do."); return; }
+  if (!usable.length) { toast(_t("Non trovo liste in Microsoft To Do.")); return; }
   const cfg = TODO.cfg, main = usable.find((l) => l.kind === "defaultList") || usable[0];
   const cur = new Set(cfg.on && cfg.lists ? cfg.lists : [main.id]);
-  const fields = usable.map((l, i) => ({ name: "l" + i, label: l.name + (l.kind === "defaultList" ? " (lista principale)" : "") + (l.shared ? " · condivisa" : ""), type: "checkbox", value: cur.has(l.id) }));
-  fields.push({ name: "target", label: "Le attività nuove di Quaderno vanno nella lista", type: "select", value: cfg.target && usable.some((l) => l.id === cfg.target) ? cfg.target : main.id, options: usable.map((l) => ({ value: l.id, label: l.name })) });
-  const r = await dialog({ title: "Microsoft To Do", text: "Scegli le liste di To Do da sincronizzare con le Attività di Quaderno. Funziona nei due sensi: titolo, scadenza, fatta o da fare e sottoattività (in To Do si chiamano «passaggi»). Le attività aperte di Quaderno vanno nella lista scelta qui sotto.", fields, ok: TODO.on ? "Salva" : "Sincronizza" });
+  const fields = usable.map((l, i) => ({ name: "l" + i, label: l.name + (l.kind === "defaultList" ? _t(" (lista principale)") : "") + (l.shared ? _t(" · condivisa") : ""), type: "checkbox", value: cur.has(l.id) }));
+  fields.push({ name: "target", label: _t("Le attività nuove di Quaderno vanno nella lista"), type: "select", value: cfg.target && usable.some((l) => l.id === cfg.target) ? cfg.target : main.id, options: usable.map((l) => ({ value: l.id, label: l.name })) });
+  const r = await dialog({ title: _t("Microsoft To Do"), text: _t("Scegli le liste di To Do da sincronizzare con le Attività di Quaderno. Funziona nei due sensi: titolo, scadenza, fatta o da fare e sottoattività (in To Do si chiamano «passaggi»). Le attività aperte di Quaderno vanno nella lista scelta qui sotto."), fields, ok: TODO.on ? _t("Salva") : _t("Sincronizza") });
   if (!r) return;
   const sel = usable.filter((l, i) => r.values["l" + i]).map((l) => l.id);
   let target = r.values.target;
-  if (!sel.length) { toast("Scegli almeno una lista."); return; }
+  if (!sel.length) { toast(_t("Scegli almeno una lista.")); return; }
   if (!sel.includes(target)) sel.push(target);
   setPrefs({ todo: { on: true, lists: sel, target, names: Object.fromEntries(usable.map((l) => [l.id, l.name])) } });
-  toast("Sincronizzo con Microsoft To Do…");
+  toast(_t("Sincronizzo con Microsoft To Do…"));
   TODO.sync(true);
 }
 /* Turns the sync off on every device. Works even when this device was never connected to To Do.
@@ -1364,11 +1365,11 @@ async function todoConnect() {
 async function todoDisconnect() {
   const fromTodo = tasks().filter((t) => t.todo && /^ttd/.test(t.id)).length;
   const r = await dialog({
-    title: "Togliere la sincronizzazione con To Do?",
-    text: "Quaderno e Microsoft To Do non si aggiorneranno più tra loro, su tutti i dispositivi. In To Do non viene cancellato niente."
-      + (fromTodo ? `\n\nIn Quaderno ${fromTodo === 1 ? "c'è 1 attività arrivata da To Do: puoi tenerla o toglierla" : "ci sono " + fromTodo + " attività arrivate da To Do: puoi tenerle o toglierle"} da Quaderno.` : ""),
-    ok: fromTodo ? "Togli e tieni le attività" : "Togli la sincronizzazione", danger: true,
-    extra: fromTodo ? [{ label: "Togli e cancella da Quaderno quelle di To Do", value: "drop", danger: true }] : [],
+    title: _t("Togliere la sincronizzazione con To Do?"),
+    text: _t("Quaderno e Microsoft To Do non si aggiorneranno più tra loro, su tutti i dispositivi. In To Do non viene cancellato niente.")
+      + (fromTodo ? `${_t("\n\nIn Quaderno")} ${fromTodo === 1 ? _t("c'è 1 attività arrivata da To Do: puoi tenerla o toglierla") : _t("ci sono ") + fromTodo + _t(" attività arrivate da To Do: puoi tenerle o toglierle")} ${_t("da Quaderno.")}` : ""),
+    ok: fromTodo ? _t("Togli e tieni le attività") : _t("Togli la sincronizzazione"), danger: true,
+    extra: fromTodo ? [{ label: _t("Togli e cancella da Quaderno quelle di To Do"), value: "drop", danger: true }] : [],
   });
   if (!r) return;
   clearTimeout(TODO.timer);
@@ -1385,31 +1386,31 @@ async function todoDisconnect() {
   TODO.err = ""; TODO.errMsg = ""; TODO.last = 0;
   lsSet("quaderno.todoPending", ""); lsSet("quaderno.todoAsked", "");
   renderAll(true);
-  toast("Sincronizzazione con To Do tolta" + (dropped ? `: ${dropped === 1 ? "1 attività tolta" : dropped + " attività tolte"} da Quaderno` : ""));
+  toast(_t("Sincronizzazione con To Do tolta") + (dropped ? `: ${dropped === 1 ? _t("1 attività tolta") : dropped + _t(" attività tolte")} ${_t("da Quaderno")}` : ""));
 }
 function todoMenu(anchor) {
   // Sync turned on (maybe on another device) but not connected here: offer to connect or to turn it off.
   if (!TODO.on && TODO.cfg.on) {
     openMenu(anchor, [
-      { head: "Microsoft To Do: attivo, ma non collegato su questo dispositivo" },
-      { label: "Collega To Do su questo dispositivo…", icon: "i-task", action: todoConnect },
-      TODO.errMsg && { label: "Dettagli dell'ultimo errore…", icon: "i-info", action: () => dialog({ title: "Microsoft To Do: ultimo errore", text: TODO.errMsg, ok: "Chiudi", cancel: null }) },
+      { head: _t("Microsoft To Do: attivo, ma non collegato su questo dispositivo") },
+      { label: _t("Collega To Do su questo dispositivo…"), icon: "i-task", action: todoConnect },
+      TODO.errMsg && { label: _t("Dettagli dell'ultimo errore…"), icon: "i-info", action: () => dialog({ title: _t("Microsoft To Do: ultimo errore"), text: TODO.errMsg, ok: _t("Chiudi"), cancel: null }) },
       "-",
-      { label: "Togli la sincronizzazione con To Do…", icon: "i-trash", danger: true, action: todoDisconnect },
+      { label: _t("Togli la sincronizzazione con To Do…"), icon: "i-trash", danger: true, action: todoDisconnect },
     ]);
     return;
   }
   if (!TODO.on) { todoConnect(); return; }
-  const st = TODO.busy ? "sincronizzo…" : TODO.err ? "ultimo tentativo non riuscito" : TODO.last ? "aggiornato " + relDate(TODO.last) : "collegato";
+  const st = TODO.busy ? _t("sincronizzo…") : TODO.err ? _t("ultimo tentativo non riuscito") : TODO.last ? _t("aggiornato ") + relDate(TODO.last) : _t("collegato");
   const names = TODO.cfg.names || {};
   openMenu(anchor, [
-    { head: "Microsoft To Do: " + st + ((Cloud.TodoAuth.account || {}).username ? " · " + Cloud.TodoAuth.account.username : "") },
-    { head: "Liste: " + (TODO.cfg.lists || []).map((l) => names[l] || "lista").join(", ") },
-    { label: "Sincronizza ora", icon: "i-refresh", action: () => TODO.sync(true) },
-    { label: "Scegli le liste…", icon: "i-task", action: todoConnect },
-    TODO.errMsg && { label: "Dettagli dell'ultimo errore…", icon: "i-info", action: () => dialog({ title: "Microsoft To Do: ultimo errore", text: TODO.errMsg, ok: "Chiudi", cancel: null }) },
+    { head: _t("Microsoft To Do: ") + st + ((Cloud.TodoAuth.account || {}).username ? " · " + Cloud.TodoAuth.account.username : "") },
+    { head: _t("Liste: ") + (TODO.cfg.lists || []).map((l) => names[l] || _t("lista")).join(", ") },
+    { label: _t("Sincronizza ora"), icon: "i-refresh", action: () => TODO.sync(true) },
+    { label: _t("Scegli le liste…"), icon: "i-task", action: todoConnect },
+    TODO.errMsg && { label: _t("Dettagli dell'ultimo errore…"), icon: "i-info", action: () => dialog({ title: _t("Microsoft To Do: ultimo errore"), text: TODO.errMsg, ok: _t("Chiudi"), cancel: null }) },
     "-",
-    { label: "Togli la sincronizzazione con To Do…", icon: "i-trash", danger: true, action: todoDisconnect },
+    { label: _t("Togli la sincronizzazione con To Do…"), icon: "i-trash", danger: true, action: todoDisconnect },
   ]);
 }
 /* Every change to a task wakes the sync; deleting a synced task remembers to delete it in To Do as well. */
@@ -1429,26 +1430,26 @@ addEventListener("online", () => TODO.soon(1500));
 function addEvent({ title, date, time = "", noteId = "" }) {
   if (S.readOnly || !title || !date) return;
   const now = Date.now();
-  Store.put(newId("e"), { kind: "event", title: title.slice(0, 300), date, time, noteId, createdAt: now, updatedAt: now });
+  Store.put(newId(_t("e")), { kind: "event", title: title.slice(0, 300), date, time, noteId, createdAt: now, updatedAt: now });
   renderAll(true);
 }
 async function newEvent(date = todayStr(), noteId = "") {
   if (S.readOnly) return;
-  const r = await dialog({ title: "Nuovo evento", fields: [{ name: "title", label: "Titolo", value: "" }, { name: "date", label: "Giorno", type: "date", value: date }, { name: "time", label: "Ora (facoltativa)", type: "time", value: "" }, { name: "noteId", label: "Nota collegata", type: "select", value: noteId, options: noteOptions() }], ok: "Aggiungi" });
+  const r = await dialog({ title: _t("Nuovo evento"), fields: [{ name: "title", label: _t("Titolo"), value: "" }, { name: "date", label: _t("Giorno"), type: "date", value: date }, { name: "time", label: _t("Ora (facoltativa)"), type: "time", value: "" }, { name: "noteId", label: _t("Nota collegata"), type: "select", value: noteId, options: noteOptions() }], ok: _t("Aggiungi") });
   if (!r) return;
   const v = r.values;
-  if (!v.title.trim() || !v.date) { toast("Servono titolo e giorno."); return; }
+  if (!v.title.trim() || !v.date) { toast(_t("Servono titolo e giorno.")); return; }
   addEvent({ title: v.title.trim(), date: v.date, time: v.time, noteId: v.noteId });
-  toast("Evento aggiunto al calendario");
+  toast(_t("Evento aggiunto al calendario"));
 }
 async function editEvent(id) {
   const e = S.items.get(id);
   if (!e) return;
-  if (S.readOnly) { toast("Sola lettura: non puoi modificare gli eventi."); return; }
+  if (S.readOnly) { toast(_t("Sola lettura: non puoi modificare gli eventi.")); return; }
   const linked = e.noteId && S.items.get(e.noteId);
-  const r = await dialog({ title: "Evento", fields: [{ name: "title", label: "Titolo", value: e.title }, { name: "date", label: "Giorno", type: "date", value: e.date }, { name: "time", label: "Ora (facoltativa)", type: "time", value: e.time || "" }, { name: "noteId", label: "Nota collegata", type: "select", value: linked ? e.noteId : "", options: noteOptions() }], ok: "Salva", extra: [{ label: "Elimina", value: "del", danger: true }, ...(linked ? [{ label: "Apri nota", value: "open" }] : [])] });
+  const r = await dialog({ title: _t("Evento"), fields: [{ name: "title", label: _t("Titolo"), value: e.title }, { name: "date", label: _t("Giorno"), type: "date", value: e.date }, { name: "time", label: _t("Ora (facoltativa)"), type: "time", value: e.time || "" }, { name: "noteId", label: _t("Nota collegata"), type: "select", value: linked ? e.noteId : "", options: noteOptions() }], ok: _t("Salva"), extra: [{ label: _t("Elimina"), value: "del", danger: true }, ...(linked ? [{ label: _t("Apri nota"), value: "open" }] : [])] });
   if (!r) return;
-  if (r.action === "del") { Store.remove(id); renderAll(true); toast("Evento eliminato"); return; }
+  if (r.action === "del") { Store.remove(id); renderAll(true); toast(_t("Evento eliminato")); return; }
   if (r.action === "open") { goNote(e.noteId); return; }
   const v = r.values;
   Store.put(id, { ...e, title: v.title.trim() || e.title, date: v.date || e.date, time: v.time, noteId: v.noteId, updatedAt: Date.now() });
@@ -1458,7 +1459,7 @@ function agenda(from, days) {
   const to = addDays(from, days), out = [];
   events().forEach((e) => { if (e.date >= from && e.date < to) out.push({ k: "ev", id: e.id, date: e.date, time: e.time || "", title: e.title }); });
   tasks().forEach((t) => { if (t.due && !t.done && t.due >= from && t.due < to) out.push({ k: "task", id: t.id, date: t.due, time: "", title: t.title }); });
-  activeReminders().forEach((n) => { const d = new Date(n.reminder), k = ymd(d); if (k >= from && k < to) out.push({ k: "rem", id: n.id, date: k, time: hm(d), title: n.title || "Senza titolo" }); });
+  activeReminders().forEach((n) => { const d = new Date(n.reminder), k = ymd(d); if (k >= from && k < to) out.push({ k: "rem", id: n.id, date: k, time: hm(d), title: n.title || _t("Senza titolo") }); });
   extCal(from, to).forEach((e) => out.push({ k: "ol", id: e.id, date: e.date < from ? from : e.date, time: e.allDay ? "" : e.time, title: e.title }));
   return out.sort((a, b) => (a.date + (a.time || "~")).localeCompare(b.date + (b.time || "~")));
 }
@@ -1468,7 +1469,7 @@ function noteChecklists() {
     if (!/data-type="checklist"/.test(n.html || "")) continue;
     const t = document.createElement("template"); t.innerHTML = n.html;
     const items = $$('ul[data-type="checklist"] > li', t.content).map((li, i) => ({ i, text: li.textContent.trim(), done: li.dataset.checked === "true" })).filter((x) => x.text);
-    if (items.length) out.push({ id: n.id, title: n.title || "Senza titolo", items });
+    if (items.length) out.push({ id: n.id, title: n.title || _t("Senza titolo"), items });
     if (out.length >= 40) break;
   }
   return out;
@@ -1488,12 +1489,12 @@ function toggleChecklistItem(id, idx) {
 
 /* ---------- reminders ---------- */
 /* ---------- recurring reminders: n.reminderRepeat = { u: "d"|"w"|"m"|"y", n: every how many, from: first time } ---------- */
-const REP_UNITS = { d: ["giorno", "giorni"], w: ["settimana", "settimane"], m: ["mese", "mesi"], y: ["anno", "anni"] };
+const REP_UNITS = { d: [_t("giorno"), _t("giorni")], w: [_t("settimana"), _t("settimane")], m: [_t("mese"), _t("mesi")], y: [_t("anno"), _t("anni")] };
 const repOk = (r) => !!(r && REP_UNITS[r.u] && r.n >= 1 && r.n <= 999 && r.from > 0);
 function repLabel(r) {
   if (!repOk(r)) return "";
-  if (r.n === 1) return { d: "ogni giorno", w: "ogni settimana", m: "ogni mese", y: "ogni anno" }[r.u];
-  return "ogni " + r.n + " " + REP_UNITS[r.u][1];
+  if (r.n === 1) return { d: _t("ogni giorno"), w: _t("ogni settimana"), m: _t("ogni mese"), y: _t("ogni anno") }[r.u];
+  return _t("ogni ") + r.n + " " + REP_UNITS[r.u][1];
 }
 const remText = (n) => remLabel(n.reminder) + (repOk(n.reminderRepeat) ? " ↻ " + repLabel(n.reminderRepeat) : "");
 /* The k-th repetition after the first time; months and years keep the same day, or the last day of a shorter month. */
@@ -1521,12 +1522,12 @@ async function setReminder(id) {
   const cr = repOk(n.reminderRepeat) ? n.reminderRepeat : null;
   const preset = !cr ? "" : cr.n === 1 ? "1" + cr.u : "free";
   const p = dialog({
-    title: "Promemoria", text: "Quando vuoi che Quaderno ti ricordi questa nota? L'avviso compare qui nell'app, e la nota resta nella sezione Promemoria finché non la segni come fatta. Un promemoria periodico, quando arriva, si sposta da solo alla volta successiva.",
-    fields: [{ name: "d", label: "Giorno", type: "date", value: ymd(d) }, { name: "t", label: "Ora", type: "time", value: hm(d) },
-      { name: "rep", label: "Ripeti", type: "select", value: preset, options: [{ value: "", label: "Una volta sola" }, { value: "1d", label: "Ogni giorno" }, { value: "1w", label: "Ogni settimana" }, { value: "1m", label: "Ogni mese" }, { value: "1y", label: "Ogni anno" }, { value: "free", label: "Libero: scegli ogni quanto…" }] },
-      { name: "every", label: "Ogni", type: "number", value: cr && cr.n > 1 ? cr.n : 2 },
-      { name: "unit", label: "Unità", type: "select", value: cr ? cr.u : "d", options: [{ value: "d", label: "giorni" }, { value: "w", label: "settimane" }, { value: "m", label: "mesi" }, { value: "y", label: "anni" }] }],
-    ok: "Imposta", extra: n.reminder ? [{ label: "Rimuovi", value: "del", danger: true }] : [],
+    title: _t("Promemoria"), text: _t("Quando vuoi che Quaderno ti ricordi questa nota? L'avviso compare qui nell'app, e la nota resta nella sezione Promemoria finché non la segni come fatta. Un promemoria periodico, quando arriva, si sposta da solo alla volta successiva."),
+    fields: [{ name: "d", label: _t("Giorno"), type: "date", value: ymd(d) }, { name: "t", label: _t("Ora"), type: "time", value: hm(d) },
+      { name: "rep", label: _t("Ripeti"), type: "select", value: preset, options: [{ value: "", label: _t("Una volta sola") }, { value: "1d", label: _t("Ogni giorno") }, { value: "1w", label: _t("Ogni settimana") }, { value: "1m", label: _t("Ogni mese") }, { value: "1y", label: _t("Ogni anno") }, { value: "free", label: _t("Libero: scegli ogni quanto…") }] },
+      { name: "every", label: _t("Ogni"), type: "number", value: cr && cr.n > 1 ? cr.n : 2 },
+      { name: "unit", label: _t("Unità"), type: "select", value: cr ? cr.u : "d", options: [{ value: "d", label: _t("giorni") }, { value: "w", label: _t("settimane") }, { value: "m", label: _t("mesi") }, { value: "y", label: _t("anni") }] }],
+    ok: _t("Imposta"), extra: n.reminder ? [{ label: _t("Rimuovi"), value: "del", danger: true }] : [],
   });
   // "Ogni" and "Unità" only show for the free choice.
   const free = () => { const on = $("#mf2").value === "free"; ["#mf3", "#mf4"].forEach((s) => ($(s).closest("label").style.display = on ? "" : "none")); };
@@ -1534,22 +1535,22 @@ async function setReminder(id) {
   $("#mf2").addEventListener("change", free); free();
   const r = await p;
   if (!r) return;
-  if (r.action === "del") { patchNote(id, { reminder: null, reminderDone: false, reminderRepeat: null }, false); toast("Promemoria rimosso"); return; }
+  if (r.action === "del") { patchNote(id, { reminder: null, reminderDone: false, reminderRepeat: null }, false); toast(_t("Promemoria rimosso")); return; }
   const [y, m, dd] = (r.values.d || "").split("-").map(Number), [hh, mm] = (r.values.t || "09:00").split(":").map(Number);
   const ts = y ? new Date(y, m - 1, dd, hh || 0, mm || 0).getTime() : 0;
-  if (!ts) { toast("Scegli un giorno per il promemoria."); return; }
+  if (!ts) { toast(_t("Scegli un giorno per il promemoria.")); return; }
   let repeat = null;
   const v = r.values.rep;
   if (v === "free") {
     const every = Math.round(+r.values.every);
-    if (!(every >= 1 && every <= 999)) { toast("Scrivi ogni quanto ripetere: un numero da 1 a 999."); return; }
+    if (!(every >= 1 && every <= 999)) { toast(_t("Scrivi ogni quanto ripetere: un numero da 1 a 999.")); return; }
     repeat = { u: REP_UNITS[r.values.unit] ? r.values.unit : "d", n: every, from: ts };
   } else if (v) repeat = { u: v.slice(1), n: 1, from: ts };
   let when = ts;
   if (repeat && when <= Date.now()) when = repNext(repeat, Date.now());
   notified.delete(id);
   patchNote(id, { reminder: when, reminderDone: false, reminderRepeat: repeat }, false);
-  toast("Promemoria impostato: " + fWhen.format(new Date(when)) + (repeat ? ", poi " + repLabel(repeat) : ""));
+  toast(_t("Promemoria impostato: ") + fWhen.format(new Date(when)) + (repeat ? _t(", poi ") + repLabel(repeat) : ""));
   if ("Notification" in window && Notification.permission === "default") setTimeout(askNotify, 1200);
 }
 function toggleReminderDone(id) {
@@ -1558,10 +1559,10 @@ function toggleReminderDone(id) {
   // A recurring reminder never ends by itself: "Fatto" moves it to the next time.
   if (!n.reminderDone && repOk(n.reminderRepeat)) {
     const next = repNext(n.reminderRepeat, Math.max(Date.now(), n.reminder || 0));
-    if (next) { notified.delete(id); patchNote(id, { reminder: next, reminderDone: false }, false); toast("Fatto. Prossimo promemoria: " + fWhen.format(new Date(next))); return; }
+    if (next) { notified.delete(id); patchNote(id, { reminder: next, reminderDone: false }, false); toast(_t("Fatto. Prossimo promemoria: ") + fWhen.format(new Date(next))); return; }
   }
   patchNote(id, { reminderDone: !n.reminderDone }, false);
-  toast(n.reminderDone ? "Promemoria riattivato" : "Promemoria segnato come fatto");
+  toast(n.reminderDone ? _t("Promemoria riattivato") : _t("Promemoria segnato come fatto"));
 }
 const notified = new Set();
 function checkReminders() {
@@ -1569,9 +1570,9 @@ function checkReminders() {
   const due = activeReminders().filter((n) => n.reminder <= Date.now() && !notified.has(n.id));
   due.forEach((n) => notified.add(n.id));
   if (!due.length) return;
-  toast("🔔 Promemoria: " + due.map((n) => n.title || "Senza titolo").join(", "));
+  toast(_t("🔔 Promemoria: ") + due.map((n) => n.title || _t("Senza titolo")).join(", "));
   if (due.some((n) => Date.now() - n.reminder < 6 * 3600000)) playRingtone(curRingtone(), 2);
-  due.filter((n) => Date.now() - n.reminder < 6 * 3600000).forEach((n) => notify("🔔 " + (n.title || "Promemoria"), "Promemoria di Quaderno · " + remText(n), n.id));
+  due.filter((n) => Date.now() - n.reminder < 6 * 3600000).forEach((n) => notify("🔔 " + (n.title || _t("Promemoria")), _t("Promemoria di Quaderno · ") + remText(n), n.id));
   // Recurring reminders move on to their next time as soon as they have rung (every device computes the same time).
   if (!S.readOnly) due.filter((n) => repOk(n.reminderRepeat)).forEach((n) => {
     const next = repNext(n.reminderRepeat, Date.now());
@@ -1584,7 +1585,7 @@ function checkReminders() {
 /* ---------- notebooks, stacks, tags, spaces ---------- */
 async function addNotebook() {
   if (S.readOnly) return;
-  const name = await ask({ title: "Nuovo taccuino", input: "", ok: "Crea" });
+  const name = await ask({ title: _t("Nuovo taccuino"), input: "", ok: _t("Crea") });
   if (!name) return;
   const id = newId("b");
   Store.put(id, { kind: "notebook", name: name.slice(0, 80), createdAt: Date.now() });
@@ -1593,27 +1594,27 @@ async function addNotebook() {
 async function renameNotebook(id) {
   const nb = S.items.get(id);
   if (!nb) return;
-  const name = await ask({ title: nb.kind === "space" ? "Rinomina spazio" : "Rinomina taccuino", input: nb.name || "", ok: "Rinomina" });
+  const name = await ask({ title: nb.kind === "space" ? _t("Rinomina spazio") : _t("Rinomina taccuino"), input: nb.name || "", ok: _t("Rinomina") });
   if (name) { Store.put(id, { ...nb, name: name.slice(0, 80) }); renderAll(); }
 }
 async function setStack(id) {
   const nb = S.items.get(id);
   if (!nb) return;
   const stacks = [...new Set(notebooks().map((n) => n.stack).filter(Boolean))];
-  const name = await ask({ title: "Pila del taccuino", text: "Le pile raggruppano più taccuini sotto lo stesso nome." + (stacks.length ? " Pile esistenti: " + stacks.join(", ") + "." : "") + " Lascia vuoto per togliere il taccuino dalla pila.", input: nb.stack || "", ok: "Salva" });
+  const name = await ask({ title: _t("Pila del taccuino"), text: _t("Le pile raggruppano più taccuini sotto lo stesso nome.") + (stacks.length ? _t(" Pile esistenti: ") + stacks.join(", ") + "." : "") + _t(" Lascia vuoto per togliere il taccuino dalla pila."), input: nb.stack || "", ok: _t("Salva") });
   if (name === null) return;
   Store.put(id, { ...nb, stack: name.slice(0, 60) });
   renderAll();
 }
 async function renameStack(st) {
-  const name = await ask({ title: "Rinomina pila", input: st, ok: "Rinomina" });
+  const name = await ask({ title: _t("Rinomina pila"), input: st, ok: _t("Rinomina") });
   if (!name || name === st) return;
   notebooks().filter((n) => n.stack === st).forEach((n) => Store.put(n.id, { ...S.items.get(n.id), stack: name.slice(0, 60) }));
   renderAll();
 }
 function dissolveStack(st) {
   notebooks().filter((n) => n.stack === st).forEach((n) => Store.put(n.id, { ...S.items.get(n.id), stack: "" }));
-  renderAll(); toast("Pila sciolta: i taccuini restano");
+  renderAll(); toast(_t("Pila sciolta: i taccuini restano"));
 }
 function dropShortcut(t, id) { const cur = P().shortcuts || []; if (cur.some((s) => s.t === t && s.id === id)) setPrefs({ shortcuts: cur.filter((s) => !(s.t === t && s.id === id)) }); }
 async function deleteNotebook(id) {
@@ -1621,25 +1622,25 @@ async function deleteNotebook(id) {
   if (!nb) return;
   const isSpace = nb.kind === "space";
   const inNb = notes().filter((n) => (isSpace ? n.spaceId === id : n.notebookId === id && !n.spaceId) && !n.trashed);
-  const ok = await ask({ title: `Eliminare “${nb.name || "Senza nome"}”?`, text: (inNb.length ? `${inNb.length === 1 ? "La sua nota andrà" : "Le sue " + inNb.length + " note andranno"} nel cestino, da cui potrai ancora recuperarle.` : (isSpace ? "Lo spazio è vuoto." : "Il taccuino è vuoto.")) + (isSpace ? " Lo spazio sparirà per tutte le persone che lo usano." : ""), ok: isSpace ? "Elimina spazio" : "Elimina taccuino", danger: true });
+  const ok = await ask({ title: `${_t("Eliminare “")}${nb.name || _t("Senza nome")}”?`, text: (inNb.length ? `${inNb.length === 1 ? _t("La sua nota andrà") : _t("Le sue ") + inNb.length + _t(" note andranno")} ${_t("nel cestino, da cui potrai ancora recuperarle.")}` : (isSpace ? _t("Lo spazio è vuoto.") : _t("Il taccuino è vuoto."))) + (isSpace ? _t(" Lo spazio sparirà per tutte le persone che lo usano.") : ""), ok: isSpace ? _t("Elimina spazio") : _t("Elimina taccuino"), danger: true });
   if (!ok) return;
   flushEditor();
   inNb.forEach((n) => Store.put(n.id, { ...S.items.get(n.id), trashed: true, trashedAt: Date.now() }));
   Store.remove(id);
   dropShortcut(isSpace ? "space" : "notebook", id);
   if ((S.filter.type === "notebook" || S.filter.type === "space") && S.filter.id === id) setFilter({ type: "all" }); else renderAll();
-  toast(isSpace ? "Spazio eliminato" : "Taccuino eliminato");
+  toast(isSpace ? _t("Spazio eliminato") : _t("Taccuino eliminato"));
 }
 async function addSpace() {
   if (S.readOnly || !sharedOn()) return;
-  const name = await ask({ title: "Nuovo spazio", text: "Uno spazio è un taccuino condiviso: le sue note sono visibili a tutte le persone con cui condividi Quaderno (menu Condividi in alto).", input: "", ok: "Crea spazio" });
+  const name = await ask({ title: _t("Nuovo spazio"), text: _t("Uno spazio è un taccuino condiviso: le sue note sono visibili a tutte le persone con cui condividi Quaderno (menu Condividi in alto)."), input: "", ok: _t("Crea spazio") });
   if (!name) return;
   const id = newId("s");
   Store.put(id, { kind: "space", name: name.slice(0, 80), createdBy: S.me, createdAt: Date.now() });
   setFilter({ type: "space", id });
 }
 async function renameTag(old) {
-  const name = await ask({ title: "Rinomina tag", input: old, ok: "Rinomina" });
+  const name = await ask({ title: _t("Rinomina tag"), input: old, ok: _t("Rinomina") });
   const t = name && name.replace(/^#/, "").replace(/,/g, " ").trim().slice(0, 40);
   if (!t || t === old) return;
   flushEditor();
@@ -1650,17 +1651,17 @@ async function renameTag(old) {
   const sc = P().shortcuts || [];
   if (sc.some((s) => s.t === "tag" && s.id === old)) setPrefs({ shortcuts: sc.map((s) => (s.t === "tag" && s.id === old ? { t: "tag", id: t } : s)) });
   if (S.filter.type === "tag" && S.filter.tag === old) S.filter = { type: "tag", tag: t };
-  renderAll(); toast("Tag rinominato");
+  renderAll(); toast(_t("Tag rinominato"));
 }
 async function deleteTag(t) {
   const ns = notes().filter((n) => (n.tags || []).includes(t));
-  const ok = await ask({ title: `Eliminare il tag “${t}”?`, text: `Verrà tolto da ${ns.length === 1 ? "1 nota" : ns.length + " note"}. Le note restano.`, ok: "Elimina tag", danger: true });
+  const ok = await ask({ title: `${_t("Eliminare il tag “")}${t}”?`, text: `${_t("Verrà tolto da")} ${ns.length === 1 ? _t("1 nota") : ns.length + _t(" note")}${_t(". Le note restano.")}`, ok: _t("Elimina tag"), danger: true });
   if (!ok) return;
   flushEditor();
   ns.forEach((n) => { const cur = S.items.get(n.id); Store.put(n.id, { ...cur, tags: (cur.tags || []).filter((x) => x !== t) }); });
   dropShortcut("tag", t);
   if (S.filter.type === "tag" && S.filter.tag === t) setFilter({ type: "tags" }); else renderAll();
-  toast("Tag eliminato");
+  toast(_t("Tag eliminato"));
 }
 
 function notebookMenu(id) {
@@ -1670,68 +1671,68 @@ function notebookMenu(id) {
   const go = { type: t, id };
   const ro = S.readOnly;
   return [
-    { head: nb.name || "Senza nome" },
-    { label: "Apri", icon: isSpace ? "i-space" : "i-book", action: () => setFilter(go) },
-    { label: "Nuova nota qui", icon: "i-plus", disabled: ro, action: () => { S.filter = go; newNote(); } },
+    { head: nb.name || _t("Senza nome") },
+    { label: _t("Apri"), icon: isSpace ? "i-space" : "i-book", action: () => setFilter(go) },
+    { label: _t("Nuova nota qui"), icon: "i-plus", disabled: ro, action: () => { S.filter = go; newNote(); } },
     "-",
-    { label: isShortcut(t, id) ? "Togli dalle scorciatoie" : "Aggiungi alle scorciatoie", icon: "i-star", disabled: ro, action: () => toggleShortcut(t, id) },
-    !isSpace && { label: nb.stack ? "Cambia pila…" : "Aggiungi a una pila…", icon: "i-stack", disabled: ro, action: () => setStack(id) },
-    { label: "Rinomina…", icon: "i-edit", disabled: ro, action: () => renameNotebook(id) },
+    { label: isShortcut(t, id) ? _t("Togli dalle scorciatoie") : _t("Aggiungi alle scorciatoie"), icon: "i-star", disabled: ro, action: () => toggleShortcut(t, id) },
+    !isSpace && { label: nb.stack ? _t("Cambia pila…") : _t("Aggiungi a una pila…"), icon: "i-stack", disabled: ro, action: () => setStack(id) },
+    { label: _t("Rinomina…"), icon: "i-edit", disabled: ro, action: () => renameNotebook(id) },
     "-",
-    { label: isSpace ? "Elimina spazio…" : "Elimina taccuino…", icon: "i-trash", danger: true, disabled: ro, action: () => deleteNotebook(id) },
+    { label: isSpace ? _t("Elimina spazio…") : _t("Elimina taccuino…"), icon: "i-trash", danger: true, disabled: ro, action: () => deleteNotebook(id) },
   ];
 }
 function tagMenu(t) {
   const ro = S.readOnly;
   return [
     { head: "#" + t },
-    { label: "Mostra le note", icon: "i-tag", action: () => setFilter({ type: "tag", tag: t }) },
-    { label: isShortcut("tag", t) ? "Togli dalle scorciatoie" : "Aggiungi alle scorciatoie", icon: "i-star", disabled: ro, action: () => toggleShortcut("tag", t) },
-    { label: "Rinomina…", icon: "i-edit", disabled: ro, action: () => renameTag(t) },
+    { label: _t("Mostra le note"), icon: "i-tag", action: () => setFilter({ type: "tag", tag: t }) },
+    { label: isShortcut("tag", t) ? _t("Togli dalle scorciatoie") : _t("Aggiungi alle scorciatoie"), icon: "i-star", disabled: ro, action: () => toggleShortcut("tag", t) },
+    { label: _t("Rinomina…"), icon: "i-edit", disabled: ro, action: () => renameTag(t) },
     "-",
-    { label: "Elimina tag…", icon: "i-trash", danger: true, disabled: ro, action: () => deleteTag(t) },
+    { label: _t("Elimina tag…"), icon: "i-trash", danger: true, disabled: ro, action: () => deleteTag(t) },
   ];
 }
 function stackMenu(st) {
   const ro = S.readOnly;
-  return [{ head: "Pila: " + st }, { label: "Vedi i taccuini", icon: "i-book", action: () => setFilter({ type: "notebooks" }) }, { label: "Rinomina pila…", icon: "i-edit", disabled: ro, action: () => renameStack(st) }, { label: "Sciogli pila", icon: "i-stack", disabled: ro, action: () => dissolveStack(st) }];
+  return [{ head: _t("Pila: ") + st }, { label: _t("Vedi i taccuini"), icon: "i-book", action: () => setFilter({ type: "notebooks" }) }, { label: _t("Rinomina pila…"), icon: "i-edit", disabled: ro, action: () => renameStack(st) }, { label: _t("Sciogli pila"), icon: "i-stack", disabled: ro, action: () => dissolveStack(st) }];
 }
 function sectionMenu(key) {
-  return [{ head: SEC[key].label }, { label: "Apri", icon: SEC[key].icon, action: () => setFilter(goFilter(key)) }, { label: "Nascondi dal menu", icon: "i-hide", disabled: S.readOnly, action: () => hideSection(key) }, { label: "Personalizza menu…", icon: "i-gear", disabled: S.readOnly, action: customizeMenu }];
+  return [{ head: SEC[key].label }, { label: _t("Apri"), icon: SEC[key].icon, action: () => setFilter(goFilter(key)) }, { label: _t("Nascondi dal menu"), icon: "i-hide", disabled: S.readOnly, action: () => hideSection(key) }, { label: _t("Personalizza menu…"), icon: "i-gear", disabled: S.readOnly, action: customizeMenu }];
 }
 function hideSection(key) {
   setPrefs({ hidden: [...new Set([...(P().hidden || []), key])] });
   renderAll();
-  toast(`“${SEC[key].label}” nascosto.` + (P().showMore !== false ? " Lo ritrovi in Altro." : " Puoi rimetterlo da Personalizza menu."));
+  toast(`“${SEC[key].label}${_t("” nascosto.")}` + (P().showMore !== false ? _t(" Lo ritrovi in Altro.") : _t(" Puoi rimetterlo da Personalizza menu.")));
 }
 async function customizeMenu() {
   if (S.readOnly) return;
   const hidden = new Set(P().hidden || []);
   const fields = SECTIONS.filter((s) => !s.quick && (!s.cloud || sharedOn())).map((s) => ({ name: s.key, label: s.label, type: "checkbox", value: !hidden.has(s.key) }));
-  fields.push({ name: "_more", label: "Mostra «Altro» con le voci nascoste", type: "checkbox", value: P().showMore !== false });
-  const r = await dialog({ title: "Personalizza il menu", text: "Scegli quali voci mostrare nel menu a sinistra. Puoi anche fare clic destro su una voce per nasconderla.", fields, ok: "Salva" });
+  fields.push({ name: "_more", label: _t("Mostra «Altro» con le voci nascoste"), type: "checkbox", value: P().showMore !== false });
+  const r = await dialog({ title: _t("Personalizza il menu"), text: _t("Scegli quali voci mostrare nel menu a sinistra. Puoi anche fare clic destro su una voce per nasconderla."), fields, ok: _t("Salva") });
   if (!r) return;
   setPrefs({ hidden: SECTIONS.filter((s) => !s.quick && r.values[s.key] === false).map((s) => s.key), showMore: !!r.values._more });
   renderAll();
 }
 function openMoreMenu(anchor) {
   const hidden = (P().hidden || []).filter((k) => SEC[k] && (!SEC[k].cloud || sharedOn()));
-  openMenu(anchor, [...hidden.map((k) => ({ label: SEC[k].label, icon: SEC[k].icon, action: () => setFilter(goFilter(k)) })), "-", { label: "Personalizza menu…", icon: "i-gear", disabled: S.readOnly, action: customizeMenu }]);
+  openMenu(anchor, [...hidden.map((k) => ({ label: SEC[k].label, icon: SEC[k].icon, action: () => setFilter(goFilter(k)) })), "-", { label: _t("Personalizza menu…"), icon: "i-gear", disabled: S.readOnly, action: customizeMenu }]);
 }
 function newMenu(anchor) {
   const ro = S.readOnly;
   openMenu(anchor, [
-    { label: "Nota", icon: "i-notes", k: "Alt+N", disabled: ro, action: () => newNote() },
-    { label: "Nota a mano (schizzo)…", icon: "i-pen", k: "pennino o dito", disabled: ro || !Store.assets, action: () => openSketch() },
-    { label: "Nota vocale…", icon: "i-mic", disabled: ro || !Store.assets, action: () => recordVoice("new") },
-    { label: "Nota da modello…", icon: "i-tpl", disabled: ro, action: () => newFromTemplate() },
-    { label: "Attività…", icon: "i-task", disabled: ro, action: () => newTaskDialog() },
-    { label: "Evento…", icon: "i-cal", disabled: ro, action: () => newEvent() },
+    { label: _t("Nota"), icon: "i-notes", k: _t("Alt+N"), disabled: ro, action: () => newNote() },
+    { label: _t("Nota a mano (schizzo)…"), icon: "i-pen", k: _t("pennino o dito"), disabled: ro || !Store.assets, action: () => openSketch() },
+    { label: _t("Nota vocale…"), icon: "i-mic", disabled: ro || !Store.assets, action: () => recordVoice("new") },
+    { label: _t("Nota da modello…"), icon: "i-tpl", disabled: ro, action: () => newFromTemplate() },
+    { label: _t("Attività…"), icon: "i-task", disabled: ro, action: () => newTaskDialog() },
+    { label: _t("Evento…"), icon: "i-cal", disabled: ro, action: () => newEvent() },
     "-",
-    { label: "Taccuino…", icon: "i-book", disabled: ro, action: addNotebook },
-    sharedOn() && { label: "Spazio condiviso…", icon: "i-space", disabled: ro, action: addSpace },
+    { label: _t("Taccuino…"), icon: "i-book", disabled: ro, action: addNotebook },
+    sharedOn() && { label: _t("Spazio condiviso…"), icon: "i-space", disabled: ro, action: addSpace },
     "-",
-    { label: "Carica file…", icon: "i-clip", disabled: ro || !Store.assets, action: () => $("#fileNew").click() },
+    { label: _t("Carica file…"), icon: "i-clip", disabled: ro || !Store.assets, action: () => $("#fileNew").click() },
   ]);
 }
 function acctMenu(anchor) {
@@ -1739,82 +1740,82 @@ function acctMenu(anchor) {
   const cloud = Store.mode === "cloud", acc = Cloud.Auth.account || {};
   Cloud.GAuth.preload();
   openMenu(anchor, [
-    { head: cloud ? (acc.username || S.myName || "Il tuo account Microsoft") : "Solo su questo dispositivo" },
-    cloud && { label: "Sincronizza ora", icon: "i-cloud", k: Store.lastSync ? relDate(Store.lastSync) : "", action: () => { Store.needAuth = false; Store.sync(); } },
-    cloud && { label: "Apri la cartella in OneDrive", icon: "i-book", action: openDriveFolder },
-    Cloud.Auth.configured && { label: "Calendario Outlook…", icon: "i-cal", k: calLinked() ? "collegato" : "scollegato", action: calendarAccount },
-    { label: "Google: Calendar e Drive…", icon: "i-cal", k: GG.on ? "collegato" : Cloud.GAuth.configured ? "scollegato" : "da configurare", action: googleAccount },
-    Cloud.Auth.configured && { label: "Microsoft To Do…", icon: "i-task", k: TODO.on ? (TODO.err ? "errore" : "collegato") : TODO.cfg.on ? "da collegare qui" : "scollegato", action: () => todoMenu(anchor) },
-    !cloud && { label: "Collega OneDrive…", icon: "i-cloud", action: connectOneDrive },
+    { head: cloud ? (acc.username || S.myName || _t("Il tuo account Microsoft")) : _t("Solo su questo dispositivo") },
+    cloud && { label: _t("Sincronizza ora"), icon: "i-cloud", k: Store.lastSync ? relDate(Store.lastSync) : "", action: () => { Store.needAuth = false; Store.sync(); } },
+    cloud && { label: _t("Apri la cartella in OneDrive"), icon: "i-book", action: openDriveFolder },
+    Cloud.Auth.configured && { label: _t("Calendario Outlook…"), icon: "i-cal", k: calLinked() ? _t("collegato") : _t("scollegato"), action: calendarAccount },
+    { label: _t("Google: Calendar e Drive…"), icon: "i-cal", k: GG.on ? _t("collegato") : Cloud.GAuth.configured ? _t("scollegato") : _t("da configurare"), action: googleAccount },
+    Cloud.Auth.configured && { label: _t("Microsoft To Do…"), icon: "i-task", k: TODO.on ? (TODO.err ? _t("errore") : _t("collegato")) : TODO.cfg.on ? _t("da collegare qui") : _t("scollegato"), action: () => todoMenu(anchor) },
+    !cloud && { label: _t("Collega OneDrive…"), icon: "i-cloud", action: connectOneDrive },
     "-",
-    { label: "Personalizza", icon: "i-gear", k: "menu · colori · suoni ›", disabled: S.readOnly, action: () => personalizeMenu(anchor) },
-    !isDrawer() && { label: rail ? "Espandi il menu" : "Comprimi il menu", icon: rail ? "i-expand" : "i-collapse", action: toggleRail },
-    { label: "Aggiorna", icon: "i-refresh", action: refreshApp },
-    "Notification" in window && Notification.permission === "default" && { label: "Attiva le notifiche dei promemoria", icon: "i-bell", action: askNotify },
+    { label: _t("Personalizza"), icon: "i-gear", k: _t("menu · colori · suoni ›"), disabled: S.readOnly, action: () => personalizeMenu(anchor) },
+    !isDrawer() && { label: rail ? _t("Espandi il menu") : _t("Comprimi il menu"), icon: rail ? "i-expand" : "i-collapse", action: toggleRail },
+    { label: _t("Aggiorna"), icon: "i-refresh", action: refreshApp },
+    "Notification" in window && Notification.permission === "default" && { label: _t("Attiva le notifiche dei promemoria"), icon: "i-bell", action: askNotify },
     "-",
-    { label: "Sicurezza", icon: "i-lock", k: "PIN · Wallet ›", action: () => securityMenu(anchor) },
-    { label: "Avanzate", icon: "i-tools", k: "backup · import · export", action: () => advancedMenu(anchor) },
+    { label: _t("Sicurezza"), icon: "i-lock", k: _t("PIN · Wallet ›"), action: () => securityMenu(anchor) },
+    { label: _t("Avanzate"), icon: "i-tools", k: _t("backup · import · export"), action: () => advancedMenu(anchor) },
     "-",
-    { label: cloud ? "Esci (cancella la copia da questo dispositivo)" : "Cancella le note da questo dispositivo", icon: "i-back", danger: !cloud, action: signOut },
+    { label: cloud ? _t("Esci (cancella la copia da questo dispositivo)") : _t("Cancella le note da questo dispositivo"), icon: "i-back", danger: !cloud, action: signOut },
   ]);
 }
 /* Everything that protects Quaderno, in one place: the PIN lock and the password Wallet. */
 function securityMenu(anchor) {
   openMenu(anchor, [
-    { head: "Sicurezza" },
-    { label: PIN.on ? "Blocco con PIN…" : "Imposta un PIN…", icon: "i-hide", k: PIN.on ? "attivo" : "spento", disabled: S.readOnly, action: () => pinMenu(anchor) },
-    { label: "Wallet delle password…", icon: "i-lock", k: !WALLET.set ? "da creare" : WALLET.open ? "aperto" : "chiuso", action: () => walletMenu(anchor) },
+    { head: _t("Sicurezza") },
+    { label: PIN.on ? _t("Blocco con PIN…") : _t("Imposta un PIN…"), icon: "i-hide", k: PIN.on ? _t("attivo") : _t("spento"), disabled: S.readOnly, action: () => pinMenu(anchor) },
+    { label: _t("Wallet delle password…"), icon: "i-lock", k: !WALLET.set ? _t("da creare") : WALLET.open ? _t("aperto") : _t("chiuso"), action: () => walletMenu(anchor) },
     "-",
-    { label: "Torna al menu", icon: "i-back", action: () => acctMenu(anchor) },
+    { label: _t("Torna al menu"), icon: "i-back", action: () => acctMenu(anchor) },
   ]);
 }
 function advancedMenu(anchor) {
   const cloud = Store.mode === "cloud", ro = S.readOnly;
   Cloud.GAuth.preload();
   openMenu(anchor, [
-    { head: "Avanzate" },
-    { label: "Backup e ripristino", icon: "i-save", k: "›", action: () => backupMenu(anchor) },
+    { head: _t("Avanzate") },
+    { label: _t("Backup e ripristino"), icon: "i-save", k: "›", action: () => backupMenu(anchor) },
     "-",
-    { label: "Importa da Evernote…", icon: "i-import", disabled: ro, action: startImport },
-    { label: "Esporta tutte le note (.md)", icon: "i-download", action: exportAll },
+    { label: _t("Importa da Evernote…"), icon: "i-import", disabled: ro, action: startImport },
+    { label: _t("Esporta tutte le note (.md)"), icon: "i-download", action: exportAll },
     cloud && "-",
-    cloud && { label: P().readable === false ? "Attiva le copie leggibili (.html)" : "Disattiva le copie leggibili (.html)", icon: "i-file", action: () => OD.toggle() },
-    cloud && P().readable !== false && { label: "Rigenera tutte le copie leggibili", icon: "i-redo", action: () => OD.syncAll() },
+    cloud && { label: P().readable === false ? _t("Attiva le copie leggibili (.html)") : _t("Disattiva le copie leggibili (.html)"), icon: "i-file", action: () => OD.toggle() },
+    cloud && P().readable !== false && { label: _t("Rigenera tutte le copie leggibili"), icon: "i-redo", action: () => OD.syncAll() },
   ]);
 }
 /* Every way to save the whole Quaderno and to bring it back, in one place: on this device, then on Google Drive. */
 function backupMenu(anchor) {
   const ro = S.readOnly, g = Cloud.GAuth.configured, od = Store.mode === "cloud";
   openMenu(anchor, [
-    { head: "Backup e ripristino" },
-    { head: "Su OneDrive (cartella App › Quaderno › Backup)" },
-    { label: "Salva il backup su OneDrive", icon: "i-cloud", k: od ? "" : "collega OneDrive", disabled: !od, action: backupToOneDrive },
-    { label: "Ripristina da OneDrive…", icon: "i-import", disabled: ro || !od, action: restoreFromOneDrive },
+    { head: _t("Backup e ripristino") },
+    { head: _t("Su OneDrive (cartella App › Quaderno › Backup)") },
+    { label: _t("Salva il backup su OneDrive"), icon: "i-cloud", k: od ? "" : _t("collega OneDrive"), disabled: !od, action: backupToOneDrive },
+    { label: _t("Ripristina da OneDrive…"), icon: "i-import", disabled: ro || !od, action: restoreFromOneDrive },
     "-",
-    { head: "Su questo dispositivo (cartella Download)" },
-    { label: "Scarica il backup sul dispositivo", icon: "i-download", action: exportBackup },
-    { label: "Ripristina da un file di backup…", icon: "i-import", disabled: ro, action: () => $("#backupInput").click() },
+    { head: _t("Su questo dispositivo (cartella Download)") },
+    { label: _t("Scarica il backup sul dispositivo"), icon: "i-download", action: exportBackup },
+    { label: _t("Ripristina da un file di backup…"), icon: "i-import", disabled: ro, action: () => $("#backupInput").click() },
     "-",
-    { head: "Su Google Drive (cartella «Quaderno backup»)" },
-    { label: "Salva il backup su Google Drive", icon: "i-cloud", k: g ? "" : "da configurare", action: backupToGoogle },
-    { label: "Ripristina da Google Drive…", icon: "i-import", disabled: ro, action: restoreFromGoogle },
+    { head: _t("Su Google Drive (cartella «Quaderno backup»)") },
+    { label: _t("Salva il backup su Google Drive"), icon: "i-cloud", k: g ? "" : _t("da configurare"), action: backupToGoogle },
+    { label: _t("Ripristina da Google Drive…"), icon: "i-import", disabled: ro, action: restoreFromGoogle },
     "-",
-    { label: "Torna ad Avanzate", icon: "i-back", action: () => advancedMenu(anchor) },
+    { label: _t("Torna ad Avanzate"), icon: "i-back", action: () => advancedMenu(anchor) },
   ]);
 }
 function heroSub() {
-  if (Store.mode !== "cloud") return S.myName ? S.myName + " · solo su questo dispositivo" : "Solo su questo dispositivo";
+  if (Store.mode !== "cloud") return S.myName ? S.myName + _t(" · solo su questo dispositivo") : _t("Solo su questo dispositivo");
   const a = Cloud.Auth.account || {}, name = a.name || S.myName || "";
   return name && a.username && name !== a.username ? name + " · " + a.username : name || a.username || "";
 }
 async function openDriveFolder() {
   try { const r = await Cloud.Drive.info(); if (r && r.webUrl) openUrl(r.webUrl); }
-  catch (e) { toast(e && e.code === "offline" ? "Sei offline." : "Non riesco ad aprire OneDrive adesso."); }
+  catch (e) { toast(e && e.code === "offline" ? _t("Sei offline.") : _t("Non riesco ad aprire OneDrive adesso.")); }
 }
 async function askNotify() {
   if (!("Notification" in window)) return false;
   if (Notification.permission === "default") { try { await Notification.requestPermission(); } catch (e) {} }
-  if (Notification.permission === "granted") toast("Notifiche attive: i promemoria arriveranno anche con Quaderno in secondo piano.");
+  if (Notification.permission === "granted") toast(_t("Notifiche attive: i promemoria arriveranno anche con Quaderno in secondo piano."));
   return Notification.permission === "granted";
 }
 async function notify(title, body, noteId) {
@@ -1837,20 +1838,20 @@ function noteMenu(anchor) {
   if (!n) return;
   const locked = S.readOnly || !!n.trashed;
   openMenu(anchor, [
-    { label: n.isTemplate ? "Non usare più come modello" : "Salva come modello", icon: "i-tpl", disabled: locked, action: () => { const was = n.isTemplate; patchNote(ed.id, { isTemplate: !was }, false); toast(was ? "La nota non è più un modello" : "Salvata tra i Modelli"); } },
-    { label: "Duplica nota", icon: "i-copy", disabled: locked, action: duplicateNote },
-    { label: n.pinned ? "Togli dalle scorciatoie" : "Aggiungi alle scorciatoie", icon: "i-star", disabled: locked, action: () => patchNote(ed.id, { pinned: !n.pinned }, false) },
-    { label: n.home ? "Togli dall'evidenza in Home" : "Metti in evidenza nella Home", icon: "i-home", disabled: locked, action: () => toggleHome(ed.id) },
+    { label: n.isTemplate ? _t("Non usare più come modello") : _t("Salva come modello"), icon: "i-tpl", disabled: locked, action: () => { const was = n.isTemplate; patchNote(ed.id, { isTemplate: !was }, false); toast(was ? _t("La nota non è più un modello") : _t("Salvata tra i Modelli")); } },
+    { label: _t("Duplica nota"), icon: "i-copy", disabled: locked, action: duplicateNote },
+    { label: n.pinned ? _t("Togli dalle scorciatoie") : _t("Aggiungi alle scorciatoie"), icon: "i-star", disabled: locked, action: () => patchNote(ed.id, { pinned: !n.pinned }, false) },
+    { label: n.home ? _t("Togli dall'evidenza in Home") : _t("Metti in evidenza nella Home"), icon: "i-home", disabled: locked, action: () => toggleHome(ed.id) },
     "-",
-    { label: n.reminder && !n.reminderDone ? "Modifica promemoria…" : "Imposta promemoria…", icon: "i-bell", disabled: locked, action: () => setReminder(ed.id) },
-    Store.sample && { label: "Assistente…", icon: "i-spark", disabled: locked, action: () => aiMenu($("#btnNoteMore")) },
-    { label: "Aggiungi attività collegata…", icon: "i-task", disabled: locked, action: () => newTaskDialog(ed.id) },
-    { label: "Aggiungi evento collegato…", icon: "i-cal", disabled: locked, action: () => newEvent(todayStr(), ed.id) },
-    { label: "Allega file…", icon: "i-clip", disabled: locked || !Store.assets, action: () => $("#fileInput").click() },
+    { label: n.reminder && !n.reminderDone ? _t("Modifica promemoria…") : _t("Imposta promemoria…"), icon: "i-bell", disabled: locked, action: () => setReminder(ed.id) },
+    Store.sample && { label: _t("Assistente…"), icon: "i-spark", disabled: locked, action: () => aiMenu($("#btnNoteMore")) },
+    { label: _t("Aggiungi attività collegata…"), icon: "i-task", disabled: locked, action: () => newTaskDialog(ed.id) },
+    { label: _t("Aggiungi evento collegato…"), icon: "i-cal", disabled: locked, action: () => newEvent(todayStr(), ed.id) },
+    { label: _t("Allega file…"), icon: "i-clip", disabled: locked || !Store.assets, action: () => $("#fileInput").click() },
     "-",
-    { label: "Esporta in Markdown", icon: "i-download", action: exportNote },
-    { label: "Scarica come pagina .html", icon: "i-download", action: saveToOneDrive },
-    OD.on && { label: "Apri la copia leggibile in OneDrive", icon: "i-cloud", action: () => OD.open(ed.id) },
+    { label: _t("Esporta in Markdown"), icon: "i-download", action: exportNote },
+    { label: _t("Scarica come pagina .html"), icon: "i-download", action: saveToOneDrive },
+    OD.on && { label: _t("Apri la copia leggibile in OneDrive"), icon: "i-cloud", action: () => OD.open(ed.id) },
   ], { alignRight: true });
 }
 
@@ -1870,21 +1871,21 @@ function renderPalette() {
   const match = (s) => terms.every((t) => norm(s).includes(t));
   const res = [];
   const add = (h, it) => res.push({ ...it, h: res.some((r) => r.group === h) ? null : h, group: h });
-  if (q) add("Cerca", { icon: "i-search", title: `Cerca “${q}” in tutte le note`, sub: "Mostra i risultati nell'elenco delle note", run: () => { flushEditor(); S.filter = { type: "all" }; S.query = q; $("#search").value = q; showView(); const v = visibleNotes(); if (!isNarrow() && v[0]) openNote(v[0].id); else setView("list"); } });
+  if (q) add(_t("Cerca"), { icon: "i-search", title: `${_t("Cerca “")}${q}${_t("” in tutte le note")}`, sub: _t("Mostra i risultati nell'elenco delle note"), run: () => { flushEditor(); S.filter = { type: "all" }; S.query = q; $("#search").value = q; showView(); const v = visibleNotes(); if (!isNarrow() && v[0]) openNote(v[0].id); else setView("list"); } });
   const pq = parseQuery(q);
   const ns = notes().filter((n) => !n.trashed && matchQuery(n, pq)).sort(byUpdated).slice(0, terms.length ? 25 : 8);
-  ns.forEach((n) => add(terms.length ? "Note" : "Note recenti", { icon: n.isTemplate ? "i-tpl" : "i-notes", title: n.title || "Senza titolo", sub: [containerName(n), parsed(n.id, n.html).text.slice(0, 90)].filter(Boolean).join(" · "), run: () => goNote(n.id) }));
+  ns.forEach((n) => add(terms.length ? _t("Note") : _t("Note recenti"), { icon: n.isTemplate ? "i-tpl" : "i-notes", title: n.title || _t("Senza titolo"), sub: [containerName(n), parsed(n.id, n.html).text.slice(0, 90)].filter(Boolean).join(" · "), run: () => goNote(n.id) }));
   if (terms.length) {
-    notebooks().filter((nb) => match(nb.name || "")).slice(0, 5).forEach((nb) => add("Taccuini", { icon: "i-book", title: nb.name, run: () => setFilter({ type: "notebook", id: nb.id }) }));
-    spaces().filter((s) => match(s.name || "")).slice(0, 5).forEach((s) => add("Spazi", { icon: "i-space", title: s.name, run: () => setFilter({ type: "space", id: s.id }) }));
-    [...allTags().keys()].filter(match).slice(0, 6).forEach((t) => add("Tag", { icon: "i-tag", title: t, run: () => setFilter({ type: "tag", tag: t }) }));
-    tasks().filter((t) => match(t.title || "")).slice(0, 6).forEach((t) => add("Attività", { icon: "i-task", title: t.title, sub: t.due ? "Scadenza: " + dueLabel(t.due) : "", run: () => editTask(t.id) }));
-    events().filter((e) => match(e.title || "")).slice(0, 6).forEach((e) => add("Eventi", { icon: "i-cal", title: e.title, sub: dueLabel(e.date) + (e.time ? " " + e.time : ""), run: () => editEvent(e.id) }));
+    notebooks().filter((nb) => match(nb.name || "")).slice(0, 5).forEach((nb) => add(_t("Taccuini"), { icon: "i-book", title: nb.name, run: () => setFilter({ type: "notebook", id: nb.id }) }));
+    spaces().filter((s) => match(s.name || "")).slice(0, 5).forEach((s) => add(_t("Spazi"), { icon: "i-space", title: s.name, run: () => setFilter({ type: "space", id: s.id }) }));
+    [...allTags().keys()].filter(match).slice(0, 6).forEach((t) => add(_t("Tag"), { icon: "i-tag", title: t, run: () => setFilter({ type: "tag", tag: t }) }));
+    tasks().filter((t) => match(t.title || "")).slice(0, 6).forEach((t) => add(_t("Attività"), { icon: "i-task", title: t.title, sub: t.due ? _t("Scadenza: ") + dueLabel(t.due) : "", run: () => editTask(t.id) }));
+    events().filter((e) => match(e.title || "")).slice(0, 6).forEach((e) => add(_t("Eventi"), { icon: "i-cal", title: e.title, sub: dueLabel(e.date) + (e.time ? " " + e.time : ""), run: () => editEvent(e.id) }));
   } else {
-    SECTIONS.filter((s) => !s.cloud || sharedOn()).forEach((s) => add("Vai a", { icon: s.icon, title: s.label, run: () => setFilter(goFilter(s.key)) }));
+    SECTIONS.filter((s) => !s.cloud || sharedOn()).forEach((s) => add(_t("Vai a"), { icon: s.icon, title: s.label, run: () => setFilter(goFilter(s.key)) }));
   }
   pal.items = res; pal.sel = 0;
-  $("#palList").innerHTML = res.length ? res.map((r, i) => (r.h ? `<div class="pal-h">${esc(r.h)}</div>` : "") + `<button type="button" class="pal-item${i === 0 ? " sel" : ""}" role="option" aria-selected="${i === 0}" data-i="${i}">${ic(r.icon)}<span class="tx"><b>${esc(r.title)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</span></button>`).join("") : `<div class="empty-s" style="padding:14px">Nessun risultato.</div>`;
+  $("#palList").innerHTML = res.length ? res.map((r, i) => (r.h ? `<div class="pal-h">${esc(r.h)}</div>` : "") + `<button type="button" class="pal-item${i === 0 ? " sel" : ""}" role="option" aria-selected="${i === 0}" data-i="${i}">${ic(r.icon)}<span class="tx"><b>${esc(r.title)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</span></button>`).join("") : `<div class="empty-s" style="padding:14px">${_t("Nessun risultato.")}</div>`;
 }
 function palSelect(i) {
   const items = $$(".pal-item", $("#palList"));
@@ -1897,48 +1898,48 @@ function palRun(i) { const it = pal.items[i]; closePalette(); if (it) it.run(); 
 
 /* ---------- pages ---------- */
 function pgHead(title, acts = "", eyebrow = "") {
-  return `<div class="pg-head"><button class="icon-btn menu-btn" type="button" data-pg="menu" aria-label="Apri il menu">${ic("i-menu")}</button><div class="ttl">${eyebrow ? `<div class="eyebrow">${esc(eyebrow)}</div>` : ""}<h1>${esc(title)}</h1></div>${acts ? `<div class="acts">${acts}</div>` : ""}</div>`;
+  return `<div class="pg-head"><button class="icon-btn menu-btn" type="button" data-pg="menu" aria-label="${_t("Apri il menu")}">${ic("i-menu")}</button><div class="ttl">${eyebrow ? `<div class="eyebrow">${esc(eyebrow)}</div>` : ""}<h1>${esc(title)}</h1></div>${acts ? `<div class="acts">${acts}</div>` : ""}</div>`;
 }
 function miniCard(n) {
   const p = parsed(n.id, n.html), pa = paperAttrs(n);
-  return `<button class="mini${pa.cls}"${pa.attr} type="button" data-note="${esc(n.id)}"><b>${esc(n.title || "Senza titolo")}</b><span>${esc(p.text.slice(0, 160)) || emptySnip(p)}</span><small>${esc(relDate(n.updatedAt))}${containerName(n) ? " · " + esc(containerName(n)) : ""}</small></button>`;
+  return `<button class="mini${pa.cls}"${pa.attr} type="button" data-note="${esc(n.id)}"><b>${esc(n.title || _t("Senza titolo"))}</b><span>${esc(p.text.slice(0, 160)) || emptySnip(p)}</span><small>${esc(relDate(n.updatedAt))}${containerName(n) ? " · " + esc(containerName(n)) : ""}</small></button>`;
 }
 /* full: the Attività page, with the sub-tasks listed under the task and a + to add one. Elsewhere only the "2/3" count. */
 function taskRow(t, full) {
   const n = t.noteId && S.items.get(t.noteId), ro = S.readOnly, subs = subsOf(t), cnt = subCount(t);
-  const row = `<div class="row-i${t.done ? " done" : ""}${full && subs.length ? " has-subs" : ""}"><button class="chk${t.done ? " on" : ""}" type="button" data-task-toggle="${esc(t.id)}" aria-pressed="${!!t.done}" aria-label="${t.done ? "Segna da fare" : "Segna come fatta"}: ${esc(t.title)}"${ro ? " disabled" : ""}></button><button class="grow" type="button" data-task-edit="${esc(t.id)}" title="Modifica">${esc(t.title || "Senza titolo")}</button>${cnt ? `<span class="sub-n" title="Sottoattività fatte">${cnt}</span>` : ""}${full && !ro && !t.done ? `<button class="link-btn sub-add" type="button" data-sub-add="${esc(t.id)}" title="Aggiungi una sottoattività" aria-label="Aggiungi una sottoattività a: ${esc(t.title)}">${ic("i-plus", "ic sm")}</button>` : ""}${n && n.kind === "note" ? `<button class="link-btn" type="button" data-note="${esc(t.noteId)}" title="Apri “${esc(n.title || "Senza titolo")}”">${ic("i-notes", "ic sm")}</button>` : ""}${t.due ? `<span class="due${dueClass(t.due, t.done)}">${esc(dueLabel(t.due))}</span>` : ""}</div>`;
+  const row = `<div class="row-i${t.done ? " done" : ""}${full && subs.length ? " has-subs" : ""}"><button class="chk${t.done ? " on" : ""}" type="button" data-task-toggle="${esc(t.id)}" aria-pressed="${!!t.done}" aria-label="${t.done ? _t("Segna da fare") : _t("Segna come fatta")}: ${esc(t.title)}"${ro ? " disabled" : ""}></button><button class="grow" type="button" data-task-edit="${esc(t.id)}" title="${_t("Modifica")}">${esc(t.title || _t("Senza titolo"))}</button>${cnt ? `<span class="sub-n" title="${_t("Sottoattività fatte")}">${cnt}</span>` : ""}${full && !ro && !t.done ? `<button class="link-btn sub-add" type="button" data-sub-add="${esc(t.id)}" title="${_t("Aggiungi una sottoattività")}" aria-label="${_t("Aggiungi una sottoattività a:")} ${esc(t.title)}">${ic("i-plus", "ic sm")}</button>` : ""}${n && n.kind === "note" ? `<button class="link-btn" type="button" data-note="${esc(t.noteId)}" title="${_t("Apri “")}${esc(n.title || _t("Senza titolo"))}”">${ic("i-notes", "ic sm")}</button>` : ""}${t.due ? `<span class="due${dueClass(t.due, t.done)}">${esc(dueLabel(t.due))}</span>` : ""}</div>`;
   if (!full || !subs.length) return row;
-  return row + `<div class="subs" role="group" aria-label="Sottoattività di ${esc(t.title)}">${subs.map((s) => `<div class="row-i sub${s.done ? " done" : ""}"><button class="chk${s.done ? " on" : ""}" type="button" data-sub-toggle="${esc(t.id)}|${esc(s.id)}" aria-pressed="${!!s.done}" aria-label="${s.done ? "Segna da fare" : "Segna come fatta"}: ${esc(s.title)}"${ro ? " disabled" : ""}></button><button class="grow" type="button" data-sub-edit="${esc(t.id)}|${esc(s.id)}" title="Modifica">${esc(s.title || "Senza titolo")}</button></div>`).join("")}</div>`;
+  return row + `<div class="subs" role="group" aria-label="${_t("Sottoattività di")} ${esc(t.title)}">${subs.map((s) => `<div class="row-i sub${s.done ? " done" : ""}"><button class="chk${s.done ? " on" : ""}" type="button" data-sub-toggle="${esc(t.id)}|${esc(s.id)}" aria-pressed="${!!s.done}" aria-label="${s.done ? _t("Segna da fare") : _t("Segna come fatta")}: ${esc(s.title)}"${ro ? " disabled" : ""}></button><button class="grow" type="button" data-sub-edit="${esc(t.id)}|${esc(s.id)}" title="${_t("Modifica")}">${esc(s.title || _t("Senza titolo"))}</button></div>`).join("")}</div>`;
 }
 function agendaRow(x) {
   const attr = x.k === "ev" ? `data-ev="${esc(x.id)}"` : x.k === "ol" ? `data-ol="${esc(x.id)}"` : x.k === "rem" ? `data-note="${esc(x.id)}"` : `data-task-edit="${esc(x.id)}"`;
-  return `<div class="row-i"><span class="due${x.date === todayStr() ? " today" : ""}">${esc(dueLabel(x.date))}${x.time ? " " + esc(x.time) : ""}</span>${ic(x.k === "ev" || x.k === "ol" ? "i-cal" : x.k === "rem" ? "i-bell" : "i-task", x.k === "ol" ? "ic sm ol-ic" : "ic sm")}<button class="grow" type="button" ${attr}${x.k === "ol" ? ' title="Dal calendario Outlook"' : ""}>${esc(x.title || "Senza titolo")}</button></div>`;
+  return `<div class="row-i"><span class="due${x.date === todayStr() ? " today" : ""}">${esc(dueLabel(x.date))}${x.time ? " " + esc(x.time) : ""}</span>${ic(x.k === "ev" || x.k === "ol" ? "i-cal" : x.k === "rem" ? "i-bell" : "i-task", x.k === "ol" ? "ic sm ol-ic" : "ic sm")}<button class="grow" type="button" ${attr}${x.k === "ol" ? _t(' title="Dal calendario Outlook"') : ""}>${esc(x.title || _t("Senza titolo"))}</button></div>`;
 }
 
 function pageHome() {
   const hr = new Date().getHours();
-  const greet = (hr < 13 ? "Buongiorno" : hr < 18 ? "Buon pomeriggio" : "Buonasera") + (S.myName ? ", " + S.myName.split(" ")[0] : "");
+  const greet = (hr < 13 ? _t("Buongiorno") : hr < 18 ? _t("Buon pomeriggio") : _t("Buonasera")) + (S.myName ? ", " + S.myName.split(" ")[0] : "");
   const ro = S.readOnly;
   const custom = Array.isArray(P().homeNotes), box = P().homeBox;
   const homeNotes = homeIds().map((id) => ({ id, ...S.items.get(id) }));
   const boxStyle = box && (box.h || box.w) ? ` style="${box.h ? "height:" + Math.round(box.h) + "px;" : ""}${box.w ? "width:" + Math.round(box.w) + "px" : ""}"` : "";
-  const hActs = (ro ? "" : `<button class="link-btn" type="button" data-pg="home-add">${ic("i-plus", "ic sm")}Aggiungi</button>`)
-    + (!ro && custom ? `<button class="link-btn" type="button" data-pg="home-reset" title="Torna a mostrare le note modificate più di recente">Più recenti</button>` : "")
-    + (!ro && box ? `<button class="link-btn" type="button" data-pg="home-autosize" title="Torna alla misura automatica">Misura automatica</button>` : "")
-    + `<button class="link-btn" type="button" data-go="all">Vedi tutte</button>`;
-  const notesW = `<section class="w wide"><header><h2>${custom || featuredIds().length ? "Note in Home" : "Note recenti"}</h2><span class="acts-h">${hActs}</span></header><div class="mini-box mini-notes${box ? " sized" : ""}" id="miniBox"${boxStyle}>${ro ? "" : `<div class="mini new nw"><button class="nw-main" type="button" data-pg="new-note">${ic("i-plus")}Nuova nota</button><span class="nw-q"><button class="qn-pen" type="button" data-pg="new-sketch" title="Nuova nota a mano: pennino o dito">${ic("i-pen")}Schizzo</button><button class="qn-mic" type="button" data-pg="new-voice" title="Nuova nota vocale">${ic("i-mic")}Vocale</button></span></div>`}${agCovers(homeNotes).map((n, i, a) => tileCard(n, ro, a.cv[i])).join("")}</div>${!homeNotes.length ? `<div class="empty-s">${custom ? "Hai tolto tutte le note dalla Home: usa Aggiungi per rimetterne." : "Ancora nessuna nota."}</div>` : ""}${ro ? "" : `<p class="pg-note">Trascina ⠿ per spostare un riquadro, × per toglierlo dalla Home (la nota resta). Per cambiare la misura del riquadro trascinane l'angolo in basso a destra.</p>`}</section>`;
+  const hActs = (ro ? "" : `<button class="link-btn" type="button" data-pg="home-add">${ic("i-plus", "ic sm")}${_t("Aggiungi")}</button>`)
+    + (!ro && custom ? `<button class="link-btn" type="button" data-pg="home-reset" title="${_t("Torna a mostrare le note modificate più di recente")}">${_t("Più recenti")}</button>` : "")
+    + (!ro && box ? `<button class="link-btn" type="button" data-pg="home-autosize" title="${_t("Torna alla misura automatica")}">${_t("Misura automatica")}</button>` : "")
+    + `<button class="link-btn" type="button" data-go="all">${_t("Vedi tutte")}</button>`;
+  const notesW = `<section class="w wide"><header><h2>${custom || featuredIds().length ? _t("Note in Home") : _t("Note recenti")}</h2><span class="acts-h">${hActs}</span></header><div class="mini-box mini-notes${box ? " sized" : ""}" id="miniBox"${boxStyle}>${ro ? "" : `<div class="mini new nw"><button class="nw-main" type="button" data-pg="new-note">${ic("i-plus")}${_t("Nuova nota")}</button><span class="nw-q"><button class="qn-pen" type="button" data-pg="new-sketch" title="${_t("Nuova nota a mano: pennino o dito")}">${ic("i-pen")}${_t("Schizzo")}</button><button class="qn-mic" type="button" data-pg="new-voice" title="${_t("Nuova nota vocale")}">${ic("i-mic")}${_t("Vocale")}</button></span></div>`}${agCovers(homeNotes).map((n, i, a) => tileCard(n, ro, a.cv[i])).join("")}</div>${!homeNotes.length ? `<div class="empty-s">${custom ? _t("Hai tolto tutte le note dalla Home: usa Aggiungi per rimetterne.") : _t("Ancora nessuna nota.")}</div>` : ""}${ro ? "" : `<p class="pg-note">${_t("Trascina ⠿ per spostare un riquadro, × per toglierlo dalla Home (la nota resta). Per cambiare la misura del riquadro trascinane l'angolo in basso a destra.")}</p>`}</section>`;
   const open = tasks().filter((x) => !x.done).sort(byDue).slice(0, 7);
-  const tasksW = `<section class="w"><header><h2>Attività</h2><button class="link-btn" type="button" data-go="tasks">Apri</button></header>${ro ? "" : `<form class="add-row" data-form="quick-task"><input class="field" name="t" type="text" placeholder="Aggiungi un'attività e premi Invio" autocomplete="off" aria-label="Nuova attività"></form>`}<div class="rows">${open.length ? open.map((x) => taskRow(x)).join("") : `<div class="empty-s">Nessuna attività da fare.</div>`}</div></section>`;
+  const tasksW = `<section class="w"><header><h2>${_t("Attività")}</h2><button class="link-btn" type="button" data-go="tasks">${_t("Apri")}</button></header>${ro ? "" : `<form class="add-row" data-form="quick-task"><input class="field" name="t" type="text" placeholder="${_t("Aggiungi un'attività e premi Invio")}" autocomplete="off" aria-label="${_t("Nuova attività")}"></form>`}<div class="rows">${open.length ? open.map((x) => taskRow(x)).join("") : `<div class="empty-s">${_t("Nessuna attività da fare.")}</div>`}</div></section>`;
   extEnsure(todayStr(), addDays(todayStr(), 14));
   const up = agenda(todayStr(), 14).slice(0, 7);
-  const calW = `<section class="w"><header><h2>Prossimi 14 giorni</h2><button class="link-btn" type="button" data-go="calendar">Calendario</button></header><div class="rows">${up.length ? up.map(agendaRow).join("") : `<div class="empty-s">Niente in programma.${ro ? "" : ` <button class="link-btn" type="button" data-pg="new-event">Aggiungi un evento</button>`}</div>`}</div></section>`;
+  const calW = `<section class="w"><header><h2>${_t("Prossimi 14 giorni")}</h2><button class="link-btn" type="button" data-go="calendar">${_t("Calendario")}</button></header><div class="rows">${up.length ? up.map(agendaRow).join("") : `<div class="empty-s">${_t("Niente in programma.")}${ro ? "" : ` <button class="link-btn" type="button" data-pg="new-event">${_t("Aggiungi un evento")}</button>`}</div>`}</div></section>`;
   const rems = activeReminders().slice(0, 7);
-  const remW = rems.length ? `<section class="w"><header><h2>Promemoria</h2><button class="link-btn" type="button" data-go="reminders">Tutti</button></header><div class="rows">${rems.map((n) => `<div class="row-i"><span class="due${n.reminder < Date.now() ? " late" : ymd(new Date(n.reminder)) === todayStr() ? " today" : ""}">${esc(remText(n))}</span><button class="grow" type="button" data-note="${esc(n.id)}">${esc(n.title || "Senza titolo")}</button>${ro ? "" : `<button class="link-btn" type="button" data-rem-done="${esc(n.id)}">Fatto</button>`}</div>`).join("")}</div></section>` : "";
+  const remW = rems.length ? `<section class="w"><header><h2>${_t("Promemoria")}</h2><button class="link-btn" type="button" data-go="reminders">${_t("Tutti")}</button></header><div class="rows">${rems.map((n) => `<div class="row-i"><span class="due${n.reminder < Date.now() ? " late" : ymd(new Date(n.reminder)) === todayStr() ? " today" : ""}">${esc(remText(n))}</span><button class="grow" type="button" data-note="${esc(n.id)}">${esc(n.title || _t("Senza titolo"))}</button>${ro ? "" : `<button class="link-btn" type="button" data-rem-done="${esc(n.id)}">${_t("Fatto")}</button>`}</div>`).join("")}</div></section>` : "";
   const sc = shortcutItems().slice(0, 10);
-  const scW = `<section class="w"><header><h2>Scorciatoie</h2></header><div class="rows">${sc.length ? sc.map((s) => `<div class="row-i">${ic(scIcon[s.t], "ic sm")}<button class="grow" type="button" ${scAttr(s)}>${esc(s.label)}</button></div>`).join("") : `<div class="empty-s">Tocca la stella in una nota, o fai clic destro su un taccuino o un tag nel menu.</div>`}</div></section>`;
-  const padW = `<section class="w pad"><header><h2>Blocco appunti</h2>${ro ? "" : `<button class="link-btn" type="button" data-pg="scratch-note">Trasforma in nota</button>`}</header><textarea class="scratch" id="scratch" placeholder="Annota qualcosa al volo…" aria-label="Blocco appunti"${ro ? " readonly" : ""}>${esc(P().scratch || "")}</textarea></section>`;
+  const scW = `<section class="w"><header><h2>${_t("Scorciatoie")}</h2></header><div class="rows">${sc.length ? sc.map((s) => `<div class="row-i">${ic(scIcon[s.t], "ic sm")}<button class="grow" type="button" ${scAttr(s)}>${esc(s.label)}</button></div>`).join("") : `<div class="empty-s">${_t("Tocca la stella in una nota, o fai clic destro su un taccuino o un tag nel menu.")}</div>`}</div></section>`;
+  const padW = `<section class="w pad"><header><h2>${_t("Blocco appunti")}</h2>${ro ? "" : `<button class="link-btn" type="button" data-pg="scratch-note">${_t("Trasforma in nota")}</button>`}</header><textarea class="scratch" id="scratch" placeholder="${_t("Annota qualcosa al volo…")}" aria-label="${_t("Blocco appunti")}"${ro ? " readonly" : ""}>${esc(P().scratch || "")}</textarea></section>`;
   const tags = allTags(), tl = [...tags.keys()].sort((a, b) => tags.get(b) - tags.get(a)).slice(0, 30);
-  const tagW = `<section class="w"><header><h2>Tag</h2><button class="link-btn" type="button" data-go="tags">Gestisci</button></header>${tl.length ? `<div class="tag-cloud">${tl.map((t) => `<button type="button" data-tag="${esc(t)}">${esc(t)}<span class="n">${tags.get(t)}</span></button>`).join("")}</div>` : `<div class="empty-s">Nessun tag ancora.</div>`}</section>`;
+  const tagW = `<section class="w"><header><h2>${_t("Tag")}</h2><button class="link-btn" type="button" data-go="tags">${_t("Gestisci")}</button></header>${tl.length ? `<div class="tag-cloud">${tl.map((t) => `<button type="button" data-tag="${esc(t)}">${esc(t)}<span class="n">${tags.get(t)}</span></button>`).join("")}</div>` : `<div class="empty-s">${_t("Nessun tag ancora.")}</div>`}</section>`;
   return HERO.html(greet, cap(fLong.format(new Date())), heroSub(), WX.html()) + `<div class="widgets">${notesW}${tasksW}${remW}${calW}${scW}${padW}${tagW}</div>`;
 }
 
@@ -1965,9 +1966,9 @@ const HERO = {
     if (!this.id) this.next();
     const img = this.ok ? ` style="background-image:url(&quot;${esc(this.src)}&quot;)"` : "";
     return `<div class="hero"><div class="hero-art" aria-hidden="true">${landscapeSvg(this.seed)}</div><div class="hero-img${this.ok ? " on" : ""}" id="heroImg"${img}></div><div class="hero-shade"></div>`
-      + `<div class="hero-in"><div class="hero-top"><button class="icon-btn menu-btn" type="button" data-pg="menu" aria-label="Apri il menu">${ic("i-menu")}</button><div class="acts">${acts}</div></div>`
+      + `<div class="hero-in"><div class="hero-top"><button class="icon-btn menu-btn" type="button" data-pg="menu" aria-label="${_t("Apri il menu")}">${ic("i-menu")}</button><div class="acts">${acts}</div></div>`
       + `<div class="hero-bot"><div class="ttl"><div class="eyebrow">${esc(eyebrow)}</div><h1>${esc(title)}</h1>${sub ? `<div class="hero-sub">${esc(sub)}</div>` : ""}</div>`
-      + `<button class="hero-btn" type="button" data-pg="hero-next" title="Cambia immagine" aria-label="Cambia immagine">${ic("i-image", "ic sm")}</button></div></div></div>`;
+      + `<button class="hero-btn" type="button" data-pg="hero-next" title="${_t("Cambia immagine")}" aria-label="${_t("Cambia immagine")}">${ic("i-image", "ic sm")}</button></div></div></div>`;
   },
 };
 /* Mountains, hills and sky in the colours of the time of day: always available, also offline. */
@@ -1991,8 +1992,8 @@ function landscapeSvg(seed) {
 
 /* ---------- Home: Google News headlines scrolling at the bottom ----------
    Google News has no CORS, so the public feed goes through rss2json (it only receives the feed address). */
-const NEWS_FEED = "https://news.google.com/rss?hl=it&gl=IT&ceid=IT:it";
-const NEWS_SITE = "https://news.google.com/?hl=it&gl=IT&ceid=IT:it";
+const NEWS_FEED = L10N.lang === "en" ? "https://news.google.com/rss?hl=en-GB&gl=GB&ceid=GB:en" : "https://news.google.com/rss?hl=it&gl=IT&ceid=IT:it";
+const NEWS_SITE = L10N.lang === "en" ? "https://news.google.com/?hl=en-GB&gl=GB&ceid=GB:en" : "https://news.google.com/?hl=it&gl=IT&ceid=IT:it";
 const reduceMotion = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
 const NEWS = {
   items: [], at: 0, tried: 0, busy: false, err: false, x: 0, raf: 0, last: 0, paused: false,
@@ -2015,12 +2016,12 @@ const NEWS = {
     this.paint();
   },
   inner() {
-    if (!this.items.length) return `<span class="nb-msg">${this.err ? "Notizie non raggiungibili in questo momento." : "Carico le notizie…"} <button class="link-btn" type="button" data-url="${esc(NEWS_SITE)}">Apri Google News</button></span>`;
+    if (!this.items.length) return `<span class="nb-msg">${this.err ? _t("Notizie non raggiungibili in questo momento.") : _t("Carico le notizie…")} <button class="link-btn" type="button" data-url="${esc(NEWS_SITE)}">${_t("Apri Google News")}</button></span>`;
     const sep = '<span class="nb-sep" aria-hidden="true">•</span>';
-    const list = (dup) => this.items.map((n) => `<button type="button" class="nb-i" data-url="${esc(n.u)}"${dup ? ' tabindex="-1"' : ""} title="${esc(n.s ? "Apri la notizia su " + n.s : "Apri la notizia")}">${esc(n.t)}${n.s ? `<small>${esc(n.s)}</small>` : ""}</button>`).join(sep) + sep;
+    const list = (dup) => this.items.map((n) => `<button type="button" class="nb-i" data-url="${esc(n.u)}"${dup ? ' tabindex="-1"' : ""} title="${esc(n.s ? _t("Apri la notizia su ") + n.s : _t("Apri la notizia"))}">${esc(n.t)}${n.s ? `<small>${esc(n.s)}</small>` : ""}</button>`).join(sep) + sep;
     return list(false) + (reduceMotion() ? "" : `<span class="nb-dup" aria-hidden="true">${list(true)}</span>`);
   },
-  html() { return `<div class="newsbar" id="newsBar" role="region" aria-label="Notizie da Google News"><button class="nb-tag" type="button" data-url="${esc(NEWS_SITE)}" title="Apri Google News">${ic("i-news", "ic sm")}<span>Notizie</span></button><div class="nb-view"><div class="nb-track" id="nbTrack">${this.inner()}</div></div></div>`; },
+  html() { return `<div class="newsbar" id="newsBar" role="region" aria-label="${_t("Notizie da Google News")}"><button class="nb-tag" type="button" data-url="${esc(NEWS_SITE)}" title="${_t("Apri Google News")}">${ic("i-news", "ic sm")}<span>${_t("Notizie")}</span></button><div class="nb-view"><div class="nb-track" id="nbTrack">${this.inner()}</div></div></div>`; },
   paint() { const tr = $("#nbTrack"); if (!tr) return; tr.innerHTML = this.inner(); this.x = 0; this.start(); },
   start() {
     const bar = $("#newsBar"), tr = $("#nbTrack");
@@ -2050,22 +2051,22 @@ NEWS.init();
 function pageTasks() {
   const list = tasks(), t0 = todayStr(), ro = S.readOnly;
   const open = list.filter((x) => !x.done).sort(byDue), done = list.filter((x) => x.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
-  const groups = [["In ritardo", open.filter((x) => x.due && x.due < t0)], ["Oggi", open.filter((x) => x.due === t0)], ["Prossime", open.filter((x) => x.due && x.due > t0)], ["Senza scadenza", open.filter((x) => !x.due)]];
-  let h = pgHead("Attività", "", open.length === 1 ? "1 da fare" : open.length + " da fare");
-  if (TODO.on) h += `<p class="pg-note">${ic("i-task", "ic sm")} Sincronizzate con <b>Microsoft To Do</b> (${esc((TODO.cfg.lists || []).map((l) => (TODO.cfg.names || {})[l] || "lista").join(", "))}) · ${TODO.busy ? "sincronizzo…" : TODO.err ? "l'ultimo tentativo non è riuscito" : TODO.last ? "aggiornate " + esc(relDate(TODO.last)) : "in attesa"} <button class="link-btn" type="button" data-pg="todo-sync">Sincronizza ora</button> <button class="link-btn" type="button" data-pg="todo-off">Togli la sincronizzazione</button></p>`;
-  else if (TODO.cfg.on && !ro) h += `<p class="pg-note">${ic("i-task", "ic sm")} La sincronizzazione con <b>Microsoft To Do</b> è attiva, ma su questo dispositivo To Do non è collegato. <button class="link-btn" type="button" data-pg="todo-connect">Collega qui</button> <button class="link-btn" type="button" data-pg="todo-off">Togli la sincronizzazione</button></p>`;
-  else if (Cloud.Auth.configured && !ro) h += `<p class="pg-note">Usi Microsoft To Do? <button class="link-btn" type="button" data-pg="todo-connect">Sincronizza le attività con To Do…</button></p>`;
-  if (!ro) h += `<form class="add-row" data-form="task"><input class="field" name="t" type="text" placeholder="Nuova attività…" autocomplete="off" aria-label="Titolo della nuova attività"><input class="field" name="d" type="date" aria-label="Scadenza"><select class="field" name="n" aria-label="Nota collegata">${noteOptions().map((o) => `<option value="${esc(o.value)}">${o.value ? esc(o.label) : "Nessuna nota"}</option>`).join("")}</select><button class="btn primary" type="submit">Aggiungi</button></form>`;
+  const groups = [[_t("In ritardo"), open.filter((x) => x.due && x.due < t0)], [_t("Oggi"), open.filter((x) => x.due === t0)], [_t("Prossime"), open.filter((x) => x.due && x.due > t0)], [_t("Senza scadenza"), open.filter((x) => !x.due)]];
+  let h = pgHead(_t("Attività"), "", open.length === 1 ? _t("1 da fare") : open.length + _t(" da fare"));
+  if (TODO.on) h += `<p class="pg-note">${ic("i-task", "ic sm")} ${_t("Sincronizzate con")} <b>${_t("Microsoft To Do")}</b> (${esc((TODO.cfg.lists || []).map((l) => (TODO.cfg.names || {})[l] || _t("lista")).join(", "))}) · ${TODO.busy ? _t("sincronizzo…") : TODO.err ? _t("l'ultimo tentativo non è riuscito") : TODO.last ? _t("aggiornate ") + esc(relDate(TODO.last)) : _t("in attesa")} <button class="link-btn" type="button" data-pg="todo-sync">${_t("Sincronizza ora")}</button> <button class="link-btn" type="button" data-pg="todo-off">${_t("Togli la sincronizzazione")}</button></p>`;
+  else if (TODO.cfg.on && !ro) h += `<p class="pg-note">${ic("i-task", "ic sm")} ${_t("La sincronizzazione con")} <b>${_t("Microsoft To Do")}</b> ${_t("è attiva, ma su questo dispositivo To Do non è collegato.")} <button class="link-btn" type="button" data-pg="todo-connect">${_t("Collega qui")}</button> <button class="link-btn" type="button" data-pg="todo-off">${_t("Togli la sincronizzazione")}</button></p>`;
+  else if (Cloud.Auth.configured && !ro) h += `<p class="pg-note">${_t("Usi Microsoft To Do?")} <button class="link-btn" type="button" data-pg="todo-connect">${_t("Sincronizza le attività con To Do…")}</button></p>`;
+  if (!ro) h += `<form class="add-row" data-form="task"><input class="field" name="t" type="text" placeholder="${_t("Nuova attività…")}" autocomplete="off" aria-label="${_t("Titolo della nuova attività")}"><input class="field" name="d" type="date" aria-label="${_t("Scadenza")}"><select class="field" name="n" aria-label="${_t("Nota collegata")}">${noteOptions().map((o) => `<option value="${esc(o.value)}">${o.value ? esc(o.label) : _t("Nessuna nota")}</option>`).join("")}</select><button class="btn primary" type="submit">${_t("Aggiungi")}</button></form>`;
   h += `<section class="w">`;
   groups.forEach(([lbl, arr]) => { if (arr.length) h += `<div class="grp-h">${esc(lbl)} <span class="n">${arr.length}</span></div><div class="rows">${arr.map((x) => taskRow(x, true)).join("")}</div>`; });
-  if (!open.length) h += `<div class="empty-s">Niente da fare.${ro ? "" : " Aggiungi un'attività qui sopra, oppure collegala a una nota dal menu ⋯ della nota."}</div>`;
-  if (done.length) { const op = isOpen("done"); h += `<button class="grp-h" type="button" data-toggle="done" aria-expanded="${op}">${ic("i-caret", "ic sm")} Completate <span class="n">${done.length}</span></button>${op ? `<div class="rows">${done.slice(0, 150).map((x) => taskRow(x, true)).join("")}</div>` : ""}`; }
+  if (!open.length) h += `<div class="empty-s">${_t("Niente da fare.")}${ro ? "" : _t(" Aggiungi un'attività qui sopra, oppure collegala a una nota dal menu ⋯ della nota.")}</div>`;
+  if (done.length) { const op = isOpen("done"); h += `<button class="grp-h" type="button" data-toggle="done" aria-expanded="${op}">${ic("i-caret", "ic sm")} ${_t("Completate")} <span class="n">${done.length}</span></button>${op ? `<div class="rows">${done.slice(0, 150).map((x) => taskRow(x, true)).join("")}</div>` : ""}`; }
   h += `</section>`;
   const cl = noteChecklists();
   if (cl.length) {
-    h += `<section class="w"><header><h2>Dalle liste di controllo nelle note</h2></header>`;
+    h += `<section class="w"><header><h2>${_t("Dalle liste di controllo nelle note")}</h2></header>`;
     cl.forEach((g) => {
-      h += `<div class="grp-h">${ic("i-notes", "ic sm")}<button class="link-btn" type="button" data-note="${esc(g.id)}">${esc(g.title)}</button></div><div class="rows">${g.items.map((it) => `<div class="row-i${it.done ? " done" : ""}"><button class="chk${it.done ? " on" : ""}" type="button" data-cl="${esc(g.id)}|${it.i}" aria-pressed="${it.done}" aria-label="${it.done ? "Segna da fare" : "Segna come fatta"}: ${esc(it.text)}"${ro ? " disabled" : ""}></button><span class="grow">${esc(it.text)}</span></div>`).join("")}</div>`;
+      h += `<div class="grp-h">${ic("i-notes", "ic sm")}<button class="link-btn" type="button" data-note="${esc(g.id)}">${esc(g.title)}</button></div><div class="rows">${g.items.map((it) => `<div class="row-i${it.done ? " done" : ""}"><button class="chk${it.done ? " on" : ""}" type="button" data-cl="${esc(g.id)}|${it.i}" aria-pressed="${it.done}" aria-label="${it.done ? _t("Segna da fare") : _t("Segna come fatta")}: ${esc(it.text)}"${ro ? " disabled" : ""}></button><span class="grow">${esc(it.text)}</span></div>`).join("")}</div>`;
     });
     h += `</section>`;
   }
@@ -2079,62 +2080,62 @@ function pageCalendar() {
   const push = (k, x) => { if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(x); };
   events().forEach((e) => e.date && push(e.date, { k: "ev", ...e }));
   tasks().forEach((t) => t.due && push(t.due, { k: "task", ...t }));
-  activeReminders().forEach((n) => { const d = new Date(n.reminder); push(ymd(d), { k: "rem", id: n.id, time: hm(d), title: n.title || "Senza titolo" }); });
+  activeReminders().forEach((n) => { const d = new Date(n.reminder); push(ymd(d), { k: "rem", id: n.id, time: hm(d), title: n.title || _t("Senza titolo") }); });
   const gStart = ymd(new Date(y, m, 1 - offset)), gEnd = ymd(new Date(y, m, 1 - offset + 42));
   extEnsure(gStart, gEnd);
   extCal(gStart, gEnd).forEach((e) => { for (let k = e.date < gStart ? gStart : e.date, n = 0; k <= (e.endDate || e.date) && k < gEnd && n < 42; k = addDays(k, 1), n++) push(k, { k: "ol", id: e.id, time: e.allDay ? "" : e.time, title: e.title, color: e.color, cal: e.cal }); });
-  let cells = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"].map((d) => `<div class="dow">${d}</div>`).join("");
+  let cells = [_t("lun"), _t("mar"), _t("mer"), _t("gio"), _t("ven"), _t("sab"), _t("dom")].map((d) => `<div class="dow">${d}</div>`).join("");
   for (let i = 0; i < 42; i++) {
     const d = new Date(y, m, 1 - offset + i), k = ymd(d);
     const items = (byDay.get(k) || []).sort((a, b) => (a.k !== "task" ? a.time || "00" : "99").localeCompare(b.k !== "task" ? b.time || "00" : "99"));
-    cells += `<div class="day${d.getMonth() !== m ? " out" : ""}${k === t0 ? " today" : ""}" data-day="${k}" tabindex="0" role="button" aria-label="${esc(fLong.format(d))}${items.length ? ", " + items.length + (items.length === 1 ? " elemento" : " elementi") : ""}${S.readOnly ? "" : ". Premi per aggiungere un evento"}"><span class="num">${d.getDate()}</span>${items.slice(0, 3).map((x) => x.k === "rem"
-      ? `<button class="ev rem" type="button" data-note="${esc(x.id)}" title="Promemoria ${esc(x.time)}: ${esc(x.title)}">🔔 ${esc(x.time)} ${esc(x.title)}</button>`
+    cells += `<div class="day${d.getMonth() !== m ? " out" : ""}${k === t0 ? " today" : ""}" data-day="${k}" tabindex="0" role="button" aria-label="${esc(fLong.format(d))}${items.length ? ", " + items.length + (items.length === 1 ? _t(" elemento") : _t(" elementi")) : ""}${S.readOnly ? "" : _t(". Premi per aggiungere un evento")}"><span class="num">${d.getDate()}</span>${items.slice(0, 3).map((x) => x.k === "rem"
+      ? `<button class="ev rem" type="button" data-note="${esc(x.id)}" title="${_t("Promemoria")} ${esc(x.time)}: ${esc(x.title)}">🔔 ${esc(x.time)} ${esc(x.title)}</button>`
       : x.k === "ol"
-      ? `<button class="ev ol" type="button" data-ol="${esc(x.id)}"${OL_HEX.test(x.color || "") ? ` style="--olc:${x.color}"` : ""} title="${esc(x.cal || "Outlook")}${x.time ? " " + esc(x.time) : ""}: ${esc(x.title)}">${x.time ? esc(x.time) + " " : ""}${esc(x.title)}</button>`
+      ? `<button class="ev ol" type="button" data-ol="${esc(x.id)}"${OL_HEX.test(x.color || "") ? ` style="--olc:${x.color}"` : ""} title="${esc(x.cal || _t("Outlook"))}${x.time ? " " + esc(x.time) : ""}: ${esc(x.title)}">${x.time ? esc(x.time) + " " : ""}${esc(x.title)}</button>`
       : x.k === "ev"
-      ? `<button class="ev" type="button" data-ev="${esc(x.id)}" title="${esc((x.time ? x.time + " " : "") + (x.title || ""))}">${x.time ? esc(x.time) + " " : ""}${esc(x.title || "Evento")}</button>`
-      : `<button class="ev task${x.done ? " done" : ""}" type="button" data-task-edit="${esc(x.id)}" title="Attività: ${esc(x.title || "")}">☐ ${esc(x.title || "Attività")}</button>`).join("")}${items.length > 3 ? `<span class="more-ev">+${items.length - 3} altri</span>` : ""}</div>`;
+      ? `<button class="ev" type="button" data-ev="${esc(x.id)}" title="${esc((x.time ? x.time + " " : "") + (x.title || ""))}">${x.time ? esc(x.time) + " " : ""}${esc(x.title || _t("Evento"))}</button>`
+      : `<button class="ev task${x.done ? " done" : ""}" type="button" data-task-edit="${esc(x.id)}" title="${_t("Attività:")} ${esc(x.title || "")}">☐ ${esc(x.title || _t("Attività"))}</button>`).join("")}${items.length > 3 ? `<span class="more-ev">+${items.length - 3} ${_t("altri")}</span>` : ""}</div>`;
   }
   const days = new Date(y, m + 1, 0).getDate();
   const ag = agenda(ymd(first), days);
-  const acts = `<div class="cal-nav"><button class="btn" type="button" data-cal="today">Oggi</button><button class="icon-btn" type="button" data-cal="prev" aria-label="Mese precedente">${ic("i-back")}</button><button class="icon-btn" type="button" data-cal="next" aria-label="Mese successivo">${ic("i-fwd")}</button>${S.readOnly ? "" : `<button class="btn primary" type="button" data-pg="new-event">${ic("i-plus", "ic sm")}Evento</button>`}</div>`;
-  return pgHead(cap(fMonth.format(first)), acts, "Calendario") + olNote() + ggNote() + `<div class="cal">${cells}</div><section class="w"><header><h2>In questo mese</h2></header><div class="rows">${ag.length ? ag.map(agendaRow).join("") : `<div class="empty-s">Nessun evento o attività con scadenza in questo mese.</div>`}</div></section>`;
+  const acts = `<div class="cal-nav"><button class="btn" type="button" data-cal="today">${_t("Oggi")}</button><button class="icon-btn" type="button" data-cal="prev" aria-label="${_t("Mese precedente")}">${ic("i-back")}</button><button class="icon-btn" type="button" data-cal="next" aria-label="${_t("Mese successivo")}">${ic("i-fwd")}</button>${S.readOnly ? "" : `<button class="btn primary" type="button" data-pg="new-event">${ic("i-plus", "ic sm")}${_t("Evento")}</button>`}</div>`;
+  return pgHead(cap(fMonth.format(first)), acts, _t("Calendario")) + olNote() + ggNote() + `<div class="cal">${cells}</div><section class="w"><header><h2>${_t("In questo mese")}</h2></header><div class="rows">${ag.length ? ag.map(agendaRow).join("") : `<div class="empty-s">${_t("Nessun evento o attività con scadenza in questo mese.")}</div>`}</div></section>`;
 }
 
 function pageFiles() {
   const list = [];
-  liveNotes().sort(byUpdated).forEach((n) => parsed(n.id, n.html).atts.forEach((a) => list.push({ ...a, noteId: n.id, noteTitle: n.title || "Senza titolo", updatedAt: n.updatedAt })));
+  liveNotes().sort(byUpdated).forEach((n) => parsed(n.id, n.html).atts.forEach((a) => list.push({ ...a, noteId: n.id, noteTitle: n.title || _t("Senza titolo"), updatedAt: n.updatedAt })));
   const k = S.filesKind, shown = list.filter((a) => k === "all" || a.kind === k);
-  const seg = `<div class="seg" role="group" aria-label="Tipo di file">${[["all", "Tutti"], ["img", "Immagini"], ["doc", "Documenti"]].map(([v, l]) => `<button type="button" data-fk="${v}" class="${k === v ? "on" : ""}" aria-pressed="${k === v}">${l}</button>`).join("")}</div>`;
-  const up = !S.readOnly && Store.assets ? `<button class="btn primary" type="button" data-pg="upload">${ic("i-plus", "ic sm")}Carica file</button>` : "";
-  const cards = shown.map((a) => `<button class="file" type="button" data-note="${esc(a.noteId)}" title="Apri la nota “${esc(a.noteTitle)}”"><span class="pv">${a.kind === "img" && (a.od || /^https:/.test(a.src)) ? imgTag(a.od ? "od:" + a.od : a.src) : `<span class="ext">${esc(extOf(a.name))}</span>`}</span><span class="meta"><b>${esc(a.name)}</b><small>${esc(a.noteTitle)}${a.size ? " · " + esc(fmtSize(a.size)) : ""}</small></span></button>`).join("");
-  return pgHead("File", seg + up, list.length === 1 ? "1 allegato" : list.length + " allegati") + (shown.length ? `<div class="files">${cards}</div>` : `<p class="pg-note">${list.length ? "Nessun file di questo tipo." : "Nessun file. Allega immagini e documenti alle note con 📎 nella barra degli strumenti, oppure usa Carica file."}</p>`);
+  const seg = `<div class="seg" role="group" aria-label="${_t("Tipo di file")}">${[["all", _t("Tutti")], ["img", _t("Immagini")], ["doc", _t("Documenti")]].map(([v, l]) => `<button type="button" data-fk="${v}" class="${k === v ? "on" : ""}" aria-pressed="${k === v}">${l}</button>`).join("")}</div>`;
+  const up = !S.readOnly && Store.assets ? `<button class="btn primary" type="button" data-pg="upload">${ic("i-plus", "ic sm")}${_t("Carica file")}</button>` : "";
+  const cards = shown.map((a) => `<button class="file" type="button" data-note="${esc(a.noteId)}" title="${_t("Apri la nota “")}${esc(a.noteTitle)}”"><span class="pv">${a.kind === "img" && (a.od || /^https:/.test(a.src)) ? imgTag(a.od ? "od:" + a.od : a.src) : `<span class="ext">${esc(extOf(a.name))}</span>`}</span><span class="meta"><b>${esc(a.name)}</b><small>${esc(a.noteTitle)}${a.size ? " · " + esc(fmtSize(a.size)) : ""}</small></span></button>`).join("");
+  return pgHead(_t("File (sezione)"), seg + up, list.length === 1 ? _t("1 allegato") : list.length + _t(" allegati")) + (shown.length ? `<div class="files">${cards}</div>` : `<p class="pg-note">${list.length ? _t("Nessun file di questo tipo.") : _t("Nessun file. Allega immagini e documenti alle note con 📎 nella barra degli strumenti, oppure usa Carica file.")}</p>`);
 }
 
 function pageNotebooks() {
   const nbs = notebooks(), live = liveNotes(), ro = S.readOnly;
   const inNb = (id) => live.filter((n) => n.notebookId === id && !n.spaceId);
-  const row = (nb) => { const ns = inNb(nb.id), last = ns.reduce((m, n) => Math.max(m, n.updatedAt || 0), 0); return `<tr><td><button class="nm" type="button" data-nb="${esc(nb.id)}">${ic("i-book", "ic sm")}<span>${esc(nb.name || "Senza nome")}</span>${isShortcut("notebook", nb.id) ? ic("i-star", "ic sm star") : ""}</button></td><td class="num">${ns.length}</td><td class="num hide-s">${last ? esc(relDate(last)) : "—"}</td><td class="act"><button class="icon-btn" type="button" data-menu-nb="${esc(nb.id)}" aria-haspopup="menu" aria-label="Azioni per ${esc(nb.name || "taccuino")}">${ic("i-more")}</button></td></tr>`; };
+  const row = (nb) => { const ns = inNb(nb.id), last = ns.reduce((m, n) => Math.max(m, n.updatedAt || 0), 0); return `<tr><td><button class="nm" type="button" data-nb="${esc(nb.id)}">${ic("i-book", "ic sm")}<span>${esc(nb.name || _t("Senza nome"))}</span>${isShortcut("notebook", nb.id) ? ic("i-star", "ic sm star") : ""}</button></td><td class="num">${ns.length}</td><td class="num hide-s">${last ? esc(relDate(last)) : "—"}</td><td class="act"><button class="icon-btn" type="button" data-menu-nb="${esc(nb.id)}" aria-haspopup="menu" aria-label="${_t("Azioni per")} ${esc(nb.name || "taccuino")}">${ic("i-more")}</button></td></tr>`; };
   const stacks = [...new Set(nbs.map((n) => n.stack).filter(Boolean))].sort((a, b) => a.localeCompare(b, "it"));
   let rows = "";
-  stacks.forEach((st) => { rows += `<tr class="stack"><td colspan="3">${ic("i-stack", "ic sm")} ${esc(st)}</td><td class="act"><button class="icon-btn" type="button" data-menu-stack="${esc(st)}" aria-haspopup="menu" aria-label="Azioni per la pila ${esc(st)}">${ic("i-more")}</button></td></tr>` + nbs.filter((n) => n.stack === st).map(row).join(""); });
+  stacks.forEach((st) => { rows += `<tr class="stack"><td colspan="3">${ic("i-stack", "ic sm")} ${esc(st)}</td><td class="act"><button class="icon-btn" type="button" data-menu-stack="${esc(st)}" aria-haspopup="menu" aria-label="${_t("Azioni per la pila")} ${esc(st)}">${ic("i-more")}</button></td></tr>` + nbs.filter((n) => n.stack === st).map(row).join(""); });
   rows += nbs.filter((n) => !n.stack).map(row).join("");
-  const acts = ro ? "" : `<button class="btn primary" type="button" data-pg="new-nb">${ic("i-plus", "ic sm")}Nuovo taccuino</button>`;
-  return pgHead("Taccuini", acts, nbs.length === 1 ? "1 taccuino" : nbs.length + " taccuini") + (nbs.length ? `<table class="tbl"><thead><tr><th>Nome</th><th>Note</th><th class="hide-s">Aggiornato</th><th><span hidden>Azioni</span></th></tr></thead><tbody>${rows}</tbody></table><p class="pg-note">Per raggruppare più taccuini in una pila, apri ⋯ › Aggiungi a una pila.</p>` : `<p class="pg-note">Nessun taccuino.</p>`);
+  const acts = ro ? "" : `<button class="btn primary" type="button" data-pg="new-nb">${ic("i-plus", "ic sm")}${_t("Nuovo taccuino")}</button>`;
+  return pgHead(_t("Taccuini"), acts, nbs.length === 1 ? _t("1 taccuino") : nbs.length + _t(" taccuini")) + (nbs.length ? `<table class="tbl"><thead><tr><th>${_t("Nome")}</th><th>${_t("Note")}</th><th class="hide-s">${_t("Aggiornato")}</th><th><span hidden>${_t("Azioni")}</span></th></tr></thead><tbody>${rows}</tbody></table><p class="pg-note">${_t("Per raggruppare più taccuini in una pila, apri ⋯ › Aggiungi a una pila.")}</p>` : `<p class="pg-note">${_t("Nessun taccuino.")}</p>`);
 }
 
 function pageTags() {
   const m = allTags(), tags = [...m.keys()].sort((a, b) => a.localeCompare(b, "it"));
-  const rows = tags.map((t) => `<tr><td><button class="nm" type="button" data-tag="${esc(t)}">${ic("i-tag", "ic sm")}<span>${esc(t)}</span>${isShortcut("tag", t) ? ic("i-star", "ic sm star") : ""}</button></td><td class="num">${m.get(t)}</td><td class="act"><button class="icon-btn" type="button" data-menu-tag="${esc(t)}" aria-haspopup="menu" aria-label="Azioni per il tag ${esc(t)}">${ic("i-more")}</button></td></tr>`).join("");
-  return pgHead("Tag", "", tags.length === 1 ? "1 tag" : tags.length + " tag") + (tags.length ? `<table class="tbl"><thead><tr><th>Tag</th><th>Note</th><th><span hidden>Azioni</span></th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="pg-note">Nessun tag. Aggiungili dalla riga dei tag sotto il titolo di una nota.</p>`);
+  const rows = tags.map((t) => `<tr><td><button class="nm" type="button" data-tag="${esc(t)}">${ic("i-tag", "ic sm")}<span>${esc(t)}</span>${isShortcut("tag", t) ? ic("i-star", "ic sm star") : ""}</button></td><td class="num">${m.get(t)}</td><td class="act"><button class="icon-btn" type="button" data-menu-tag="${esc(t)}" aria-haspopup="menu" aria-label="${_t("Azioni per il tag")} ${esc(t)}">${ic("i-more")}</button></td></tr>`).join("");
+  return pgHead(_t("Tag"), "", tags.length === 1 ? _t("1 tag") : tags.length + _t(" tag")) + (tags.length ? `<table class="tbl"><thead><tr><th>${_t("Tag")}</th><th>${_t("Note")}</th><th><span hidden>${_t("Azioni")}</span></th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="pg-note">${_t("Nessun tag. Aggiungili dalla riga dei tag sotto il titolo di una nota.")}</p>`);
 }
 
 function pageSpaces() {
   const sps = spaces(), live = liveNotes(), ro = S.readOnly;
-  const rows = sps.map((s) => { const ns = live.filter((n) => n.spaceId === s.id); return `<tr><td><button class="nm" type="button" data-space="${esc(s.id)}">${ic("i-space", "ic sm")}<span>${esc(s.name || "Senza nome")}</span></button></td><td class="num">${ns.length}</td><td class="num hide-s">${s.createdBy ? "di " + esc(personName(s.createdBy)) : ""}</td><td class="act"><button class="icon-btn" type="button" data-menu-space="${esc(s.id)}" aria-haspopup="menu" aria-label="Azioni per ${esc(s.name || "spazio")}">${ic("i-more")}</button></td></tr>`; }).join("");
+  const rows = sps.map((s) => { const ns = live.filter((n) => n.spaceId === s.id); return `<tr><td><button class="nm" type="button" data-space="${esc(s.id)}">${ic("i-space", "ic sm")}<span>${esc(s.name || _t("Senza nome"))}</span></button></td><td class="num">${ns.length}</td><td class="num hide-s">${s.createdBy ? _t("di ") + esc(personName(s.createdBy)) : ""}</td><td class="act"><button class="icon-btn" type="button" data-menu-space="${esc(s.id)}" aria-haspopup="menu" aria-label="${_t("Azioni per")} ${esc(s.name || "spazio")}">${ic("i-more")}</button></td></tr>`; }).join("");
   resolveNames(sps.map((s) => s.createdBy));
-  const acts = ro ? "" : `<button class="btn primary" type="button" data-pg="new-space">${ic("i-plus", "ic sm")}Nuovo spazio</button>`;
-  return pgHead("Spazi", acts, "Taccuini condivisi") + `<p class="pg-note">Gli spazi sono visibili a tutte le persone con cui condividi Quaderno (menu Condividi). Chi ha accesso come collaboratore può anche scrivere. I tuoi taccuini personali restano privati.</p>` + (sps.length ? `<table class="tbl"><thead><tr><th>Spazio</th><th>Note</th><th class="hide-s">Creato</th><th><span hidden>Azioni</span></th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="pg-note">Nessuno spazio.</p>`);
+  const acts = ro ? "" : `<button class="btn primary" type="button" data-pg="new-space">${ic("i-plus", "ic sm")}${_t("Nuovo spazio")}</button>`;
+  return pgHead(_t("Spazi"), acts, _t("Taccuini condivisi")) + `<p class="pg-note">${_t("Gli spazi sono visibili a tutte le persone con cui condividi Quaderno (menu Condividi). Chi ha accesso come collaboratore può anche scrivere. I tuoi taccuini personali restano privati.")}</p>` + (sps.length ? `<table class="tbl"><thead><tr><th>${_t("Spazio")}</th><th>${_t("Note")}</th><th class="hide-s">${_t("Creato")}</th><th><span hidden>${_t("Azioni")}</span></th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="pg-note">${_t("Nessuno spazio.")}</p>`);
 }
 
 function renderPage(force) {
@@ -2174,7 +2175,7 @@ function toggleHome(id) {
   const n = S.items.get(id);
   if (!n || S.readOnly || n.trashed) return;
   patchNote(id, { home: n.home ? null : Date.now() }, false);
-  toast(n.home ? "Tolta dall'evidenza: la nota resta in Note." : "Nota in evidenza: la trovi in cima alla Home.");
+  toast(n.home ? _t("Tolta dall'evidenza: la nota resta in Note.") : _t("Nota in evidenza: la trovi in cima alla Home."));
 }
 /* Home tiles look like small planners: each note keeps the same cover colour, chosen from its id. */
 const AG_COVERS = ["#2f6b4f", "#24476b", "#8a2f3c", "#b07d2a", "#5b3a6e", "#a0522d", "#3f4a5a", "#9c4a6b"];
@@ -2187,14 +2188,14 @@ function agCovers(list) {
   return list;
 }
 function tileCard(n, ro, cover) {
-  const t = esc(n.title || "Senza titolo");
-  return `<div class="tile ag${n.home ? " feat" : ""}" data-tile="${esc(n.id)}" style="--cv:${cover || AG_COVERS[agHash(n.id)]}">${n.home ? `<span class="feat-b" aria-hidden="true">${ic("i-home", "ic sm")}In evidenza</span>` : ""}${miniCard(n)}${ro ? "" : `<button class="tile-grip" type="button" data-grip="${esc(n.id)}" aria-label="Sposta “${t}”: trascina o usa le frecce" title="Trascina per spostare">⠿</button><button class="tile-x" type="button" data-untile="${esc(n.id)}" aria-label="Togli “${t}” dalla Home" title="Togli dalla Home">×</button>`}</div>`;
+  const t = esc(n.title || _t("Senza titolo"));
+  return `<div class="tile ag${n.home ? " feat" : ""}" data-tile="${esc(n.id)}" style="--cv:${cover || AG_COVERS[agHash(n.id)]}">${n.home ? `<span class="feat-b" aria-hidden="true">${ic("i-home", "ic sm")}${_t("In evidenza")}</span>` : ""}${miniCard(n)}${ro ? "" : `<button class="tile-grip" type="button" data-grip="${esc(n.id)}" aria-label="${_t("Sposta “")}${t}${_t("”: trascina o usa le frecce")}" title="${_t("Trascina per spostare")}">⠿</button><button class="tile-x" type="button" data-untile="${esc(n.id)}" aria-label="${_t("Togli “")}${t}${_t("” dalla Home")}" title="${_t("Togli dalla Home")}">×</button>`}</div>`;
 }
 async function homeAdd() {
   const cur = new Set(homeIds());
-  const opts = liveNotes().filter((n) => !cur.has(n.id)).sort(byUpdated).slice(0, 400).map((n) => ({ value: n.id, label: (n.title || "Senza titolo").slice(0, 70) + (containerName(n) ? " — " + containerName(n).slice(0, 30) : "") }));
-  if (!opts.length) { toast("Tutte le note sono già nella Home."); return; }
-  const r = await dialog({ title: "Aggiungi una nota alla Home", fields: [{ name: "id", label: "Nota", type: "select", value: opts[0].value, options: opts }], ok: "Aggiungi" });
+  const opts = liveNotes().filter((n) => !cur.has(n.id)).sort(byUpdated).slice(0, 400).map((n) => ({ value: n.id, label: (n.title || _t("Senza titolo")).slice(0, 70) + (containerName(n) ? " — " + containerName(n).slice(0, 30) : "") }));
+  if (!opts.length) { toast(_t("Tutte le note sono già nella Home.")); return; }
+  const r = await dialog({ title: _t("Aggiungi una nota alla Home"), fields: [{ name: "id", label: _t("Nota"), type: "select", value: opts[0].value, options: opts }], ok: _t("Aggiungi") });
   if (r) setHome([...homeIds(), r.values.id]);
 }
 let boxObs = null, boxTimer = null;
@@ -2216,8 +2217,8 @@ function watchHomeBox() {
 }
 
 /* ---------- page background ---------- */
-const PAPER_COLORS = [["", "Bianco"], ["yellow", "Giallo"], ["green", "Verde"], ["blue", "Azzurro"], ["pink", "Rosa"], ["purple", "Lilla"], ["orange", "Pesca"], ["gray", "Grigio"]];
-const PAPER_STYLES = [["", "Liscio"], ["grid", "Quadretti"], ["grid-small", "Quadretti piccoli"], ["lines", "Righe larghe"], ["lines-tight", "Righe strette"]];
+const PAPER_COLORS = [["", _t("Bianco")], ["yellow", _t("Giallo")], ["green", _t("Verde")], ["blue", _t("Azzurro")], ["pink", _t("Rosa")], ["purple", _t("Lilla")], ["orange", _t("Pesca")], ["gray", _t("Grigio")]];
+const PAPER_STYLES = [["", _t("Liscio")], ["grid", _t("Quadretti")], ["grid-small", _t("Quadretti piccoli")], ["lines", _t("Righe larghe")], ["lines-tight", _t("Righe strette")]];
 const PAPER_HEX = { yellow: "#fff7d1", green: "#e6f5e8", blue: "#e5effb", pink: "#fde8ee", purple: "#efe9fb", orange: "#fdeedc", gray: "#eef0f3" };
 const paperColor = (n) => (n && PAPER_HEX[n.paperColor] ? n.paperColor : "");
 const paperStyle = (n) => (n && PAPER_STYLES.some((s) => s[0] && s[0] === n.paper) ? n.paper : "");
@@ -2246,8 +2247,8 @@ function paperMenu(anchor) {
   const pop = $("#pop");
   const draw = () => {
     const cur = S.items.get(ed.id) || n, c = paperColor(cur), s = paperStyle(cur);
-    pop.innerHTML = `<div class="hd">Colore della pagina</div><div class="pp-row">${PAPER_COLORS.map(([k, l]) => `<button type="button" class="pp-sw paperbg${k ? " pp-" + k : ""}" data-pc="${k}" aria-pressed="${c === k}" title="${l}" aria-label="${l}"></button>`).join("")}</div>`
-      + `<div class="hd">Stile della pagina</div><div class="pp-row">${PAPER_STYLES.map(([k, l]) => `<button type="button" class="pp-st" data-ps="${k}" aria-pressed="${s === k}"><span class="pv paperbg${c ? " pp-" + c : ""}"${k ? ` data-paper="${k}"` : ""}></span>${l}</button>`).join("")}</div>`;
+    pop.innerHTML = `<div class="hd">${_t("Colore della pagina")}</div><div class="pp-row">${PAPER_COLORS.map(([k, l]) => `<button type="button" class="pp-sw paperbg${k ? " pp-" + k : ""}" data-pc="${k}" aria-pressed="${c === k}" title="${l}" aria-label="${l}"></button>`).join("")}</div>`
+      + `<div class="hd">${_t("Stile della pagina")}</div><div class="pp-row">${PAPER_STYLES.map(([k, l]) => `<button type="button" class="pp-st" data-ps="${k}" aria-pressed="${s === k}"><span class="pv paperbg${c ? " pp-" + c : ""}"${k ? ` data-paper="${k}"` : ""}></span>${l}</button>`).join("")}</div>`;
   };
   draw();
   pop.classList.add("paper-pop");
@@ -2276,26 +2277,26 @@ function paperMenu(anchor) {
 
 /* ---------- app colours (prefs.palette) and Home background (prefs.homeBg) ---------- */
 const PALETTES = {
-  "": { name: "Classico",
+  "": { name: _t("Classico"),
     light: { accent: "#2f54d4", "accent-soft": "#e7ecfc", "accent-fg": "#ffffff", side: "#1a2130", "side-fg": "#d8dde7", "side-muted": "#8b94a7", "side-hover": "#252e40", "side-active": "#2e3a55", bg: "#f4f6f9" } },
-  foresta: { name: "Foresta",
+  foresta: { name: _t("Foresta"),
     light: { accent: "#2f7d4f", "accent-soft": "#e2f2e8", "accent-fg": "#ffffff", side: "#17261d", "side-fg": "#d6e4da", "side-muted": "#8aa394", "side-hover": "#22362a", "side-active": "#2b4636", bg: "#f2f6f3", hb: "rgba(47,125,79,.09)", hbs: "rgba(47,125,79,.26)" },
     dark: { accent: "#6fcf97", "accent-soft": "#1a2e22", "accent-fg": "#0c140f", side: "#0d1510", "side-fg": "#cfe0d4", "side-muted": "#7c9786", "side-hover": "#16221a", "side-active": "#1e3024", bg: "#111712", hb: "rgba(111,207,151,.09)", hbs: "rgba(111,207,151,.26)" } },
-  tramonto: { name: "Tramonto",
+  tramonto: { name: _t("Tramonto"),
     light: { accent: "#c2410c", "accent-soft": "#fdebe1", "accent-fg": "#ffffff", side: "#2a1a14", "side-fg": "#efdcd3", "side-muted": "#b08f80", "side-hover": "#3a251c", "side-active": "#4a2f23", bg: "#f8f4f1", hb: "rgba(194,65,12,.08)", hbs: "rgba(194,65,12,.24)" },
     dark: { accent: "#fb923c", "accent-soft": "#3a2216", "accent-fg": "#1a0e08", side: "#170e0a", "side-fg": "#ead7cd", "side-muted": "#a08476", "side-hover": "#221510", "side-active": "#2e1c14", bg: "#17120f", hb: "rgba(251,146,60,.09)", hbs: "rgba(251,146,60,.26)" } },
-  lavanda: { name: "Lavanda",
+  lavanda: { name: _t("Lavanda"),
     light: { accent: "#7c3aed", "accent-soft": "#efe7fd", "accent-fg": "#ffffff", side: "#221a33", "side-fg": "#e0d8f0", "side-muted": "#9d90b8", "side-hover": "#2e2444", "side-active": "#3b2f57", bg: "#f6f4fa", hb: "rgba(124,58,237,.08)", hbs: "rgba(124,58,237,.24)" },
     dark: { accent: "#b794f6", "accent-soft": "#2a2141", "accent-fg": "#120c1f", side: "#120e1c", "side-fg": "#dcd3ee", "side-muted": "#8f82ab", "side-hover": "#1b1529", "side-active": "#251d38", bg: "#14111b", hb: "rgba(183,148,246,.09)", hbs: "rgba(183,148,246,.26)" } },
-  mare: { name: "Mare",
+  mare: { name: _t("Mare"),
     light: { accent: "#0e7490", "accent-soft": "#dff1f6", "accent-fg": "#ffffff", side: "#102a33", "side-fg": "#d3e8ee", "side-muted": "#86a9b4", "side-hover": "#183844", "side-active": "#1f4655", bg: "#f1f6f8", hb: "rgba(14,116,144,.08)", hbs: "rgba(14,116,144,.24)" },
     dark: { accent: "#5ec8de", "accent-soft": "#13303a", "accent-fg": "#06161b", side: "#0a1a20", "side-fg": "#cfe5eb", "side-muted": "#7fa2ad", "side-hover": "#11252d", "side-active": "#183240", bg: "#0f1619", hb: "rgba(94,200,222,.09)", hbs: "rgba(94,200,222,.26)" } },
-  rosa: { name: "Rosa antico",
+  rosa: { name: _t("Rosa antico"),
     light: { accent: "#be185d", "accent-soft": "#fce7f0", "accent-fg": "#ffffff", side: "#262626", "side-fg": "#e5e5e5", "side-muted": "#a3a3a3", "side-hover": "#333333", "side-active": "#404040", bg: "#f5f5f4", hb: "rgba(190,24,93,.07)", hbs: "rgba(190,24,93,.22)" },
     dark: { accent: "#f472b6", "accent-soft": "#3a1c2b", "accent-fg": "#1a0a12", side: "#111111", "side-fg": "#e2e2e2", "side-muted": "#8f8f8f", "side-hover": "#1c1c1c", "side-active": "#262626", bg: "#141414", hb: "rgba(244,114,182,.09)", hbs: "rgba(244,114,182,.26)" } },
 };
-const HOME_BGS = [["", "Nessuno"], ["sughero-chiaro", "Sughero chiaro"], ["acquerello", "Acquerello"], ["maiolica", "Maiolica"], ["terrazzo", "Terrazzo"], ["tartan", "Tartan"], ["marmo", "Venature"],
-  ["notte-oro", "Notte e oro"], ["bosco-lime", "Bosco e lime"], ["petrolio-corallo", "Petrolio e corallo"], ["bianco-nero", "Bianco e nero"], ["viola-arancio", "Viola e arancio"], ["blu-giallo", "Blu e giallo"]];
+const HOME_BGS = [["", _t("Nessuno")], ["sughero-chiaro", _t("Sughero chiaro")], ["acquerello", _t("Acquerello")], ["maiolica", _t("Maiolica")], ["terrazzo", _t("Terrazzo")], ["tartan", _t("Tartan")], ["marmo", _t("Venature")],
+  ["notte-oro", _t("Notte e oro")], ["bosco-lime", _t("Bosco e lime")], ["petrolio-corallo", _t("Petrolio e corallo")], ["bianco-nero", _t("Bianco e nero")], ["viola-arancio", _t("Viola e arancio")], ["blu-giallo", _t("Blu e giallo")]];
 const curPalette = () => (PALETTES[P().palette] ? P().palette : "");
 const curHomeBg = () => (HOME_BGS.some((b) => b[0] === P().homeBg) ? P().homeBg : "");
 /* Palette CSS is generated once: a palette overrides the base colours, in light and in dark mode. */
@@ -2348,18 +2349,18 @@ function choicePop(anchor, { title, items, current, preview, onPick, note }) {
 }
 function paletteMenu(anchor) {
   choicePop(anchor, {
-    title: "Colori dell'app",
+    title: _t("Colori dell'app"),
     items: Object.entries(PALETTES).map(([k, p]) => [k, p.name]),
     current: curPalette,
     preview: (k) => { const c = PALETTES[k].light; return `<span class="pv pal-pv"><i style="background:${c.side}"></i><i style="background:${c.accent}"></i><i style="background:${c["accent-soft"]}"></i><i style="background:${c.bg}"></i></span>`; },
     onPick: (k) => { setPrefs({ palette: k }); applyLook(); renderAll(); },
-    note: "Valgono anche in modalità scura. Il pulsante Condividi resta blu.",
+    note: _t("Valgono anche in modalità scura. Il pulsante Condividi resta blu."),
   });
 }
 function homeBgMenu(anchor) {
   if (S.filter.type !== "home") setFilter({ type: "home" });
   choicePop(anchor, {
-    title: "Sfondo della Home",
+    title: _t("Sfondo della Home"),
     items: HOME_BGS,
     current: curHomeBg,
     preview: (k) => `<span class="pv hbg"${k ? ` data-hbg="${k}"` : ""}></span>`,
@@ -2374,14 +2375,25 @@ function applyHomeBg() {
 function personalizeMenu(anchor) {
   const snd = RINGTONES.find((r) => r[0] === curRingtone());
   openMenu(anchor, [
-    { head: "Personalizza" },
-    { label: "Voci del menu…", icon: "i-gear", action: customizeMenu },
-    { label: "Colori dell'app…", icon: "i-swatch", k: (PALETTES[curPalette()] || {}).name || "", action: () => paletteMenu(anchor) },
-    { label: "Colore e sfondo della Home…", icon: "i-pattern", k: (HOME_BGS.find((b) => b[0] === curHomeBg()) || ["", "Nessuno"])[1], action: () => homeBgMenu(anchor) },
-    { label: "Suoneria dei promemoria…", icon: "i-bell", k: snd ? snd[1] : "", action: () => ringtoneMenu(anchor) },
-    { label: isMuted() ? "Suono silenziato" : "Silenzia il suono…", icon: isMuted() ? "i-vol-off" : "i-vol", k: isMuted() ? muteLabel() : "", action: () => muteMenu(anchor) },
+    { head: _t("Personalizza") },
+    { label: _t("Voci del menu…"), icon: "i-gear", action: customizeMenu },
+    { label: _t("Colori dell'app…"), icon: "i-swatch", k: (PALETTES[curPalette()] || {}).name || "", action: () => paletteMenu(anchor) },
+    { label: _t("Colore e sfondo della Home…"), icon: "i-pattern", k: (HOME_BGS.find((b) => b[0] === curHomeBg()) || ["", _t("Nessuno")])[1], action: () => homeBgMenu(anchor) },
+    { label: _t("Suoneria dei promemoria…"), icon: "i-bell", k: snd ? snd[1] : "", action: () => ringtoneMenu(anchor) },
+    { label: "Lingua / Language", icon: "i-info", k: L10N.lang === "en" ? "English" : "Italiano", action: () => langMenu(anchor) },
+    { label: isMuted() ? _t("Suono silenziato") : _t("Silenzia il suono…"), icon: isMuted() ? "i-vol-off" : "i-vol", k: isMuted() ? muteLabel() : "", action: () => muteMenu(anchor) },
     "-",
-    { label: "Torna al menu", icon: "i-back", action: () => acctMenu(anchor) },
+    { label: _t("Torna al menu"), icon: "i-back", action: () => acctMenu(anchor) },
+  ]);
+}
+
+/* The language of the interface, per device. Changing it reloads Quaderno (notes are saved first). */
+function langMenu(anchor) {
+  const pick = (l) => { if (l === L10N.lang) return; flushEditor(); L10N.set(l); toast(l === "en" ? "Switching to English…" : "Passo all'italiano…"); setTimeout(() => location.reload(), 400); };
+  openMenu(anchor, [
+    { head: "Lingua / Language" },
+    { label: "Italiano", icon: "i-info", k: L10N.lang === "it" ? "✓" : "", action: () => pick("it") },
+    { label: "English", icon: "i-info", k: L10N.lang === "en" ? "✓" : "", action: () => pick("en") },
   ]);
 }
 
@@ -2390,9 +2402,9 @@ function personalizeMenu(anchor) {
    prefs.ringtone holds the choice ("" = no sound). Browsers only allow sound after the first tap or key on the page:
    the audio is unlocked then, so a reminder that arrives later can ring. */
 const RINGTONES = [
-  ["campanella", "Campanella"], ["carillon", "Carillon"], ["marimba", "Marimba"], ["arpa", "Arpa"], ["gocce", "Gocce"],
-  ["sveglia", "Sveglia classica"], ["cinguettio", "Cinguettio"], ["xilofono", "Xilofono"], ["dindon", "Din don"], ["digitale", "Digitale"],
-  ["", "Nessun suono"],
+  ["campanella", _t("Campanella")], ["carillon", _t("Carillon")], ["marimba", _t("Marimba")], ["arpa", _t("Arpa")], ["gocce", _t("Gocce")],
+  ["sveglia", _t("Sveglia classica")], ["cinguettio", _t("Cinguettio")], ["xilofono", _t("Xilofono")], ["dindon", _t("Din don")], ["digitale", _t("Digitale")],
+  ["", _t("Nessun suono")],
 ];
 const curRingtone = () => { const r = P().ringtone; return r === undefined ? "campanella" : RINGTONES.some((x) => x[0] === r) ? r : "campanella"; };
 const SND = { ctx: null };
@@ -2440,14 +2452,14 @@ const isMuted = () => !!muteUntil();
 function muteLabel() {
   const u = muteUntil();
   if (!u) return "";
-  if (u >= MUTE_EVER) return "finché non lo riattivi";
+  if (u >= MUTE_EVER) return _t("finché non lo riattivi");
   const d = new Date(u);
-  return (ymd(d) === todayStr() ? "fino alle " : "fino a " + fWhen.format(d).replace(/,? \d{1,2}:\d{2}$/, "") + " alle ") + hm(d);
+  return (ymd(d) === todayStr() ? _t("fino alle ") : _t("fino a ") + fWhen.format(d).replace(/,? \d{1,2}:\d{2}$/, "") + _t(" alle ")) + hm(d);
 }
 function setMute(until) {
   lsSet(MUTE_KEY, until ? String(until) : "");
   stopRingtone(); updateMuteBtn();
-  toast(until ? "Suono dei promemoria silenziato " + muteLabel() + ". Gli avvisi compaiono lo stesso." : "Suono dei promemoria riattivato");
+  toast(until ? _t("Suono dei promemoria silenziato ") + muteLabel() + ". Gli avvisi compaiono lo stesso." : _t("Suono dei promemoria riattivato"));
 }
 function updateMuteBtn() {
   const b = $("#btnMute");
@@ -2455,7 +2467,7 @@ function updateMuteBtn() {
   const m = isMuted();
   b.classList.toggle("muted", m);
   b.innerHTML = ic(m ? "i-vol-off" : "i-vol");
-  b.title = m ? "Suono dei promemoria silenziato " + muteLabel() + ": tocca per riattivarlo o cambiare" : "Suono dei promemoria attivo: tocca per silenziarlo";
+  b.title = m ? _t("Suono dei promemoria silenziato ") + muteLabel() + _t(": tocca per riattivarlo o cambiare") : _t("Suono dei promemoria attivo: tocca per silenziarlo");
   b.setAttribute("aria-label", b.title);
   b.setAttribute("aria-pressed", m ? "true" : "false");
 }
@@ -2463,14 +2475,14 @@ function muteMenu(anchor) {
   const m = isMuted(), tomorrow8 = (() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0); return d.getTime(); })();
   const snd = RINGTONES.find((r) => r[0] === curRingtone());
   openMenu(anchor, [
-    { head: m ? "Suono silenziato " + muteLabel() : "Suono dei promemoria: " + (snd && snd[0] ? snd[1] : "nessuno") },
-    m && { label: "Riattiva il suono", icon: "i-vol", action: () => setMute(0) },
-    { label: "Silenzia per 1 ora", icon: "i-vol-off", action: () => setMute(Date.now() + 3600000) },
-    { label: "Silenzia per 8 ore", icon: "i-vol-off", action: () => setMute(Date.now() + 8 * 3600000) },
-    { label: "Silenzia fino a domani alle 8:00", icon: "i-vol-off", action: () => setMute(tomorrow8) },
-    { label: "Silenzia finché non lo riattivo", icon: "i-vol-off", action: () => setMute(MUTE_EVER) },
+    { head: m ? _t("Suono silenziato ") + muteLabel() : _t("Suono dei promemoria: ") + (snd && snd[0] ? snd[1] : _t("nessuno")) },
+    m && { label: _t("Riattiva il suono"), icon: "i-vol", action: () => setMute(0) },
+    { label: _t("Silenzia per 1 ora"), icon: "i-vol-off", action: () => setMute(Date.now() + 3600000) },
+    { label: _t("Silenzia per 8 ore"), icon: "i-vol-off", action: () => setMute(Date.now() + 8 * 3600000) },
+    { label: _t("Silenzia fino a domani alle 8:00"), icon: "i-vol-off", action: () => setMute(tomorrow8) },
+    { label: _t("Silenzia finché non lo riattivo"), icon: "i-vol-off", action: () => setMute(MUTE_EVER) },
     "-",
-    { label: "Scegli la suoneria…", icon: "i-bell", action: () => ringtoneMenu(anchor) },
+    { label: _t("Scegli la suoneria…"), icon: "i-bell", action: () => ringtoneMenu(anchor) },
   ]);
 }
 /* Stops a ringtone that is playing now. */
@@ -2491,12 +2503,12 @@ function playRingtone(key = curRingtone(), times = 1, preview = false) {
 }
 function ringtoneMenu(anchor) {
   choicePop(anchor, {
-    title: "Suoneria dei promemoria",
+    title: _t("Suoneria dei promemoria"),
     items: RINGTONES,
     current: curRingtone,
     preview: (k) => `<span class="pv snd-pv" aria-hidden="true">${k ? "♪" : "—"}</span>`,
     onPick: (k) => { setPrefs({ ringtone: k }); if (k) playRingtone(k, 1, true); },
-    note: "Tocca un suono per sentirlo. Suona quando scade un promemoria, con Quaderno aperto. Per silenziarlo usa l'altoparlante accanto a Promemoria.",
+    note: _t("Tocca un suono per sentirlo. Suona quando scade un promemoria, con Quaderno aperto. Per silenziarlo usa l'altoparlante accanto a Promemoria."),
   });
 }
 
@@ -2506,11 +2518,11 @@ const APP = (() => {
   const s = document.querySelector('script[src*="app.js"]'), m = s && /[?&]v=(\d{4})(\d{2})(\d{2})([a-z]*)/.exec(s.getAttribute("src"));
   if (!m) return { version: "", date: "" };
   const d = new Date(+m[1], +m[2] - 1, +m[3]);
-  return { version: `${m[1]}.${m[2]}.${m[3]}${m[4]}`, date: new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "long", year: "numeric" }).format(d) };
+  return { version: `${m[1]}.${m[2]}.${m[3]}${m[4]}`, date: new Intl.DateTimeFormat(L10N.locale, { day: "numeric", month: "long", year: "numeric" }).format(d) };
 })();
 const APP_DEV = "Nicodemo Lozan";
 function showInfo() {
-  dialog({ title: "Informazioni su Quaderno", text: [APP.version ? "Versione: " + APP.version : "", APP.date ? "Data di rilascio: " + APP.date : "", "Sviluppatore: " + APP_DEV].filter(Boolean).join("\n"), ok: "Chiudi", cancel: null });
+  dialog({ title: _t("Informazioni su Quaderno"), text: [APP.version ? _t("Versione: ") + APP.version : "", APP.date ? _t("Data di rilascio: ") + APP.date : "", _t("Sviluppatore: ") + APP_DEV].filter(Boolean).join("\n"), ok: _t("Chiudi"), cancel: null });
 }
 async function refreshApp() {
   const b = $("#btnRefresh");
@@ -2523,8 +2535,8 @@ async function refreshApp() {
 }
 
 /* ---------- weather (Open-Meteo: free, no account; it only receives the chosen city's coordinates) ---------- */
-const WX_CODES = { 0: ["☀️", "Sereno"], 1: ["🌤️", "Poco nuvoloso"], 2: ["⛅", "Parzialmente nuvoloso"], 3: ["☁️", "Nuvoloso"], 45: ["🌫️", "Nebbia"], 48: ["🌫️", "Nebbia con brina"], 51: ["🌦️", "Pioviggine debole"], 53: ["🌦️", "Pioviggine"], 55: ["🌦️", "Pioviggine intensa"], 56: ["🌧️", "Pioviggine gelata"], 57: ["🌧️", "Pioviggine gelata"], 61: ["🌧️", "Pioggia debole"], 63: ["🌧️", "Pioggia"], 65: ["🌧️", "Pioggia forte"], 66: ["🌧️", "Pioggia gelata"], 67: ["🌧️", "Pioggia gelata forte"], 71: ["🌨️", "Neve debole"], 73: ["🌨️", "Neve"], 75: ["❄️", "Neve forte"], 77: ["🌨️", "Nevischio"], 80: ["🌦️", "Rovesci deboli"], 81: ["🌦️", "Rovesci"], 82: ["⛈️", "Rovesci forti"], 85: ["🌨️", "Rovesci di neve"], 86: ["🌨️", "Forti rovesci di neve"], 95: ["⛈️", "Temporale"], 96: ["⛈️", "Temporale con grandine"], 99: ["⛈️", "Temporale con grandine"] };
-const fWeekday = new Intl.DateTimeFormat("it-IT", { weekday: "long" });
+const WX_CODES = { 0: ["☀️", _t("Sereno")], 1: ["🌤️", _t("Poco nuvoloso")], 2: ["⛅", _t("Parzialmente nuvoloso")], 3: ["☁️", _t("Nuvoloso")], 45: ["🌫️", _t("Nebbia")], 48: ["🌫️", _t("Nebbia con brina")], 51: ["🌦️", _t("Pioviggine debole")], 53: ["🌦️", _t("Pioviggine")], 55: ["🌦️", _t("Pioviggine intensa")], 56: ["🌧️", _t("Pioviggine gelata")], 57: ["🌧️", _t("Pioviggine gelata")], 61: ["🌧️", _t("Pioggia debole")], 63: ["🌧️", _t("Pioggia")], 65: ["🌧️", _t("Pioggia forte")], 66: ["🌧️", _t("Pioggia gelata")], 67: ["🌧️", _t("Pioggia gelata forte")], 71: ["🌨️", _t("Neve debole")], 73: ["🌨️", _t("Neve")], 75: ["❄️", _t("Neve forte")], 77: ["🌨️", _t("Nevischio")], 80: ["🌦️", _t("Rovesci deboli")], 81: ["🌦️", _t("Rovesci")], 82: ["⛈️", _t("Rovesci forti")], 85: ["🌨️", _t("Rovesci di neve")], 86: ["🌨️", _t("Forti rovesci di neve")], 95: ["⛈️", _t("Temporale")], 96: ["⛈️", _t("Temporale con grandine")], 99: ["⛈️", _t("Temporale con grandine")] };
+const fWeekday = new Intl.DateTimeFormat(L10N.locale, { weekday: "long" });
 function wxInfo(code, day = true) { const w = WX_CODES[code] || ["🌡️", "—"]; return [!day && code <= 1 ? "🌙" : w[0], w[1]]; }
 const WX = {
   data: null, at: 0, key: "", busy: false, err: "", tried: 0,
@@ -2551,27 +2563,27 @@ const WX = {
   },
   html() {
     const p = this.place();
-    if (!p) return `<button class="wx" type="button" data-pg="wx-set" title="Scegli la città per il meteo"><span class="wx-e" aria-hidden="true">🌤️</span><span class="wx-c"><b>Meteo</b><small>Scegli la città</small></span></button>`;
+    if (!p) return `<button class="wx" type="button" data-pg="wx-set" title="${_t("Scegli la città per il meteo")}"><span class="wx-e" aria-hidden="true">🌤️</span><span class="wx-c"><b>${_t("Meteo")}</b><small>${_t("Scegli la città")}</small></span></button>`;
     const d = this.key === this.keyOf(p) ? this.data : null;
-    if (!d) return `<button class="wx" type="button" data-pg="wx-menu" title="Meteo di ${esc(p.name)}"><span class="wx-e" aria-hidden="true">🌡️</span><span class="wx-c"><b>${esc(p.name)}</b><small>${this.err ? "Meteo non raggiungibile" : "Carico il meteo…"}</small></span></button>`;
+    if (!d) return `<button class="wx" type="button" data-pg="wx-menu" title="${_t("Meteo di")} ${esc(p.name)}"><span class="wx-e" aria-hidden="true">🌡️</span><span class="wx-c"><b>${esc(p.name)}</b><small>${this.err ? _t("Meteo non raggiungibile") : _t("Carico il meteo…")}</small></span></button>`;
     const [e, label] = wxInfo(d.current.weather_code, d.current.is_day !== 0);
     const max = Math.round(d.daily.temperature_2m_max[0]), min = Math.round(d.daily.temperature_2m_min[0]);
-    return `<button class="wx" type="button" data-pg="wx-menu" aria-haspopup="menu" title="${esc(label)} a ${esc(p.name)} · aggiornato ${esc(relDate(this.at))}"><span class="wx-e" aria-hidden="true">${e}</span><span class="wx-t">${Math.round(d.current.temperature_2m)}°</span><span class="wx-c"><b>${esc(p.name)}</b><small>${esc(label)} · ${max}° / ${min}°</small></span></button>`;
+    return `<button class="wx" type="button" data-pg="wx-menu" aria-haspopup="menu" title="${esc(label)} a ${esc(p.name)} ${_t("· aggiornato")} ${esc(relDate(this.at))}"><span class="wx-e" aria-hidden="true">${e}</span><span class="wx-t">${Math.round(d.current.temperature_2m)}°</span><span class="wx-c"><b>${esc(p.name)}</b><small>${esc(label)} · ${max}° / ${min}°</small></span></button>`;
   },
 };
 async function chooseCity() {
   if (S.readOnly) return;
-  const q = await ask({ title: "Città per il meteo", text: "Scrivi il nome della città, per esempio Milano. Il meteo arriva da Open-Meteo, un servizio gratuito che riceve solo la città scelta.", input: (WX.place() || {}).name || "", ok: "Cerca" });
+  const q = await ask({ title: _t("Città per il meteo"), text: _t("Scrivi il nome della città, per esempio Milano. Il meteo arriva da Open-Meteo, un servizio gratuito che riceve solo la città scelta."), input: (WX.place() || {}).name || "", ok: _t("Cerca") });
   if (!q) return;
   let res;
   try {
-    const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=it&format=json`);
+    const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=${L10N.lang}&format=json`);
     res = ((await r.json()) || {}).results || [];
-  } catch (e) { toast(navigator.onLine === false ? "Sei offline: riprova quando c'è connessione." : "Il servizio meteo non è raggiungibile da qui."); return; }
-  if (!res.length) { toast(`Nessuna città trovata per “${q}”.`); return; }
+  } catch (e) { toast(navigator.onLine === false ? _t("Sei offline: riprova quando c'è connessione.") : _t("Il servizio meteo non è raggiungibile da qui.")); return; }
+  if (!res.length) { toast(`${_t("Nessuna città trovata per “")}${q}”.`); return; }
   let pick = res[0];
   if (res.length > 1) {
-    const r = await dialog({ title: "Quale città?", fields: [{ name: "i", label: "Città", type: "select", value: "0", options: res.map((c, i) => ({ value: String(i), label: [c.name, c.admin1, c.country].filter(Boolean).join(", ") })) }], ok: "Scegli" });
+    const r = await dialog({ title: _t("Quale città?"), fields: [{ name: "i", label: _t("Città"), type: "select", value: "0", options: res.map((c, i) => ({ value: String(i), label: [c.name, c.admin1, c.country].filter(Boolean).join(", ") })) }], ok: _t("Scegli") });
     if (!r) return;
     pick = res[+r.values.i];
   }
@@ -2585,15 +2597,15 @@ function wxMenu(anchor) {
   const pop = $("#pop"), p = WX.place() || {}, d = WX.key && p.lat !== undefined && WX.key === WX.keyOf(p) ? WX.data : null;
   const rows = d ? d.daily.time.map((t, i) => {
     const [e, l] = wxInfo(d.daily.weather_code[i]);
-    return `<div class="wx-row"><span>${i === 0 ? "Oggi" : i === 1 ? "Domani" : cap(fWeekday.format(parseYmd(t)))}</span><span class="wx-e" aria-hidden="true">${e}</span><span class="wx-l">${esc(l)}</span><b>${Math.round(d.daily.temperature_2m_max[i])}°</b><small>${Math.round(d.daily.temperature_2m_min[i])}°</small></div>`;
-  }).join("") : `<div class="hd" style="font-weight:400">${WX.err === "offline" ? "Sei offline: le previsioni arrivano appena torna la connessione." : WX.err ? "Il servizio meteo non è raggiungibile da qui." : "Carico le previsioni…"}</div>`;
-  pop.innerHTML = `<div class="hd">${esc(p.name || "Meteo")}${p.region ? " — " + esc(p.region) : ""}</div>${rows}<hr>`
-    + `<button type="button" data-w="refresh">${ic("i-refresh")}<span>Aggiorna il meteo</span></button>`
-    + (S.readOnly ? "" : `<button type="button" data-w="city">${ic("i-edit")}<span>Cambia città…</span></button>`)
-    + `<div class="hd" style="font-weight:400">Dati Open-Meteo${WX.at && d ? " · aggiornati " + esc(relDate(WX.at)) : ""}</div>`;
+    return `<div class="wx-row"><span>${i === 0 ? _t("Oggi") : i === 1 ? _t("Domani") : cap(fWeekday.format(parseYmd(t)))}</span><span class="wx-e" aria-hidden="true">${e}</span><span class="wx-l">${esc(l)}</span><b>${Math.round(d.daily.temperature_2m_max[i])}°</b><small>${Math.round(d.daily.temperature_2m_min[i])}°</small></div>`;
+  }).join("") : `<div class="hd" style="font-weight:400">${WX.err === "offline" ? _t("Sei offline: le previsioni arrivano appena torna la connessione.") : WX.err ? _t("Il servizio meteo non è raggiungibile da qui.") : _t("Carico le previsioni…")}</div>`;
+  pop.innerHTML = `<div class="hd">${esc(p.name || _t("Meteo"))}${p.region ? " — " + esc(p.region) : ""}</div>${rows}<hr>`
+    + `<button type="button" data-w="refresh">${ic("i-refresh")}<span>${_t("Aggiorna il meteo")}</span></button>`
+    + (S.readOnly ? "" : `<button type="button" data-w="city">${ic("i-edit")}<span>${_t("Cambia città…")}</span></button>`)
+    + `<div class="hd" style="font-weight:400">${_t("Dati Open-Meteo")}${WX.at && d ? _t(" · aggiornati ") + esc(relDate(WX.at)) : ""}</div>`;
   pop.classList.add("paper-pop");
   placePop(anchor, { alignRight: true });
-  pop.onclick = (e) => { const b = e.target.closest("[data-w]"); if (!b) return; closeMenu(); if (b.dataset.w === "city") chooseCity(); else { WX.err = ""; WX.refresh(true); toast("Aggiorno il meteo…"); } };
+  pop.onclick = (e) => { const b = e.target.closest("[data-w]"); if (!b) return; closeMenu(); if (b.dataset.w === "city") chooseCity(); else { WX.err = ""; WX.refresh(true); toast(_t("Aggiorno il meteo…")); } };
   pop.onkeydown = (e) => { if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); closeMenu(); anchor.focus(); } };
   const f = pop.querySelector("button"); if (f) f.focus();
   armOutside();
@@ -2666,42 +2678,42 @@ const OL = {
 };
 function olNote() {
   if (!Cloud.Auth.configured) return "";
-  const who = calWho(), acc = `<button class="link-btn" type="button" data-pg="ol-account">Account…</button>`;
-  if (!calLinked()) return `<p class="pg-note">Nessun calendario di Outlook collegato. <button class="link-btn" type="button" data-pg="ol-account">Collega un account Microsoft…</button></p>`;
-  if (OL.state === "consent" || OL.state === "reauth") return `<p class="pg-note">Per vedere qui gli appuntamenti di <b>${esc(who || "Outlook")}</b> serve un nuovo accesso a Microsoft: Quaderno chiede solo di <b>leggere</b> il calendario. <button class="btn primary" type="button" data-pg="ol-connect">${ic("i-cal", "ic sm")}Collega il calendario</button> ${acc}</p>`;
-  const when = OL.at ? "aggiornato " + relDate(OL.at) : "in caricamento…";
+  const who = calWho(), acc = `<button class="link-btn" type="button" data-pg="ol-account">${_t("Account…")}</button>`;
+  if (!calLinked()) return `<p class="pg-note">${_t("Nessun calendario di Outlook collegato.")} <button class="link-btn" type="button" data-pg="ol-account">${_t("Collega un account Microsoft…")}</button></p>`;
+  if (OL.state === "consent" || OL.state === "reauth") return `<p class="pg-note">${_t("Per vedere qui gli appuntamenti di")} <b>${esc(who || _t("Outlook"))}</b> ${_t("serve un nuovo accesso a Microsoft: Quaderno chiede solo di")} <b>${_t("leggere")}</b> ${_t("il calendario.")} <button class="btn primary" type="button" data-pg="ol-connect">${ic("i-cal", "ic sm")}${_t("Collega il calendario")}</button> ${acc}</p>`;
+  const when = OL.at ? "aggiornato " + relDate(OL.at) : _t("in caricamento…");
   const sel = calSel();
-  const cals = sel ? ` Calendari: ${sel.map((c, i) => `<span class="ol-cal"><i style="background:${OL_HEX.test(c.color || "") ? c.color : OL_COLORS[i % OL_COLORS.length]}"></i>${esc(c.name)}</span>`).join(" ")}.` : "";
-  const failed = OL.failed && OL.failed.length ? ` Non riesco a leggere: ${esc(OL.failed.join(", "))}.` : "";
-  return `<p class="pg-note"><span class="ol-dot"></span> Calendario Outlook di <b>${esc(who || "account Microsoft")}</b>, in sola lettura, ${esc(when)}${OL.state === "offline" ? " (sei offline: mostro l'ultima copia)" : OL.state === "error" ? " (l'ultimo aggiornamento non è riuscito)" : ""}.${cals}${failed} <button class="link-btn" type="button" data-pg="ol-cals">Scegli i calendari…</button> <button class="link-btn" type="button" data-pg="ol-refresh">Aggiorna</button> ${acc}</p>`;
+  const cals = sel ? ` ${_t("Calendari:")} ${sel.map((c, i) => `<span class="ol-cal"><i style="background:${OL_HEX.test(c.color || "") ? c.color : OL_COLORS[i % OL_COLORS.length]}"></i>${esc(c.name)}</span>`).join(" ")}.` : "";
+  const failed = OL.failed && OL.failed.length ? ` ${_t("Non riesco a leggere:")} ${esc(OL.failed.join(", "))}.` : "";
+  return `<p class="pg-note"><span class="ol-dot"></span> ${_t("Calendario Outlook di")} <b>${esc(who || _t("account Microsoft"))}</b>${_t(", in sola lettura,")} ${esc(when)}${OL.state === "offline" ? _t(" (sei offline: mostro l'ultima copia)") : OL.state === "error" ? _t(" (l'ultimo aggiornamento non è riuscito)") : ""}.${cals}${failed} <button class="link-btn" type="button" data-pg="ol-cals">${_t("Scegli i calendari…")}</button> <button class="link-btn" type="button" data-pg="ol-refresh">${_t("Aggiorna")}</button> ${acc}</p>`;
 }
 /* Pick which calendars of the linked account appear in Quaderno: also imported, subscribed or hidden ones. */
 async function pickCalendars() {
   if (!OL.on) { calendarAccount(); return; }
-  toast("Leggo l'elenco dei tuoi calendari…");
+  toast(_t("Leggo l'elenco dei tuoi calendari…"));
   let list;
   try { list = await Cloud.Cal.calendars(calWhich()); }
   catch (e) {
     const c = e && e.code;
-    toast(c === "offline" ? "Sei offline: non riesco a leggere l'elenco dei calendari." : c === "cal_consent" || c === "reauth" ? "Serve un nuovo accesso a Microsoft: premi «Collega il calendario» nella pagina Calendario." : "Non riesco a leggere l'elenco dei calendari adesso: riprova tra poco.");
+    toast(c === "offline" ? _t("Sei offline: non riesco a leggere l'elenco dei calendari.") : c === "cal_consent" || c === "reauth" ? _t("Serve un nuovo accesso a Microsoft: premi «Collega il calendario» nella pagina Calendario.") : _t("Non riesco a leggere l'elenco dei calendari adesso: riprova tra poco."));
     return;
   }
   $("#toast").hidden = true;
-  if (!list.length) { toast("Non trovo calendari in questo account."); return; }
+  if (!list.length) { toast(_t("Non trovo calendari in questo account.")); return; }
   list.sort((a, b) => (b.main - a.main) || a.group.localeCompare(b.group, "it") || a.name.localeCompare(b.name, "it"));
   const cur = calSel(), who = (calWho() || "").toLowerCase();
   const fields = list.map((c, i) => ({
     name: "c" + i, type: "checkbox", value: cur ? cur.some((x) => x.id === c.id) : c.main,
-    label: c.name + (c.main ? " (principale)" : "") + (c.group && !/^(i miei calendari|my calendars|calendari)$/i.test(c.group) ? " · " + c.group : "") + (c.owner && who && c.owner.toLowerCase() !== who ? " · di " + c.owner : ""),
+    label: c.name + (c.main ? " (principale)" : "") + (c.group && !/^(i miei calendari|my calendars|calendari)$/i.test(c.group) ? " · " + c.group : "") + (c.owner && who && c.owner.toLowerCase() !== who ? _t(" · di ") + c.owner : ""),
   }));
   const r = await dialog({
-    title: "Calendari da mostrare",
-    text: `Questi sono tutti i calendari dell'account ${calWho() || "Microsoft"}, compresi quelli importati, gli abbonamenti e quelli nascosti in Outlook. Spunta quelli da vedere nel Calendario e nella Home di Quaderno: li legge soltanto, non li modifica.`,
-    fields, ok: "Mostra questi",
+    title: _t("Calendari da mostrare"),
+    text: `${_t("Questi sono tutti i calendari dell'account")} ${calWho() || _t("Microsoft")}${_t(", compresi quelli importati, gli abbonamenti e quelli nascosti in Outlook. Spunta quelli da vedere nel Calendario e nella Home di Quaderno: li legge soltanto, non li modifica.")}`,
+    fields, ok: _t("Mostra questi"),
   });
   if (!r) return;
   const chosen = list.filter((c, i) => r.values["c" + i]);
-  if (!chosen.length) { toast("Scegli almeno un calendario. Per non vedere più Outlook usa Account… › Scollega."); return; }
+  if (!chosen.length) { toast(_t("Scegli almeno un calendario. Per non vedere più Outlook usa Account… › Scollega.")); return; }
   const map = { ...(P().olCals || {}) };
   if (chosen.length === 1 && chosen[0].main) delete map[calKey()];
   else map[calKey()] = chosen.map((c, i) => ({ id: c.id, name: c.name, color: c.color || OL_COLORS[i % OL_COLORS.length], main: c.main }));
@@ -2709,7 +2721,7 @@ async function pickCalendars() {
   OL.tried = 0; OL.at = 0;
   renderAll();
   OL.ensure(todayStr(), addDays(todayStr(), 14), true);
-  toast(chosen.length === 1 ? "Mostro il calendario «" + chosen[0].name + "»" : `Mostro ${chosen.length} calendari di Outlook`);
+  toast(chosen.length === 1 ? _t("Mostro il calendario «") + chosen[0].name + "»" : `${_t("Mostro")} ${chosen.length} ${_t("calendari di Outlook")}`);
 }
 /* ---------- Google Calendar (read-only, optional) ----------
    Shown next to Outlook. Which calendars: prefs.gCals[account] (synced); none saved = the main Google calendar.
@@ -2735,15 +2747,15 @@ const GG = {
     const t0 = todayStr(), wf = [from, addDays(t0, -31)].sort()[0], wt = [to, addDays(t0, 92)].sort()[1];
     this.busy = true; this.tried = Date.now();
     try {
-      const sel = gSel() || [{ id: "primary", name: "Google", color: "#1a73e8", main: true }], sig = gSig(), seen = new Map(), failed = [];
+      const sel = gSel() || [{ id: "primary", name: _t("Google"), color: "#1a73e8", main: true }], sig = gSig(), seen = new Map(), failed = [];
       let lastErr = null;
       await pool(sel, 3, async (c, i) => {
         try {
           const color = OL_HEX.test(c.color || "") ? c.color : OL_COLORS[(i + 3) % OL_COLORS.length];
-          for (const ev of await Cloud.GCal.view(wf, wt, c.id)) if (!seen.has(ev.id)) seen.set(ev.id, { ...ev, cal: c.name || "Google", color });
+          for (const ev of await Cloud.GCal.view(wf, wt, c.id)) if (!seen.has(ev.id)) seen.set(ev.id, { ...ev, cal: c.name || _t("Google"), color });
         } catch (e) {
           if (e && (e.code === "offline" || e.code === "g_reauth")) throw e;
-          lastErr = e; failed.push(c.name || "Google");
+          lastErr = e; failed.push(c.name || _t("Google"));
         }
       });
       if (failed.length === sel.length && lastErr) throw lastErr;
@@ -2764,14 +2776,14 @@ const GG = {
 const extCal = (from, to) => [...OL.inRange(from, to), ...GG.inRange(from, to)];
 function extEnsure(from, to, force) { OL.ensure(from, to, force); GG.ensure(from, to, force); }
 function ggNote() {
-  if (!GG.on) return Cloud.GAuth.configured ? `<p class="pg-note">Usi anche Google Calendar? <button class="link-btn" type="button" data-pg="g-account">Collega Google Calendar…</button></p>` : "";
-  const who = (Cloud.GAuth.account || {}).username || "account Google", acc = `<button class="link-btn" type="button" data-pg="g-account">Account…</button>`;
-  if (GG.state === "reauth" || GG.state === "consent") return `<p class="pg-note"><span class="ol-dot g"></span> Google Calendar di <b>${esc(who)}</b>: Google chiede di rinnovare l'accesso (succede circa ogni ora)${GG.at ? "; intanto vedi la copia di " + esc(relDate(GG.at)) : ""}. <button class="btn primary" type="button" data-pg="g-connect">${ic("i-cal", "ic sm")}Aggiorna Google Calendar</button> ${acc}</p>`;
+  if (!GG.on) return Cloud.GAuth.configured ? `<p class="pg-note">${_t("Usi anche Google Calendar?")} <button class="link-btn" type="button" data-pg="g-account">${_t("Collega Google Calendar…")}</button></p>` : "";
+  const who = (Cloud.GAuth.account || {}).username || _t("account Google"), acc = `<button class="link-btn" type="button" data-pg="g-account">${_t("Account…")}</button>`;
+  if (GG.state === "reauth" || GG.state === "consent") return `<p class="pg-note"><span class="ol-dot g"></span> ${_t("Google Calendar di")} <b>${esc(who)}</b>${_t(": Google chiede di rinnovare l'accesso (succede circa ogni ora)")}${GG.at ? _t("; intanto vedi la copia di ") + esc(relDate(GG.at)) : ""}. <button class="btn primary" type="button" data-pg="g-connect">${ic("i-cal", "ic sm")}${_t("Aggiorna Google Calendar")}</button> ${acc}</p>`;
   const sel = gSel();
-  const cals = sel ? ` Calendari: ${sel.map((c, i) => `<span class="ol-cal"><i style="background:${OL_HEX.test(c.color || "") ? c.color : OL_COLORS[(i + 3) % OL_COLORS.length]}"></i>${esc(c.name)}</span>`).join(" ")}.` : "";
-  const failed = GG.failed.length ? ` Non riesco a leggere: ${esc(GG.failed.join(", "))}.` : "";
-  const when = GG.at ? "aggiornato " + relDate(GG.at) : "in caricamento…";
-  return `<p class="pg-note"><span class="ol-dot g"></span> Google Calendar di <b>${esc(who)}</b>, in sola lettura, ${esc(when)}${GG.state === "offline" ? " (sei offline: mostro l'ultima copia)" : GG.state === "error" ? " (l'ultimo aggiornamento non è riuscito)" : ""}.${cals}${failed} <button class="link-btn" type="button" data-pg="g-cals">Scegli i calendari…</button> <button class="link-btn" type="button" data-pg="g-refresh">Aggiorna</button> ${acc}</p>`;
+  const cals = sel ? ` ${_t("Calendari:")} ${sel.map((c, i) => `<span class="ol-cal"><i style="background:${OL_HEX.test(c.color || "") ? c.color : OL_COLORS[(i + 3) % OL_COLORS.length]}"></i>${esc(c.name)}</span>`).join(" ")}.` : "";
+  const failed = GG.failed.length ? ` ${_t("Non riesco a leggere:")} ${esc(GG.failed.join(", "))}.` : "";
+  const when = GG.at ? "aggiornato " + relDate(GG.at) : _t("in caricamento…");
+  return `<p class="pg-note"><span class="ol-dot g"></span> ${_t("Google Calendar di")} <b>${esc(who)}</b>${_t(", in sola lettura,")} ${esc(when)}${GG.state === "offline" ? _t(" (sei offline: mostro l'ultima copia)") : GG.state === "error" ? _t(" (l'ultimo aggiornamento non è riuscito)") : ""}.${cals}${failed} <button class="link-btn" type="button" data-pg="g-cals">${_t("Scegli i calendari…")}</button> <button class="link-btn" type="button" data-pg="g-refresh">${_t("Aggiorna")}</button> ${acc}</p>`;
 }
 /* From a click: get (or renew) the Google token for the calendar, then show it. */
 async function gConnect() {
@@ -2781,27 +2793,27 @@ async function gConnect() {
   if (first) GG.reset(); else { GG.state = ""; GG.tried = 0; }
   renderAll();
   GG.ensure(todayStr(), addDays(todayStr(), 14), true);
-  toast(first ? "Google Calendar collegato: " + ((Cloud.GAuth.account || {}).username || "account Google") : "Aggiorno Google Calendar…");
+  toast(first ? _t("Google Calendar collegato: ") + ((Cloud.GAuth.account || {}).username || _t("account Google")) : _t("Aggiorno Google Calendar…"));
   return true;
 }
 async function gPickCalendars() {
   if (!Cloud.GAuth.valid(Cloud.G_SCOPES.cal)) { if (!(await gConnect())) return; }
-  toast("Leggo l'elenco dei tuoi calendari Google…");
+  toast(_t("Leggo l'elenco dei tuoi calendari Google…"));
   let list;
-  try { list = await Cloud.GCal.calendars(); } catch (e) { gErr(e, "Non riesco a leggere l'elenco dei calendari Google"); return; }
+  try { list = await Cloud.GCal.calendars(); } catch (e) { gErr(e, _t("Non riesco a leggere l'elenco dei calendari Google")); return; }
   $("#toast").hidden = true;
-  if (!list.length) { toast("Non trovo calendari in questo account Google."); return; }
+  if (!list.length) { toast(_t("Non trovo calendari in questo account Google.")); return; }
   list.sort((a, b) => (b.main - a.main) || (a.hidden - b.hidden) || a.name.localeCompare(b.name, "it"));
   const cur = gSel();
-  const fields = list.map((c, i) => ({ name: "c" + i, type: "checkbox", value: cur ? cur.some((x) => x.id === c.id) : c.main, label: c.name + (c.main ? " (principale)" : "") + (c.hidden ? " · nascosto in Google" : "") }));
+  const fields = list.map((c, i) => ({ name: "c" + i, type: "checkbox", value: cur ? cur.some((x) => x.id === c.id) : c.main, label: c.name + (c.main ? " (principale)" : "") + (c.hidden ? _t(" · nascosto in Google") : "") }));
   const r = await dialog({
-    title: "Calendari Google da mostrare",
-    text: `Questi sono tutti i calendari dell'account ${(Cloud.GAuth.account || {}).username || "Google"}, compresi quelli importati, gli abbonamenti (festività, compleanni) e quelli nascosti. Spunta quelli da vedere in Quaderno: li legge soltanto.`,
-    fields, ok: "Mostra questi",
+    title: _t("Calendari Google da mostrare"),
+    text: `${_t("Questi sono tutti i calendari dell'account")} ${(Cloud.GAuth.account || {}).username || _t("Google")}${_t(", compresi quelli importati, gli abbonamenti (festività, compleanni) e quelli nascosti. Spunta quelli da vedere in Quaderno: li legge soltanto.")}`,
+    fields, ok: _t("Mostra questi"),
   });
   if (!r) return;
   const chosen = list.filter((c, i) => r.values["c" + i]);
-  if (!chosen.length) { toast("Scegli almeno un calendario. Per non vedere più Google Calendar usa Account… › Nascondi."); return; }
+  if (!chosen.length) { toast(_t("Scegli almeno un calendario. Per non vedere più Google Calendar usa Account… › Nascondi.")); return; }
   const map = { ...(P().gCals || {}) };
   if (chosen.length === 1 && chosen[0].main) delete map[gKey()];
   else map[gKey()] = chosen.map((c, i) => ({ id: c.id, name: c.name, color: c.color || OL_COLORS[(i + 3) % OL_COLORS.length], main: c.main }));
@@ -2809,67 +2821,67 @@ async function gPickCalendars() {
   GG.tried = 0; GG.at = 0;
   renderAll();
   GG.ensure(todayStr(), addDays(todayStr(), 14), true);
-  toast(chosen.length === 1 ? "Mostro il calendario Google «" + chosen[0].name + "»" : `Mostro ${chosen.length} calendari Google`);
+  toast(chosen.length === 1 ? _t("Mostro il calendario Google «") + chosen[0].name + "»" : `${_t("Mostro")} ${chosen.length} ${_t("calendari Google")}`);
 }
 async function googleAccount() {
   if (!Cloud.GAuth.configured) {
-    await dialog({ title: "Google Calendar e Google Drive", text: "Per collegare Google serve prima un «ID client» di Google: è gratuito e si crea una volta sola.\n\nI passaggi sono nel file LEGGIMI.md, sezione «Google». L'ID va scritto in config.js; poi ricarica config.js su GitHub e ricostruisci Quaderno.exe.", ok: "OK", cancel: "Chiudi" });
+    await dialog({ title: _t("Google Calendar e Google Drive"), text: _t("Per collegare Google serve prima un «ID client» di Google: è gratuito e si crea una volta sola.\n\nI passaggi sono nel file LEGGIMI.md, sezione «Google». L'ID va scritto in config.js; poi ricarica config.js su GitHub e ricostruisci Quaderno.exe."), ok: "OK", cancel: _t("Chiudi") });
     return;
   }
   Cloud.GAuth.preload();
   const who = (Cloud.GAuth.account || {}).username, on = GG.on, extra = [];
-  if (on) extra.push({ label: "Scegli i calendari…", value: "cals" });
-  if (on) extra.push({ label: "Nascondi il calendario", value: "off" });
-  if (who) extra.push({ label: "Scollega Google", value: "signout", danger: true });
+  if (on) extra.push({ label: _t("Scegli i calendari…"), value: "cals" });
+  if (on) extra.push({ label: _t("Nascondi il calendario"), value: "off" });
+  if (who) extra.push({ label: _t("Scollega Google"), value: "signout", danger: true });
   const r = await dialog({
-    title: "Google: Calendar e Drive",
-    text: (who ? `Collegato a: ${who}.` : "Nessun account Google collegato su questo dispositivo.") + "\n\n• Google Calendar: gli appuntamenti compaiono nel Calendario e nella Home, in sola lettura, accanto a quelli di Outlook.\n• Google Drive: nel menu Avanzate puoi salvare lì il backup completo e ripristinarlo.\n\nGoogle chiede di rinnovare l'accesso circa ogni ora: basta un clic su «Aggiorna Google Calendar».",
-    ok: on ? "Aggiorna il calendario" : "Mostra Google Calendar", cancel: "Chiudi", extra,
+    title: _t("Google: Calendar e Drive"),
+    text: (who ? `${_t("Collegato a:")} ${who}.` : _t("Nessun account Google collegato su questo dispositivo.")) + _t("\n\n• Google Calendar: gli appuntamenti compaiono nel Calendario e nella Home, in sola lettura, accanto a quelli di Outlook.\n• Google Drive: nel menu Avanzate puoi salvare lì il backup completo e ripristinarlo.\n\nGoogle chiede di rinnovare l'accesso circa ogni ora: basta un clic su «Aggiorna Google Calendar»."),
+    ok: on ? _t("Aggiorna il calendario") : _t("Mostra Google Calendar"), cancel: _t("Chiudi"), extra,
   });
   if (!r) return;
   if (r.action === "cals") return gPickCalendars();
-  if (r.action === "off") { lsSet(GCAL_KEY, ""); GG.reset(); renderAll(); toast("Google Calendar nascosto su questo dispositivo."); return; }
-  if (r.action === "signout") { Cloud.GAuth.signOut(); lsSet(GCAL_KEY, ""); GG.reset(); renderAll(); toast("Google scollegato da questo dispositivo."); return; }
+  if (r.action === "off") { lsSet(GCAL_KEY, ""); GG.reset(); renderAll(); toast(_t("Google Calendar nascosto su questo dispositivo.")); return; }
+  if (r.action === "signout") { Cloud.GAuth.signOut(); lsSet(GCAL_KEY, ""); GG.reset(); renderAll(); toast(_t("Google scollegato da questo dispositivo.")); return; }
   gConnect();
 }
 /* Connect, switch or disconnect the calendar account (one at a time, on this device). */
 async function calendarAccount() {
   const m = calMode(), cloud = Store.mode === "cloud", linked = calLinked(), who = calWho();
-  const state = !linked ? "Nessun calendario collegato su questo dispositivo."
-    : m === "other" ? `Collegato a: ${who || "un account Microsoft"}.`
-    : `Collegato a: ${who || "il tuo account"} (lo stesso account di OneDrive).`;
+  const state = !linked ? _t("Nessun calendario collegato su questo dispositivo.")
+    : m === "other" ? `${_t("Collegato a:")} ${who || _t("un account Microsoft")}.`
+    : `${_t("Collegato a:")} ${who || _t("il tuo account")} ${_t("(lo stesso account di OneDrive).")}`;
   const extra = [];
-  if (linked) extra.push({ label: "Scollega", value: "off", danger: true });
-  if (linked) extra.push({ label: "Scegli i calendari…", value: "cals" });
-  if (cloud && (m === "other" || !linked)) extra.push({ label: "Usa l'account di OneDrive", value: "main" });
+  if (linked) extra.push({ label: _t("Scollega"), value: "off", danger: true });
+  if (linked) extra.push({ label: _t("Scegli i calendari…"), value: "cals" });
+  if (cloud && (m === "other" || !linked)) extra.push({ label: _t("Usa l'account di OneDrive"), value: "main" });
   const r = await dialog({
-    title: "Calendario di Outlook",
-    text: state + "\n\nPuoi collegare il calendario di qualsiasi account Microsoft (personale, di lavoro o di scuola), anche diverso da quello delle note. Quaderno legge soltanto gli appuntamenti: non li modifica.",
-    ok: linked ? "Collega un altro account…" : "Collega un account…", cancel: "Chiudi", extra,
+    title: _t("Calendario di Outlook"),
+    text: state + _t("\n\nPuoi collegare il calendario di qualsiasi account Microsoft (personale, di lavoro o di scuola), anche diverso da quello delle note. Quaderno legge soltanto gli appuntamenti: non li modifica."),
+    ok: linked ? _t("Collega un altro account…") : _t("Collega un account…"), cancel: _t("Chiudi"), extra,
   });
   if (!r) return;
   if (r.action === "cals") { pickCalendars(); return; }
   if (r.action === "off") {
     lsSet(CALMODE_KEY, "off"); Cloud.CalAuth.signOut(); OL.reset(); renderAll();
-    toast("Calendario scollegato: gli appuntamenti di Outlook non compaiono più su questo dispositivo.");
+    toast(_t("Calendario scollegato: gli appuntamenti di Outlook non compaiono più su questo dispositivo."));
   } else if (r.action === "main") {
     lsSet(CALMODE_KEY, ""); Cloud.CalAuth.signOut(); if (P().outlook === false) setPrefs({ outlook: true });
     OL.reset(); renderAll(); OL.ensure(todayStr(), addDays(todayStr(), 14), true);
-    toast("Calendario collegato all'account di OneDrive");
+    toast(_t("Calendario collegato all'account di OneDrive"));
   } else connectCalendar("");
 }
 async function connectCalendar(hint) {
   flushEditor();
-  toast("Ti porto alla pagina di Microsoft: scegli l'account del calendario…");
-  try { await Cloud.CalAuth.signIn({ hint }); } catch (e) { toast("Non riesco ad aprire la pagina di Microsoft adesso."); }
+  toast(_t("Ti porto alla pagina di Microsoft: scegli l'account del calendario…"));
+  try { await Cloud.CalAuth.signIn({ hint }); } catch (e) { toast(_t("Non riesco ad aprire la pagina di Microsoft adesso.")); }
 }
 function onCalRedirect(red) {
   if (red.ok) {
     lsSet(CALMODE_KEY, "other");
     try { sessionStorage.removeItem("quaderno.calsilent"); } catch (e) {}
     OL.reset();
-    if (!red.silent) setTimeout(() => toast("Calendario collegato: " + ((Cloud.CalAuth.account || {}).username || "account Microsoft")), 900);
-  } else if (!red.silent) setTimeout(() => toast("Collegamento del calendario non riuscito: " + String(red.description || red.error || "").split("\n")[0].slice(0, 160)), 900);
+    if (!red.silent) setTimeout(() => toast(_t("Calendario collegato: ") + ((Cloud.CalAuth.account || {}).username || _t("account Microsoft"))), 900);
+  } else if (!red.silent) setTimeout(() => toast(_t("Collegamento del calendario non riuscito: ") + String(red.description || red.error || "").split("\n")[0].slice(0, 160)), 900);
 }
 /* Microsoft asks for a new sign-in about once a day: try it quietly, once per session, when nothing is being edited. */
 function trySilentCal() {
@@ -2884,18 +2896,18 @@ async function showOutlookEvent(id) {
   const e = OL.events.find((x) => x.id === id) || GG.events.find((x) => x.id === id);
   if (!e) return;
   const multi = e.endDate && e.endDate !== e.date;
-  const when = e.allDay ? (multi ? `Dal ${dueLabel(e.date)} al ${dueLabel(e.endDate)}, tutto il giorno` : `${cap(dueLabel(e.date))}, tutto il giorno`)
-    : multi ? `Dal ${dueLabel(e.date)} ${e.time} al ${dueLabel(e.endDate)} ${e.endTime}` : `${cap(dueLabel(e.date))}, ${e.time}–${e.endTime}`;
-  const r = await dialog({ title: e.title, text: when + (e.location ? "\n" + e.location : "") + "\n\nDal calendario " + (e.src === "google" ? "Google" : "Outlook") + (e.cal ? " «" + e.cal + "»" : "") + ": in Quaderno si può solo vedere.", ok: e.link ? (e.src === "google" ? "Apri in Google Calendar" : "Apri in Outlook") : "OK", cancel: "Chiudi" });
+  const when = e.allDay ? (multi ? `${_t("Dal")} ${dueLabel(e.date)} ${_t("al")} ${dueLabel(e.endDate)}${_t(", tutto il giorno")}` : `${cap(dueLabel(e.date))}${_t(", tutto il giorno")}`)
+    : multi ? `${_t("Dal")} ${dueLabel(e.date)} ${e.time} ${_t("al")} ${dueLabel(e.endDate)} ${e.endTime}` : `${cap(dueLabel(e.date))}, ${e.time}–${e.endTime}`;
+  const r = await dialog({ title: e.title, text: when + (e.location ? "\n" + e.location : "") + _t("\n\nDal calendario ") + (e.src === "google" ? _t("Google") : _t("Outlook")) + (e.cal ? " «" + e.cal + "»" : "") + _t(": in Quaderno si può solo vedere."), ok: e.link ? (e.src === "google" ? _t("Apri in Google Calendar") : _t("Apri in Outlook")) : "OK", cancel: _t("Chiudi") });
   if (r && e.link) openUrl(e.link);
 }
 async function connectOutlook() {
   flushEditor();
-  toast("Ti porto alla pagina di Microsoft per il permesso…");
-  try { await Cloud.Auth.signIn({ hint: (Cloud.Auth.account || {}).username || "" }); } catch (e) { toast("Non riesco ad aprire la pagina di Microsoft adesso."); }
+  toast(_t("Ti porto alla pagina di Microsoft per il permesso…"));
+  try { await Cloud.Auth.signIn({ hint: (Cloud.Auth.account || {}).username || "" }); } catch (e) { toast(_t("Non riesco ad aprire la pagina di Microsoft adesso.")); }
 }
 
-const MIC_ELSEWHERE = "Il microfono non è disponibile qui. Serve un browser recente (Edge, Chrome, Safari) e la pagina aperta in modo sicuro.";
+const MIC_ELSEWHERE = _t("Il microfono non è disponibile qui. Serve un browser recente (Edge, Chrome, Safari) e la pagina aperta in modo sicuro.");
 /* The recording is saved like any other attachment: on this device and in OneDrive (files/…). */
 async function uploadVoice(file, dur) {
   const r = await Store.assets.upload(file);
@@ -2913,25 +2925,25 @@ function voiceMime() {
 }
 function micError(e) {
   const n = e && e.name;
-  if (n === "NotAllowedError") return "Il permesso di usare il microfono è stato negato. Puoi concederlo dalle impostazioni del browser (il lucchetto accanto all'indirizzo) e riprovare.";
-  if (n === "NotFoundError" || n === "OverconstrainedError") return "Non trovo nessun microfono collegato.";
-  if (n === "NotReadableError") return "Il microfono è già usato da un altro programma.";
+  if (n === "NotAllowedError") return _t("Il permesso di usare il microfono è stato negato. Puoi concederlo dalle impostazioni del browser (il lucchetto accanto all'indirizzo) e riprovare.");
+  if (n === "NotFoundError" || n === "OverconstrainedError") return _t("Non trovo nessun microfono collegato.");
+  if (n === "NotReadableError") return _t("Il microfono è già usato da un altro programma.");
   return MIC_ELSEWHERE;
 }
 function voiceChip(src, name, size, dur) {
   const where = src.od ? `data-od="${esc(src.od)}"` : `href="${esc(src.href)}" data-asset="${esc(src.asset)}" target="_blank" rel="noopener"`;
-  return `<a class="att voice" ${where} data-name="${esc(name)}" data-size="${+size || 0}" data-dur="${Math.round(dur)}" contenteditable="false">Nota vocale · ${fmtDur(dur)}</a>`;
+  return `<a class="att voice" ${where} data-name="${esc(name)}" data-size="${+size || 0}" data-dur="${Math.round(dur)}" contenteditable="false">${_t("Nota vocale ·")} ${fmtDur(dur)}</a>`;
 }
 async function recordVoice(target) {
   if (S.readOnly) return;
-  if (!Store.assets) { toast("Le note vocali si salvano come allegati: sono disponibili quando le note sono salvate nel tuo account."); return; }
-  if (target === "note") { const n = ed.id && S.items.get(ed.id); if (!n || n.trashed) { toast("Apri prima una nota."); return; } }
+  if (!Store.assets) { toast(_t("Le note vocali si salvano come allegati: sono disponibili quando le note sono salvate nel tuo account.")); return; }
+  if (target === "note") { const n = ed.id && S.items.get(ed.id); if (!n || n.trashed) { toast(_t("Apri prima una nota.")); return; } }
   const mime = voiceMime();
   if (mime === null || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast(MIC_ELSEWHERE); return; }
   closeMenu(); flushEditor();
   const noteId = ed.id, range = target === "note" ? saveRange() : null;
   const box = document.createElement("div");
-  box.className = "rec"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "Nota vocale");
+  box.className = "rec"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", _t("Nota vocale"));
   document.body.appendChild(box);
   let stream = null, rec = null, chunks = [], t0 = 0, timer = null, raf = 0, ctx = null, blob = null, dur = 0, url = "", busy = false;
   const cleanup = () => {
@@ -2948,11 +2960,11 @@ async function recordVoice(target) {
   };
   const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (rec && rec.state === "recording") stop(); else if (!busy) close(); } };
   document.addEventListener("keydown", onKey, true);
-  const where = target === "note" ? "Verrà inserita nella nota aperta." : "Verrà creata una nuova nota con la registrazione.";
+  const where = target === "note" ? _t("Verrà inserita nella nota aperta.") : _t("Verrà creata una nuova nota con la registrazione.");
   const draw = (state) => {
-    if (state === "ready") box.innerHTML = `<div class="rec-box"><h2>Nota vocale</h2><div class="rec-time">0:00</div><div class="rec-level"><i></i></div><button class="rec-btn" type="button" data-r="start" aria-label="Inizia a registrare"><span class="dot"></span></button><p class="rec-hint">Premi il pulsante rosso per registrare. ${where}</p><button class="btn" type="button" data-r="cancel">Annulla</button></div>`;
-    else if (state === "rec") box.innerHTML = `<div class="rec-box"><h2>Sto registrando…</h2><div class="rec-time">0:00</div><div class="rec-level"><i></i></div><button class="rec-btn" type="button" data-r="stop" aria-label="Ferma la registrazione"><span class="sq"></span></button><p class="rec-hint">Premi il quadrato per fermare. Massimo ${VOICE_MAX / 60} minuti.</p><button class="btn" type="button" data-r="cancel">Annulla</button></div>`;
-    else box.innerHTML = `<div class="rec-box"><h2>Nota vocale · ${fmtDur(dur)}</h2><audio controls src="${url}"></audio><div class="row"><button class="btn" type="button" data-r="again">Registra di nuovo</button><button class="btn primary" type="button" data-r="save">${target === "note" ? "Inserisci nella nota" : "Crea la nota"}</button></div><button class="link-btn" type="button" data-r="cancel">Annulla</button></div>`;
+    if (state === "ready") box.innerHTML = `<div class="rec-box"><h2>${_t("Nota vocale")}</h2><div class="rec-time">0:00</div><div class="rec-level"><i></i></div><button class="rec-btn" type="button" data-r="start" aria-label="${_t("Inizia a registrare")}"><span class="dot"></span></button><p class="rec-hint">${_t("Premi il pulsante rosso per registrare.")} ${where}</p><button class="btn" type="button" data-r="cancel">${_t("Annulla")}</button></div>`;
+    else if (state === "rec") box.innerHTML = `<div class="rec-box"><h2>${_t("Sto registrando…")}</h2><div class="rec-time">0:00</div><div class="rec-level"><i></i></div><button class="rec-btn" type="button" data-r="stop" aria-label="${_t("Ferma la registrazione")}"><span class="sq"></span></button><p class="rec-hint">${_t("Premi il quadrato per fermare. Massimo")} ${VOICE_MAX / 60} ${_t("minuti.")}</p><button class="btn" type="button" data-r="cancel">${_t("Annulla")}</button></div>`;
+    else box.innerHTML = `<div class="rec-box"><h2>${_t("Nota vocale ·")} ${fmtDur(dur)}</h2><audio controls src="${url}"></audio><div class="row"><button class="btn" type="button" data-r="again">${_t("Registra di nuovo")}</button><button class="btn primary" type="button" data-r="save">${target === "note" ? _t("Inserisci nella nota") : _t("Crea la nota")}</button></div><button class="link-btn" type="button" data-r="cancel">${_t("Annulla")}</button></div>`;
     const f = $(state === "done" ? '[data-r="save"]' : ".rec-btn", box);
     if (f) f.focus();
   };
@@ -2968,7 +2980,7 @@ async function recordVoice(target) {
       dur = (Date.now() - t0) / 1000;
       blob = new Blob(chunks, { type: (rec.mimeType || mime || "audio/webm").split(";")[0] });
       cleanup();
-      if (!blob.size) { close(); toast("La registrazione è vuota: riprova."); return; }
+      if (!blob.size) { close(); toast(_t("La registrazione è vuota: riprova.")); return; }
       url = URL.createObjectURL(blob);
       draw("done");
     };
@@ -2990,15 +3002,15 @@ async function recordVoice(target) {
     if (!blob || busy) return;
     busy = true;
     const type = blob.type || "audio/webm", ext = /mp4|m4a|aac/.test(type) ? "m4a" : /ogg/.test(type) ? "ogg" : "webm";
-    const now = new Date(), name = `Nota vocale ${ymd(now)} ${hm(now).replace(":", ".")}.${ext}`;
+    const now = new Date(), name = `${_t("Nota vocale")} ${ymd(now)} ${hm(now).replace(":", ".")}.${ext}`;
     const okBtn = $('[data-r="save"]', box);
-    if (okBtn) { okBtn.disabled = true; okBtn.textContent = "Salvo…"; }
+    if (okBtn) { okBtn.disabled = true; okBtn.textContent = _t("Salvo…"); }
     let snip;
     try { snip = await uploadVoice(new File([blob], name, { type }), dur); }
     catch (e) {
       busy = false;
-      toast(e && e.code === "quota_exceeded" ? "Spazio esaurito: non riesco a salvare la nota vocale." : "Non riesco a salvare la nota vocale: riprova.");
-      if (okBtn) { okBtn.disabled = false; okBtn.textContent = "Riprova"; }
+      toast(e && e.code === "quota_exceeded" ? _t("Spazio esaurito: non riesco a salvare la nota vocale.") : _t("Non riesco a salvare la nota vocale: riprova."));
+      if (okBtn) { okBtn.disabled = false; okBtn.textContent = _t("Riprova"); }
       return;
     }
     close();
@@ -3007,10 +3019,10 @@ async function recordVoice(target) {
       if (range && edBody.contains(range.commonAncestorContainer)) restoreRange(range); else restoreRange(null);
       exec("insertHTML", snip + "&nbsp;");
       scheduleSave();
-      toast("Nota vocale inserita");
+      toast(_t("Nota vocale inserita"));
     } else {
-      newNote({ title: "Nota vocale del " + fFull.format(now) + ", " + hm(now), html: `<p>${snip}</p><p><br></p>` });
-      toast("Nota vocale creata");
+      newNote({ title: _t("Nota vocale del ") + fFull.format(now) + ", " + hm(now), html: `<p>${snip}</p><p><br></p>` });
+      toast(_t("Nota vocale creata"));
     }
   };
   box.addEventListener("click", (e) => {
@@ -3031,14 +3043,14 @@ async function recordVoice(target) {
    backup, sync, export and the readable copies treat it like any other image.
    Drawing coordinates are page units: the page is SK_W units wide on every screen. */
 const SK_W = 1000, SK_KEY = "quaderno-sketch", SK_MAXH = 6000, SK_FONT = '"Segoe UI", system-ui, -apple-system, Roboto, sans-serif';
-const SK_INK = [["#1a1f29", "Nero"], ["#1f4fd1", "Blu"], ["#d43a3a", "Rosso"], ["#2f8a4f", "Verde"], ["#e07b1a", "Arancione"], ["#7b4bd1", "Viola"], ["#8a5a2b", "Marrone"], ["#8b93a3", "Grigio"]];
-const SK_HL = [["#ffd84a", "Giallo"], ["#8ee36e", "Verde"], ["#ff9ccb", "Rosa"], ["#7fd4ff", "Azzurro"], ["#ffb066", "Arancione"], ["#c9a8ff", "Lilla"]];
-const SK_SIZES = [[2, "sottile"], [4, "medio"], [7, "spesso"], [12, "molto spesso"]];
-const SK_TOOLS = [["pen", "Penna a sfera: tratto regolare, sente la pressione del pennino", "i-pen"], ["fountain", "Stilografica: il tratto si assottiglia e si allarga come l'inchiostro", "i-fountain"],
-  ["calli", "Penna calligrafica: punta a scalpello, tratto pieno o sottile secondo la direzione", "i-calli"], ["pencil", "Matita: tratto di grafite, granuloso", "i-pencil"],
-  ["marker", "Pennarello", "i-marker"], ["hl", "Evidenziatore", "i-hl"], ["eraser", "Gomma", "i-eraser"], "|",
-  ["line", "Linea", "i-line"], ["arrow", "Freccia", "i-arrow"], ["rect", "Rettangolo", "i-rect"], ["ellipse", "Cerchio o ovale", "i-ellipse"], ["text", "Testo scritto a tastiera", "i-text"]];
-const SK_PAPERS = [["plain", "Foglio bianco"], ["lines", "A righe"], ["grid", "A quadretti"], ["dots", "A puntini"]];
+const SK_INK = [["#1a1f29", _t("Nero")], ["#1f4fd1", _t("Blu")], ["#d43a3a", _t("Rosso")], ["#2f8a4f", _t("Verde")], ["#e07b1a", _t("Arancione")], ["#7b4bd1", _t("Viola")], ["#8a5a2b", _t("Marrone")], ["#8b93a3", _t("Grigio")]];
+const SK_HL = [["#ffd84a", _t("Giallo")], ["#8ee36e", _t("Verde")], ["#ff9ccb", _t("Rosa")], ["#7fd4ff", _t("Azzurro")], ["#ffb066", _t("Arancione")], ["#c9a8ff", _t("Lilla")]];
+const SK_SIZES = [[2, _t("sottile")], [4, _t("medio")], [7, _t("spesso")], [12, _t("molto spesso")]];
+const SK_TOOLS = [["pen", _t("Penna a sfera: tratto regolare, sente la pressione del pennino"), "i-pen"], ["fountain", _t("Stilografica: il tratto si assottiglia e si allarga come l'inchiostro"), "i-fountain"],
+  ["calli", _t("Penna calligrafica: punta a scalpello, tratto pieno o sottile secondo la direzione"), "i-calli"], ["pencil", _t("Matita: tratto di grafite, granuloso"), "i-pencil"],
+  ["marker", _t("Pennarello"), "i-marker"], ["hl", _t("Evidenziatore"), "i-hl"], ["eraser", _t("Gomma"), "i-eraser"], "|",
+  ["line", _t("Linea"), "i-line"], ["arrow", _t("Freccia"), "i-arrow"], ["rect", _t("Rettangolo"), "i-rect"], ["ellipse", _t("Cerchio o ovale"), "i-ellipse"], ["text", _t("Testo scritto a tastiera"), "i-text"]];
+const SK_PAPERS = [["plain", _t("Foglio bianco")], ["lines", _t("A righe")], ["grid", _t("A quadretti")], ["dots", _t("A puntini")]];
 const SK_FREE = new Set(["pen", "fountain", "calli", "pencil", "marker", "hl", "eraser"]);
 const SK_HEX = /^#[0-9a-f]{6}$/i;
 const skNum = (v) => typeof v === "number" && isFinite(v);
@@ -3272,17 +3284,17 @@ async function skExport(st) {
 /* The drawing sheet: target "new" creates a note, "note" inserts into the open note; img edits an existing sketch. */
 async function openSketch({ target = "new", img = null } = {}) {
   if (S.readOnly || document.querySelector(".sk")) return;
-  if (!Store.assets) { toast("Le note a mano si salvano come immagini: sono disponibili quando le note sono salvate nel tuo account."); return; }
-  if (target !== "new") { const n = ed.id && S.items.get(ed.id); if (!n || n.trashed) { toast("Apri prima una nota."); return; } }
+  if (!Store.assets) { toast(_t("Le note a mano si salvano come immagini: sono disponibili quando le note sono salvate nel tuo account.")); return; }
+  if (target !== "new") { const n = ed.id && S.items.get(ed.id); if (!n || n.trashed) { toast(_t("Apri prima una nota.")); return; } }
   closeMenu(); closeDrawer();
   let data = null;
   const oldPath = img ? img.dataset.od : "";
   if (img) {
-    toast("Apro lo schizzo…");
+    toast(_t("Apro lo schizzo…"));
     let b = null;
     try { b = await Files.blob(oldPath); } catch (e) {}
     data = b && (await skRead(b));
-    if (!data) { toast(b ? "Questa immagine non contiene un disegno modificabile." : "Non trovo lo schizzo: forse non è ancora arrivato da un altro dispositivo."); return; }
+    if (!data) { toast(b ? _t("Questa immagine non contiene un disegno modificabile.") : _t("Non trovo lo schizzo: forse non è ancora arrivato da un altro dispositivo.")); return; }
     $("#toast").hidden = true;
   }
   flushEditor();
@@ -3299,22 +3311,22 @@ async function openSketch({ target = "new", img = null } = {}) {
     undo: [], redo: [], cur: null, dirty: false, busy: false,
   };
   const box = document.createElement("div");
-  box.className = "sk"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "Nota a mano");
-  const saveLbl = img ? "Salva" : target === "note" ? "Inserisci nella nota" : "Crea la nota";
+  box.className = "sk"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", _t("Nota a mano"));
+  const saveLbl = img ? _t("Salva") : target === "note" ? _t("Inserisci nella nota") : _t("Crea la nota");
   const dot = (s) => Math.round(4 + s * 1.25);
-  box.innerHTML = `<div class="sk-top"><button class="btn" type="button" data-k="close">Annulla</button><b class="sk-ttl">${img ? "Modifica lo schizzo" : "Nota a mano"}</b><span class="grow"></span>`
-    + `<button class="icon-btn" type="button" data-k="undo" title="Annulla l'ultimo tratto (Ctrl+Z)" aria-label="Annulla l'ultimo tratto">${ic("i-undo")}</button>`
-    + `<button class="icon-btn" type="button" data-k="redo" title="Ripeti (Ctrl+Y)" aria-label="Ripeti">${ic("i-redo")}</button>`
+  box.innerHTML = `<div class="sk-top"><button class="btn" type="button" data-k="close">${_t("Annulla")}</button><b class="sk-ttl">${img ? _t("Modifica lo schizzo") : _t("Nota a mano")}</b><span class="grow"></span>`
+    + `<button class="icon-btn" type="button" data-k="undo" title="${_t("Annulla l'ultimo tratto (Ctrl+Z)")}" aria-label="${_t("Annulla l'ultimo tratto")}">${ic("i-undo")}</button>`
+    + `<button class="icon-btn" type="button" data-k="redo" title="${_t("Ripeti (Ctrl+Y)")}" aria-label="${_t("Ripeti")}">${ic("i-redo")}</button>`
     + `<button class="btn primary" type="button" data-k="save">${saveLbl}</button></div>`
-    + `<div class="sk-tools" role="toolbar" aria-label="Strumenti di disegno">`
+    + `<div class="sk-tools" role="toolbar" aria-label="${_t("Strumenti di disegno")}">`
     + `<span class="sk-g">${SK_TOOLS.map((t) => t === "|" ? '<span class="sep"></span>' : `<button type="button" data-t="${t[0]}" title="${t[1]}" aria-label="${t[1]}">${ic(t[2])}</button>`).join("")}</span>`
-    + `<span class="sk-g">${SK_SIZES.map(([s, l]) => `<button type="button" class="sk-size" data-s="${s}" title="Tratto ${l}" aria-label="Tratto ${l}"><i style="width:${dot(s)}px;height:${dot(s)}px"></i></button>`).join("")}</span>`
+    + `<span class="sk-g">${SK_SIZES.map(([s, l]) => `<button type="button" class="sk-size" data-s="${s}" title="${_t("Tratto")} ${l}" aria-label="${_t("Tratto")} ${l}"><i style="width:${dot(s)}px;height:${dot(s)}px"></i></button>`).join("")}</span>`
     + `<span class="sk-g sk-colors"></span>`
-    + `<span class="sk-g"><button type="button" class="sk-chip" data-k="paper" aria-haspopup="menu" title="Tipo di foglio">${ic("i-paper")}<span></span></button>`
-    + `<button type="button" class="sk-chip" data-k="finger" aria-pressed="false">${ic("i-hand")}<span>Solo pennino</span></button>`
-    + `<button type="button" data-k="grow" title="Allunga il foglio" aria-label="Allunga il foglio">${ic("i-grow")}</button>`
-    + `<button type="button" data-k="clear" title="Cancella tutto il foglio" aria-label="Cancella tutto il foglio">${ic("i-trash")}</button></span></div>`
-    + `<div class="sk-scroll"><div class="sk-page"><canvas class="sk-bg"></canvas><canvas class="sk-ink"></canvas><canvas class="sk-live" aria-label="Foglio da disegno"></canvas></div></div>`;
+    + `<span class="sk-g"><button type="button" class="sk-chip" data-k="paper" aria-haspopup="menu" title="${_t("Tipo di foglio")}">${ic("i-paper")}<span></span></button>`
+    + `<button type="button" class="sk-chip" data-k="finger" aria-pressed="false">${ic("i-hand")}<span>${_t("Solo pennino")}</span></button>`
+    + `<button type="button" data-k="grow" title="${_t("Allunga il foglio")}" aria-label="${_t("Allunga il foglio")}">${ic("i-grow")}</button>`
+    + `<button type="button" data-k="clear" title="${_t("Cancella tutto il foglio")}" aria-label="${_t("Cancella tutto il foglio")}">${ic("i-trash")}</button></span></div>`
+    + `<div class="sk-scroll"><div class="sk-page"><canvas class="sk-bg"></canvas><canvas class="sk-ink"></canvas><canvas class="sk-live" aria-label="${_t("Foglio da disegno")}"></canvas></div></div>`;
   document.body.appendChild(box);
   const scroller = $(".sk-scroll", box), page = $(".sk-page", box), [bgC, inkC, liveC] = $$("canvas", box);
   let px = 1, r = 1, raf = 0, rt = 0, pan = null, drawId = null, txt = null;
@@ -3341,12 +3353,12 @@ async function openSketch({ target = "new", img = null } = {}) {
     if (txt) { txt.style.left = txt.dataset.x * px + "px"; txt.style.top = txt.dataset.y * px + "px"; txt.style.fontSize = txt.dataset.s * px + "px"; }
     drawBg(); drawInk(); drawLive();
   };
-  const grow = (n) => { if (st.H >= SK_MAXH) { toast("Il foglio è già alla misura massima."); return false; } st.H = Math.min(SK_MAXH, st.H + n); layout(); return true; };
+  const grow = (n) => { if (st.H >= SK_MAXH) { toast(_t("Il foglio è già alla misura massima.")); return false; } st.H = Math.min(SK_MAXH, st.H + n); layout(); return true; };
   const renderColors = () => {
     const hl = st.tool === "hl", list = hl ? SK_HL : SK_INK, cur = (hl ? st.hl : st.ink).toLowerCase(), off = st.tool === "eraser";
     const known = list.some(([c]) => c === cur);
     $(".sk-colors", box).innerHTML = list.map(([c, l]) => `<button type="button" class="sk-sw${c === cur ? " on" : ""}" data-c="${c}" style="--c:${c}" title="${l}" aria-label="${l}"${off ? " disabled" : ""}></button>`).join("")
-      + `<label class="sk-sw sk-pick${known ? "" : " on"}" style="--c:${cur}" title="Scegli un altro colore"><input type="color" value="${cur}" aria-label="Scegli un altro colore"${off ? " disabled" : ""}></label>`;
+      + `<label class="sk-sw sk-pick${known ? "" : " on"}" style="--c:${cur}" title="${_t("Scegli un altro colore")}"><input type="color" value="${cur}" aria-label="${_t("Scegli un altro colore")}"${off ? " disabled" : ""}></label>`;
   };
   const sync = () => {
     $$("[data-t]", box).forEach((b) => { const on = b.dataset.t === st.tool; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
@@ -3354,7 +3366,7 @@ async function openSketch({ target = "new", img = null } = {}) {
     renderColors();
     const fb = $('[data-k="finger"]', box), pen = st.finger === "scroll";
     fb.classList.toggle("on", pen); fb.setAttribute("aria-pressed", pen ? "true" : "false");
-    fb.title = pen ? "Solo pennino: il pennino scrive, il dito scorre il foglio. Tocca per far disegnare anche il dito." : "Disegnano il pennino e il dito (due dita scorrono il foglio). Tocca per far scrivere solo il pennino.";
+    fb.title = pen ? _t("Solo pennino: il pennino scrive, il dito scorre il foglio. Tocca per far disegnare anche il dito.") : _t("Disegnano il pennino e il dito (due dita scorrono il foglio). Tocca per far scrivere solo il pennino.");
     $('[data-k="paper"] span', box).textContent = SK_PAPERS.find((p) => p[0] === st.bg)[1];
     $('[data-k="undo"]', box).disabled = !st.undo.length;
     $('[data-k="redo"]', box).disabled = !st.redo.length;
@@ -3372,7 +3384,7 @@ async function openSketch({ target = "new", img = null } = {}) {
     const fs = skTextSize(st.size);
     txt = document.createElement("textarea");
     txt.className = "sk-txt"; txt.rows = 1; txt.wrap = "off"; txt.spellcheck = true;
-    txt.setAttribute("aria-label", "Testo da aggiungere al foglio");
+    txt.setAttribute("aria-label", _t("Testo da aggiungere al foglio"));
     txt.dataset.x = x; txt.dataset.y = y; txt.dataset.s = fs;
     Object.assign(txt.style, { left: x * px + "px", top: y * px + "px", fontSize: fs * px + "px", color: st.ink, fontFamily: SK_FONT });
     page.appendChild(txt);
@@ -3406,7 +3418,7 @@ async function openSketch({ target = "new", img = null } = {}) {
         e.preventDefault(); return;
       }
     }
-    if (e.pointerType === "pen" && !st.fingerSet) { st.fingerSet = true; if (st.finger !== "scroll") { st.finger = "scroll"; toast("Pennino trovato: ora scrive solo il pennino e il dito scorre il foglio. Puoi cambiarlo con «Solo pennino»."); } sync(); }
+    if (e.pointerType === "pen" && !st.fingerSet) { st.fingerSet = true; if (st.finger !== "scroll") { st.finger = "scroll"; toast(_t("Pennino trovato: ora scrive solo il pennino e il dito scorre il foglio. Puoi cambiarlo con «Solo pennino».")); } sync(); }
     if (st.cur) return;
     e.preventDefault();
     try { liveC.setPointerCapture(e.pointerId); } catch (er) {}
@@ -3458,7 +3470,7 @@ async function openSketch({ target = "new", img = null } = {}) {
     finishText();
     if (st.busy || !box.isConnected) return;
     if (st.dirty && (st.items.length || img)) {
-      const r = await dialog({ title: "Esci senza salvare?", text: img ? "Le modifiche allo schizzo andranno perse." : "Il foglio non è ancora stato salvato.", ok: "Esci senza salvare", danger: true, cancel: "Continua a disegnare" });
+      const r = await dialog({ title: _t("Esci senza salvare?"), text: img ? _t("Le modifiche allo schizzo andranno perse.") : _t("Il foglio non è ancora stato salvato."), ok: _t("Esci senza salvare"), danger: true, cancel: _t("Continua a disegnare") });
       if (!r) return;
     }
     destroy();
@@ -3467,33 +3479,33 @@ async function openSketch({ target = "new", img = null } = {}) {
   const save = async () => {
     finishText();
     if (st.busy) return;
-    if (!st.items.length) { toast(img ? "Il foglio è vuoto. Per togliere lo schizzo, cancellalo dalla nota." : "Il foglio è vuoto: scrivi o disegna qualcosa."); return; }
+    if (!st.items.length) { toast(img ? _t("Il foglio è vuoto. Per togliere lo schizzo, cancellalo dalla nota.") : _t("Il foglio è vuoto: scrivi o disegna qualcosa.")); return; }
     if (img && !st.dirty) { destroy(); return; }
     st.busy = true;
     const btn = $('[data-k="save"]', box);
-    btn.disabled = true; btn.textContent = "Salvo…";
+    btn.disabled = true; btn.textContent = _t("Salvo…");
     const now = new Date();
     let path;
     try {
       const blob = await skExport(st);
-      path = (await Store.assets.upload(new File([blob], `Schizzo ${ymd(now)} ${hm(now).replace(":", ".")}.png`, { type: "image/png" }))).path;
+      path = (await Store.assets.upload(new File([blob], `${_t("Schizzo")} ${ymd(now)} ${hm(now).replace(":", ".")}.png`, { type: "image/png" }))).path;
     } catch (er) {
-      st.busy = false; btn.disabled = false; btn.textContent = "Riprova";
-      toast(er && er.code === "quota_exceeded" ? "Spazio esaurito: non riesco a salvare il foglio." : "Non riesco a salvare il foglio: riprova.");
+      st.busy = false; btn.disabled = false; btn.textContent = _t("Riprova");
+      toast(er && er.code === "quota_exceeded" ? _t("Spazio esaurito: non riesco a salvare il foglio.") : _t("Non riesco a salvare il foglio: riprova."));
       return;
     }
     destroy();
-    const snip = `<img data-od="${esc(path)}" alt="Schizzo">`;
-    if (target === "new") { newNote({ title: "Nota a mano del " + fFull.format(now) + ", " + hm(now), html: `<p>${snip}</p><p><br></p>` }); toast("Nota a mano creata"); return; }
+    const snip = `<img data-od="${esc(path)}" alt="${_t("Schizzo")}">`;
+    if (target === "new") { newNote({ title: _t("Nota a mano del ") + fFull.format(now) + ", " + hm(now), html: `<p>${snip}</p><p><br></p>` }); toast(_t("Nota a mano creata")); return; }
     if (ed.id !== noteId) goNote(noteId);
-    if (ed.id !== noteId) { toast("Ho salvato il disegno, ma non riesco a riaprire la nota."); return; }
+    if (ed.id !== noteId) { toast(_t("Ho salvato il disegno, ma non riesco a riaprire la nota.")); return; }
     const old = img && (img.isConnected && edBody.contains(img) ? img : [...edBody.querySelectorAll("img[data-od]")].find((x) => x.dataset.od === oldPath));
-    if (old) { old.dataset.od = path; old.removeAttribute("src"); fillOd(old); toast("Schizzo aggiornato"); }
+    if (old) { old.dataset.od = path; old.removeAttribute("src"); fillOd(old); toast(_t("Schizzo aggiornato")); }
     else {
       if (range && edBody.contains(range.commonAncestorContainer)) restoreRange(range); else restoreRange(null);
       exec("insertHTML", snip);
       hydrate(edBody, false);
-      toast(img ? "Schizzo salvato in fondo alla nota" : "Nota a mano inserita");
+      toast(img ? _t("Schizzo salvato in fondo alla nota") : _t("Nota a mano inserita"));
     }
     scheduleSave();
   };
@@ -3515,9 +3527,9 @@ async function openSketch({ target = "new", img = null } = {}) {
     else if (k === "save") save();
     else if (k === "undo") undo();
     else if (k === "redo") redo();
-    else if (k === "clear") { finishText(); if (!st.items.length) return; st.undo.push(st.items); st.items = []; st.redo = []; st.dirty = true; drawInk(); sync(); toast("Foglio pulito. Con la freccia Annulla lo recuperi."); }
+    else if (k === "clear") { finishText(); if (!st.items.length) return; st.undo.push(st.items); st.items = []; st.redo = []; st.dirty = true; drawInk(); sync(); toast(_t("Foglio pulito. Con la freccia Annulla lo recuperi.")); }
     else if (k === "grow") { finishText(); if (grow(600)) scroller.scrollTop += 480 * px; }
-    else if (k === "finger") { st.finger = st.finger === "scroll" ? "draw" : "scroll"; st.fingerSet = true; sync(); toast(st.finger === "scroll" ? "Solo pennino: il dito scorre il foglio." : "Ora disegna anche il dito. Per scorrere usa due dita."); }
+    else if (k === "finger") { st.finger = st.finger === "scroll" ? "draw" : "scroll"; st.fingerSet = true; sync(); toast(st.finger === "scroll" ? _t("Solo pennino: il dito scorre il foglio.") : _t("Ora disegna anche il dito. Per scorrere usa due dita.")); }
     else if (k === "paper") openMenu(b, SK_PAPERS.map(([v, l]) => ({ label: l, icon: "i-paper", k: v === st.bg ? "✓" : "", action: () => { st.bg = v; st.dirty = true; drawBg(); sync(); } })));
   });
   const onKey = (e) => {
@@ -3554,21 +3566,21 @@ async function playVoice(el) {
   stopVoice();
   let src = null;
   try { src = await voiceSrc(el); } catch (e) {}
-  if (!src) { toast("Non riesco a caricare la nota vocale."); return; }
+  if (!src) { toast(_t("Non riesco a caricare la nota vocale.")); return; }
   const a = new Audio(src);
   VP.audio = a; VP.key = key; VP.dur = +el.dataset.dur || 0;
   const bar = document.createElement("div");
-  bar.className = "voice-bar"; bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Nota vocale");
-  bar.innerHTML = `<button type="button" data-v="toggle" aria-label="Pausa">⏸</button><span class="vb-n">🎤</span><input type="range" min="0" max="1000" value="0" aria-label="Posizione nella nota vocale"><span class="vb-t">0:00 / ${fmtDur(VP.dur)}</span><button type="button" class="vb-x" data-v="close" aria-label="Chiudi il lettore">✕</button>`;
+  bar.className = "voice-bar"; bar.setAttribute("role", "group"); bar.setAttribute("aria-label", _t("Nota vocale"));
+  bar.innerHTML = `<button type="button" data-v="toggle" aria-label="${_t("Pausa")}">⏸</button><span class="vb-n">🎤</span><input type="range" min="0" max="1000" value="0" aria-label="${_t("Posizione nella nota vocale")}"><span class="vb-t">0:00 / ${fmtDur(VP.dur)}</span><button type="button" class="vb-x" data-v="close" aria-label="${_t("Chiudi il lettore")}">✕</button>`;
   document.body.appendChild(bar);
   VP.bar = bar;
   const rng = $("input", bar), tt = $(".vb-t", bar), tb = $('[data-v="toggle"]', bar);
   const total = () => (isFinite(a.duration) && a.duration > 0 ? a.duration : VP.dur) || 0;
   a.ontimeupdate = () => { const T = total(); if (document.activeElement !== rng) rng.value = T ? Math.round((a.currentTime / T) * 1000) : 0; tt.textContent = fmtDur(a.currentTime) + " / " + fmtDur(T); };
-  a.onplay = () => { tb.textContent = "⏸"; tb.setAttribute("aria-label", "Pausa"); markVoice(); };
-  a.onpause = () => { tb.textContent = "▶"; tb.setAttribute("aria-label", "Riproduci"); markVoice(); };
+  a.onplay = () => { tb.textContent = "⏸"; tb.setAttribute("aria-label", _t("Pausa")); markVoice(); };
+  a.onpause = () => { tb.textContent = "▶"; tb.setAttribute("aria-label", _t("Riproduci")); markVoice(); };
   a.onended = () => { try { a.currentTime = 0; } catch (e) {} };
-  a.onerror = () => { toast("Non riesco a riprodurre la nota vocale su questo dispositivo."); stopVoice(); };
+  a.onerror = () => { toast(_t("Non riesco a riprodurre la nota vocale su questo dispositivo.")); stopVoice(); };
   rng.oninput = () => { const T = total(); if (T) { try { a.currentTime = (rng.value / 1000) * T; } catch (e) {} } };
   bar.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; if (b.dataset.v === "close") stopVoice(); else if (a.paused) a.play().catch(() => {}); else a.pause(); };
   a.play().catch(() => {});
@@ -3619,7 +3631,7 @@ async function noteFiles(n) {
     try { b = /^data:/.test(key) ? await (await fetch(key)).blob() : await fetchEl(el); } catch (e) {}
     if (!b) continue;
     const type = (b.type || "application/octet-stream").split(";")[0].trim().toLowerCase();
-    let name = safeFile(el.dataset.name || (el.dataset.od ? el.dataset.od.replace(/^files\/[^-]*-/, "") : "") || (el.tagName === "IMG" ? el.getAttribute("alt") || "Immagine" : "Allegato"));
+    let name = safeFile(el.dataset.name || (el.dataset.od ? el.dataset.od.replace(/^files\/[^-]*-/, "") : "") || (el.tagName === "IMG" ? el.getAttribute("alt") || _t("Immagine") : _t("Allegato")));
     const ext = MIME_EXT[type];
     const cur = extOf(name).toLowerCase();
     if (ext && cur !== ext && !(ext === "jpg" && cur === "jpeg")) name += "." + ext;
@@ -3634,7 +3646,7 @@ const canShareFiles = (files) => { try { return !!navigator.canShare && navigato
 async function shareNative(n, title, text, body) {
   const media = noteMedia(n.html).length;
   let files = [];
-  if (media) { toast("Preparo immagini e audio da condividere…"); files = await noteFiles(n); }
+  if (media) { toast(_t("Preparo immagini e audio da condividere…")); files = await noteFiles(n); }
   const ok = files.filter((f) => canShareFiles([f]));
   const data = { title, text: body || title };
   if (ok.length && canShareFiles(ok)) data.files = ok;
@@ -3646,22 +3658,22 @@ async function shareNative(n, title, text, body) {
     catch (e) {
       // Preparing the files can take long enough for the browser to forget the click: ask for one more tap.
       if (!(e && e.name === "NotAllowedError" && sent)) throw e;
-      const r = await dialog({ title: "Pronto da condividere", text: `Il testo della nota e ${sent === 1 ? "1 file" : sent + " file"} tra immagini e audio.`, ok: "Condividi" });
+      const r = await dialog({ title: _t("Pronto da condividere"), text: `${_t("Il testo della nota e")} ${sent === 1 ? _t("1 file") : sent + _t(" file")} ${_t("tra immagini e audio.")}`, ok: _t("Condividi") });
       if (!r) return;
       await go();
     }
-    if (left > 0) toast(`${left === 1 ? "1 immagine o audio non è passato" : left + " tra immagini e audio non sono passati"} dal pannello Condividi: per mandare tutto usa Scarica come pagina.`);
+    if (left > 0) toast(`${left === 1 ? _t("1 immagine o audio non è passato") : left + _t(" tra immagini e audio non sono passati")} ${_t("dal pannello Condividi: per mandare tutto usa Scarica come pagina.")}`);
   } catch (e) {
     if (e && e.name === "AbortError") return;
-    if (media) { await downloadNoteHtml(n); toast("Il pannello Condividi non è disponibile qui: ho scaricato la nota come pagina, con immagini e audio. Allegala dove vuoi."); }
-    else toast((await copyToClipboard(text)) ? "Il pannello Condividi non è disponibile qui: ho copiato il testo, incollalo dove vuoi." : "Il pannello Condividi non è disponibile qui.");
+    if (media) { await downloadNoteHtml(n); toast(_t("Il pannello Condividi non è disponibile qui: ho scaricato la nota come pagina, con immagini e audio. Allegala dove vuoi.")); }
+    else toast((await copyToClipboard(text)) ? _t("Il pannello Condividi non è disponibile qui: ho copiato il testo, incollalo dove vuoi.") : _t("Il pannello Condividi non è disponibile qui."));
   }
 }
 /* Text and pictures together, so pasting into an email, Word or a chat keeps the images. */
 async function copyRich(n, text) {
   if (typeof ClipboardItem === "undefined" || !navigator.clipboard || !navigator.clipboard.write) return false;
   const body = await noteBody(n.html, async (el) => { if (el.tagName !== "IMG") return null; const b = await fetchEl(el); return b ? "data:" + (b.type || "image/png") + ";base64," + (await blobToB64(b)) : null; });
-  const html = `<h1>${esc(n.title || "Senza titolo")}</h1>${body}`;
+  const html = `<h1>${esc(n.title || _t("Senza titolo"))}</h1>${body}`;
   try { await navigator.clipboard.write([new ClipboardItem({ "text/plain": new Blob([text], { type: "text/plain" }), "text/html": new Blob([html], { type: "text/html" }) })]); return true; }
   catch (e) { return false; }
 }
@@ -3669,21 +3681,21 @@ async function shareNote(how) {
   flushEditor();
   const n = S.items.get(ed.id);
   if (!n) return;
-  const title = n.title || "Nota senza titolo", body = plainText(n.html), text = (n.title ? n.title + "\n\n" : "") + body;
+  const title = n.title || _t("Nota senza titolo"), body = plainText(n.html), text = (n.title ? n.title + "\n\n" : "") + body;
   const media = noteMedia(n.html).length;
   if (how === "native") await shareNative(n, title, text, body);
   else if (how === "mail") {
     // An email link cannot carry attachments: with pictures or recordings, the share panel (which offers the mail apps) does it.
-    if (media && typeof navigator.share === "function" && navigator.canShare) { toast("Scegli la tua app di posta nel pannello: immagini e audio vanno come allegati."); await shareNative(n, title, text, body); return; }
+    if (media && typeof navigator.share === "function" && navigator.canShare) { toast(_t("Scegli la tua app di posta nel pannello: immagini e audio vanno come allegati.")); await shareNative(n, title, text, body); return; }
     const long = text.length > 1800;
     openUrl("mailto:?subject=" + encodeURIComponent(title) + "&body=" + encodeURIComponent(long ? text.slice(0, 1800) + "\n\n[…]" : text));
-    if (media) { await downloadNoteHtml(n); toast("L'email contiene il testo. Ho scaricato anche la nota come pagina, con immagini e audio: allegala all'email."); }
-    else if (long) toast("La nota è lunga: nell'email c'è l'inizio. Per mandarla tutta, scaricala come pagina e allegala.");
+    if (media) { await downloadNoteHtml(n); toast(_t("L'email contiene il testo. Ho scaricato anche la nota come pagina, con immagini e audio: allegala all'email.")); }
+    else if (long) toast(_t("La nota è lunga: nell'email c'è l'inizio. Per mandarla tutta, scaricala come pagina e allegala."));
   } else if (how === "copy") {
-    if (hasImages(n.html) && (await copyRich(n, text))) { toast("Testo e immagini copiati: incollali dove vuoi." + (noteMedia(n.html).some((el) => el.tagName !== "IMG") ? (typeof navigator.share === "function" ? " L'audio non si può copiare: usa Condividi con…" : " L'audio non si può copiare: usa Scarica come pagina.") : "")); return; }
-    toast((await copyToClipboard(text)) ? "Testo della nota copiato" : "Non riesco a copiare qui: seleziona il testo e usa Ctrl+C.");
+    if (hasImages(n.html) && (await copyRich(n, text))) { toast(_t("Testo e immagini copiati: incollali dove vuoi.") + (noteMedia(n.html).some((el) => el.tagName !== "IMG") ? (typeof navigator.share === "function" ? _t(" L'audio non si può copiare: usa Condividi con…") : _t(" L'audio non si può copiare: usa Scarica come pagina.")) : "")); return; }
+    toast((await copyToClipboard(text)) ? _t("Testo della nota copiato") : _t("Non riesco a copiare qui: seleziona il testo e usa Ctrl+C."));
   } else if (how === "html") {
-    if (await downloadNoteHtml(n)) toast("Nota scaricata come pagina: puoi allegarla a un'email o a un messaggio.");
+    if (await downloadNoteHtml(n)) toast(_t("Nota scaricata come pagina: puoi allegarla a un'email o a un messaggio."));
   } else if (how === "md") exportNote();
 }
 async function shareToSpace() {
@@ -3691,15 +3703,15 @@ async function shareToSpace() {
   if (!n || S.readOnly || !sharedOn()) return;
   const sps = spaces().filter((s) => s.id !== n.spaceId);
   const r = await dialog({
-    title: "Condividi in uno spazio",
-    text: "Le note di uno spazio sono visibili a tutte le persone con cui condividi Quaderno (menu Condividi di Claude, in alto). Chi ha accesso come collaboratore può anche modificarle.",
-    fields: [{ name: "sp", label: "Spazio", type: "select", value: sps[0] ? sps[0].id : "__new", options: [...sps.map((s) => ({ value: s.id, label: s.name || "Senza nome" })), { value: "__new", label: "Nuovo spazio…" }] }],
-    ok: "Sposta nello spazio",
+    title: _t("Condividi in uno spazio"),
+    text: _t("Le note di uno spazio sono visibili a tutte le persone con cui condividi Quaderno (menu Condividi di Claude, in alto). Chi ha accesso come collaboratore può anche modificarle."),
+    fields: [{ name: "sp", label: _t("Spazio"), type: "select", value: sps[0] ? sps[0].id : "__new", options: [...sps.map((s) => ({ value: s.id, label: s.name || _t("Senza nome") })), { value: "__new", label: _t("Nuovo spazio…") }] }],
+    ok: _t("Sposta nello spazio"),
   });
   if (!r) return;
   let sp = r.values.sp;
   if (sp === "__new") {
-    const name = await ask({ title: "Nuovo spazio", input: "", ok: "Crea spazio" });
+    const name = await ask({ title: _t("Nuovo spazio"), input: "", ok: _t("Crea spazio") });
     if (!name) return;
     sp = newId("s");
     Store.put(sp, { kind: "space", name: name.slice(0, 80), createdBy: S.me, createdAt: Date.now() });
@@ -3712,15 +3724,15 @@ function shareMenu(anchor) {
   const canSpace = sharedOn() && !n.trashed && !S.readOnly;
   const media = noteMedia(n.html).length > 0, imgs = hasImages(n.html);
   openMenu(anchor, [
-    { head: "Condividi “" + (n.title || "Senza titolo") + "”" },
-    typeof navigator.share === "function" && { label: "Condividi con…", icon: "i-share", k: media ? "con immagini e audio" : "", action: () => shareNote("native") },
-    { label: "Invia per email", icon: "i-mail", k: media ? "con allegati" : "", action: () => shareNote("mail") },
-    { label: imgs ? "Copia testo e immagini" : "Copia il testo", icon: "i-copy", action: () => shareNote("copy") },
+    { head: _t("Condividi “") + (n.title || _t("Senza titolo")) + "”" },
+    typeof navigator.share === "function" && { label: _t("Condividi con…"), icon: "i-share", k: media ? _t("con immagini e audio") : "", action: () => shareNote("native") },
+    { label: _t("Invia per email"), icon: "i-mail", k: media ? _t("con allegati") : "", action: () => shareNote("mail") },
+    { label: imgs ? _t("Copia testo e immagini") : _t("Copia il testo"), icon: "i-copy", action: () => shareNote("copy") },
     "-",
-    { label: "Scarica come pagina (.html)", icon: "i-download", k: media ? "tutto in un file" : "", action: () => shareNote("html") },
-    { label: "Scarica in Markdown (.md)", icon: "i-file", action: () => shareNote("md") },
+    { label: _t("Scarica come pagina (.html)"), icon: "i-download", k: media ? _t("tutto in un file") : "", action: () => shareNote("html") },
+    { label: _t("Scarica in Markdown (.md)"), icon: "i-file", action: () => shareNote("md") },
     canSpace && "-",
-    canSpace && { label: n.spaceId ? "Sposta in un altro spazio…" : "Condividi in uno spazio…", icon: "i-space", action: shareToSpace },
+    canSpace && { label: n.spaceId ? _t("Sposta in un altro spazio…") : _t("Condividi in uno spazio…"), icon: "i-space", action: shareToSpace },
   ], { alignRight: true });
 }
 
@@ -3748,21 +3760,21 @@ function handleAction(b) {
 
 /* ---------- toolbar ---------- */
 const TOOLS = [
-  ["undo", "Annulla (Ctrl+Z)", "i-undo"], ["redo", "Ripeti (Ctrl+Y)", "i-redo"], "|",
-  ["sketch", "Scrittura a mano: pennino o dito", "i-pen", "hot qn-pen"], ["voice", "Nota vocale: registra con il microfono", "i-mic", "hot qn-mic"], "|",
-  ["p", "Testo normale", "T"], ["h1", "Titolo", "H1"], ["h2", "Sottotitolo", "H2"], "|",
-  ["bold", "Grassetto (Ctrl+B)", "B", "t-b"], ["italic", "Corsivo (Ctrl+I)", "I", "t-i"], ["underline", "Sottolineato (Ctrl+U)", "U", "t-u"], ["strike", "Barrato", "S", "t-s"], ["mark", "Evidenzia", "i-hl"], ["color", "Colore del testo", "i-palette"], "|",
-  ["ul", "Elenco puntato", "i-ul"], ["ol", "Elenco numerato", "i-ol"], ["check", "Lista di controllo (Ctrl+Shift+C)", "i-check"], ["outdent", "Riduci rientro (Maiusc+Tab)", "i-outdent"], ["indent", "Aumenta rientro (Tab)", "i-indent"], "|",
-  ["quote", "Citazione", "i-quote"], ["code", "Blocco di codice", "i-code"], ["table", "Tabella", "i-table"], ["link", "Link (Ctrl+K nel testo)", "i-link"], ["notelink", "Collega un'altra nota", "i-notelink"], ["hr", "Linea divisoria", "i-hr"], ["secret", "Password cifrata (Wallet)", "i-lock"], ["image", "Immagine", "i-image"], ["attach", "Allega file", "i-clip"], "|",
-  ["clear", "Rimuovi formattazione", "i-clear"],
+  ["undo", _t("Annulla (Ctrl+Z)"), "i-undo"], ["redo", _t("Ripeti (Ctrl+Y)"), "i-redo"], "|",
+  ["sketch", _t("Scrittura a mano: pennino o dito"), "i-pen", "hot qn-pen"], ["voice", _t("Nota vocale: registra con il microfono"), "i-mic", "hot qn-mic"], "|",
+  ["p", _t("Testo normale"), "T"], ["h1", _t("Titolo"), "H1"], ["h2", _t("Sottotitolo"), "H2"], "|",
+  ["bold", _t("Grassetto (Ctrl+B)"), "B", "t-b"], ["italic", _t("Corsivo (Ctrl+I)"), "I", "t-i"], ["underline", _t("Sottolineato (Ctrl+U)"), "U", "t-u"], ["strike", _t("Barrato"), "S", "t-s"], ["mark", _t("Evidenzia"), "i-hl"], ["color", _t("Colore del testo"), "i-palette"], "|",
+  ["ul", _t("Elenco puntato"), "i-ul"], ["ol", _t("Elenco numerato"), "i-ol"], ["check", _t("Lista di controllo (Ctrl+Shift+C)"), "i-check"], ["outdent", _t("Riduci rientro (Maiusc+Tab)"), "i-outdent"], ["indent", _t("Aumenta rientro (Tab)"), "i-indent"], "|",
+  ["quote", _t("Citazione"), "i-quote"], ["code", _t("Blocco di codice"), "i-code"], ["table", _t("Tabella"), "i-table"], ["link", _t("Link (Ctrl+K nel testo)"), "i-link"], ["notelink", _t("Collega un'altra nota"), "i-notelink"], ["hr", _t("Linea divisoria"), "i-hr"], ["secret", _t("Password cifrata (Wallet)"), "i-lock"], ["image", _t("Immagine"), "i-image"], ["attach", _t("Allega file"), "i-clip"], "|",
+  ["clear", _t("Rimuovi formattazione"), "i-clear"],
 ];
 $("#toolbar").innerHTML = TOOLS.map((t) => t === "|" ? '<span class="sep"></span>' :
   `<button type="button" data-cmd="${t[0]}" title="${t[1]}" aria-label="${t[1]}"${t[3] ? ` class="${t[3]}"` : ""}>${t[2].startsWith("i-") ? ic(t[2]) : t[2]}</button>`).join("");
 
 function updateImageTool() {
-  [["image", "Immagine"], ["attach", "Allega file"], ["sketch", "Scrittura a mano: pennino o dito"], ["voice", "Nota vocale: registra con il microfono"]].forEach(([c, l]) => {
+  [["image", _t("Immagine")], ["attach", _t("Allega file")], ["sketch", _t("Scrittura a mano: pennino o dito")], ["voice", _t("Nota vocale: registra con il microfono")]].forEach(([c, l]) => {
     const b = document.querySelector(`[data-cmd="${c}"]`);
-    if (b) { b.disabled = !Store.assets; b.title = Store.assets ? l : "Gli allegati sono disponibili quando le note sono salvate nel tuo account"; }
+    if (b) { b.disabled = !Store.assets; b.title = Store.assets ? l : _t("Gli allegati sono disponibili quando le note sono salvate nel tuo account"); }
   });
 }
 
@@ -3794,15 +3806,15 @@ function toggleBlock(tag) {
 }
 
 function placeCaret(el, atStart) { const r = document.createRange(); r.selectNodeContents(el); r.collapse(!!atStart); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
-const COLORS = [["c-red", "Rosso"], ["c-orange", "Arancione"], ["c-green", "Verde"], ["c-blue", "Blu"], ["c-purple", "Viola"], ["c-gray", "Grigio"]];
+const COLORS = [["c-red", _t("Rosso")], ["c-orange", _t("Arancione")], ["c-green", _t("Verde")], ["c-blue", _t("Blu")], ["c-purple", _t("Viola")], ["c-gray", _t("Grigio")]];
 const COLOR_RE = /^c-(red|orange|green|blue|purple|gray)$/;
 function colorMenu(btn) {
   const range = saveRange();
   const apply = (c) => {
     restoreRange(range);
     const old = closestSel('span[class^="c-"]');
-    if (range && range.collapsed) { if (old) { if (c) old.className = c; else old.replaceWith(...old.childNodes); } else toast("Seleziona prima del testo da colorare."); scheduleSave(); return; }
-    if (!range) { toast("Seleziona prima del testo da colorare."); return; }
+    if (range && range.collapsed) { if (old) { if (c) old.className = c; else old.replaceWith(...old.childNodes); } else toast(_t("Seleziona prima del testo da colorare.")); scheduleSave(); return; }
+    if (!range) { toast(_t("Seleziona prima del testo da colorare.")); return; }
     if (old && old.textContent === range.toString()) { if (c) old.className = c; else old.replaceWith(...old.childNodes); scheduleSave(); return; }
     // Wrap by hand: insertHTML would turn the class into an inline style.
     const r = selInBody() || range;
@@ -3816,7 +3828,7 @@ function colorMenu(btn) {
     if (first && lastN) { const nr = document.createRange(); nr.setStartBefore(first); nr.setEndAfter(lastN); const s = getSelection(); s.removeAllRanges(); s.addRange(nr); }
     scheduleSave();
   };
-  openMenu(btn, [...COLORS.map(([c, l]) => ({ label: l, swatch: c, action: () => apply(c) })), "-", { label: "Colore predefinito", icon: "i-clear", action: () => apply("") }]);
+  openMenu(btn, [...COLORS.map(([c, l]) => ({ label: l, swatch: c, action: () => apply(c) })), "-", { label: _t("Colore predefinito"), icon: "i-clear", action: () => apply("") }]);
 }
 function insertTable() {
   const row = (tag) => `<tr>${`<${tag}><br></${tag}>`.repeat(3)}</tr>`;
@@ -3837,19 +3849,19 @@ function tableMenu(btn) {
   const range = saveRange();
   const run = (op) => () => { restoreRange(range); tableOp(op); };
   openMenu(btn, [
-    { label: "Aggiungi riga sotto", icon: "i-plus", k: "Tab nell'ultima cella", action: run("row-below") },
-    { label: "Aggiungi colonna a destra", icon: "i-plus", action: run("col-right") },
+    { label: _t("Aggiungi riga sotto"), icon: "i-plus", k: _t("Tab nell'ultima cella"), action: run("row-below") },
+    { label: _t("Aggiungi colonna a destra"), icon: "i-plus", action: run("col-right") },
     "-",
-    { label: "Elimina riga", icon: "i-trash", action: run("del-row") },
-    { label: "Elimina colonna", icon: "i-trash", action: run("del-col") },
-    { label: "Elimina tabella", icon: "i-trash", danger: true, action: run("del-table") },
+    { label: _t("Elimina riga"), icon: "i-trash", action: run("del-row") },
+    { label: _t("Elimina colonna"), icon: "i-trash", action: run("del-col") },
+    { label: _t("Elimina tabella"), icon: "i-trash", danger: true, action: run("del-table") },
   ]);
 }
 async function addNoteLink() {
   const range = saveRange();
-  const opts = liveNotes().filter((n) => n.id !== ed.id).sort(byUpdated).slice(0, 400).map((n) => ({ value: n.id, label: (n.title || "Senza titolo").slice(0, 70) + (containerName(n) ? " — " + containerName(n).slice(0, 30) : "") }));
-  if (!opts.length) { toast("Non ci sono altre note da collegare."); return; }
-  const r = await dialog({ title: "Collega un'altra nota", text: "Il collegamento apre la nota scelta. Nella nota collegata comparirà “Collegata da”.", fields: [{ name: "id", label: "Nota", type: "select", value: opts[0].value, options: opts }], ok: "Collega" });
+  const opts = liveNotes().filter((n) => n.id !== ed.id).sort(byUpdated).slice(0, 400).map((n) => ({ value: n.id, label: (n.title || _t("Senza titolo")).slice(0, 70) + (containerName(n) ? " — " + containerName(n).slice(0, 30) : "") }));
+  if (!opts.length) { toast(_t("Non ci sono altre note da collegare.")); return; }
+  const r = await dialog({ title: _t("Collega un'altra nota"), text: _t("Il collegamento apre la nota scelta. Nella nota collegata comparirà “Collegata da”."), fields: [{ name: "id", label: _t("Nota"), type: "select", value: opts[0].value, options: opts }], ok: _t("Collega") });
   restoreRange(range);
   if (!r) return;
   const target = S.items.get(r.values.id);
@@ -3858,7 +3870,7 @@ async function addNoteLink() {
   if (range && !range.collapsed) {
     exec("createLink", href);
     edBody.querySelectorAll(`a[href="${href}"]`).forEach((a) => { a.setAttribute("data-note", r.values.id); a.removeAttribute("target"); a.removeAttribute("rel"); });
-  } else exec("insertHTML", `<a href="${href}" data-note="${esc(r.values.id)}">${esc(target.title || "Senza titolo")}</a>&nbsp;`);
+  } else exec("insertHTML", `<a href="${href}" data-note="${esc(r.values.id)}">${esc(target.title || _t("Senza titolo"))}</a>&nbsp;`);
   scheduleSave();
 }
 
@@ -3892,12 +3904,12 @@ const WALLET = {
   },
   /* A new passphrase: returns { key, rec } or null. */
   async ask(title, text) {
-    const r = await dialog({ title, text, fields: [{ name: "a", label: "Parola chiave (almeno 8 caratteri)", type: "password" }, { name: "b", label: "Scrivila di nuovo", type: "password" }], ok: "Salva" });
+    const r = await dialog({ title, text, fields: [{ name: "a", label: _t("Parola chiave (almeno 8 caratteri)"), type: "password" }, { name: "b", label: _t("Scrivila di nuovo"), type: "password" }], ok: _t("Salva") });
     if (!r) return null;
     const a = String(r.values.a || ""), b = String(r.values.b || "");
-    if (a.length < 8) { toast("La parola chiave deve avere almeno 8 caratteri."); return null; }
-    if (a !== b) { toast("Le due parole chiave non sono uguali: riprova."); return null; }
-    toast("Preparo il Wallet…");
+    if (a.length < 8) { toast(_t("La parola chiave deve avere almeno 8 caratteri.")); return null; }
+    if (a !== b) { toast(_t("Le due parole chiave non sono uguali: riprova.")); return null; }
+    toast(_t("Preparo il Wallet…"));
     const salt = crypto.getRandomValues(new Uint8Array(16)), key = await this.derive(a, salt);
     return { key, rec: { s: u8b64(salt), c: await this.enc(key, WALLET_CHECK) } };
   },
@@ -3906,14 +3918,14 @@ const WALLET = {
     if (this.key) { this.touch(); return this.key; }
     if (S.readOnly && !this.set) return null;
     if (!this.set) {
-      const nw = await this.ask("Crea il Wallet", "Scegli la parola chiave del Wallet: serve a cifrare le password e te la chiederò per vederle.\n\nNon si può recuperare: se la dimentichi, le password salvate non si leggono più. Usane una diversa dal PIN e dalla password di Microsoft.");
+      const nw = await this.ask(_t("Crea il Wallet"), _t("Scegli la parola chiave del Wallet: serve a cifrare le password e te la chiederò per vederle.\n\nNon si può recuperare: se la dimentichi, le password salvate non si leggono più. Usane una diversa dal PIN e dalla password di Microsoft."));
       if (!nw) return null;
       setPrefs({ wallet: nw.rec });
       this.key = nw.key; this.touch();
-      toast("Wallet creato");
+      toast(_t("Wallet creato"));
       return this.key;
     }
-    const r = await dialog({ title: "Apri il Wallet", text: "Scrivi la parola chiave del Wallet.", fields: [{ name: "p", label: "Parola chiave", type: "password" }], ok: "Apri" });
+    const r = await dialog({ title: _t("Apri il Wallet"), text: _t("Scrivi la parola chiave del Wallet."), fields: [{ name: "p", label: _t("Parola chiave"), type: "password" }], ok: _t("Apri") });
     if (!r) return null;
     const w = P().wallet;
     try {
@@ -3921,7 +3933,7 @@ const WALLET = {
       if ((await this.dec(key, w.c)) !== WALLET_CHECK) throw new Error("check");
       this.key = key; this.touch();
       return key;
-    } catch (e) { toast("Parola chiave sbagliata."); return null; }
+    } catch (e) { toast(_t("Parola chiave sbagliata.")); return null; }
   },
 };
 function genPassword(len = 16) {
@@ -3934,12 +3946,12 @@ function genPassword(len = 16) {
 }
 async function askSecret(title, value = "") {
   for (;;) {
-    const r = await dialog({ title, text: "La password viene cifrata con la parola chiave del Wallet.", fields: [{ name: "p", label: "Password", value }], ok: "Salva", extra: [{ label: "Genera una password sicura", value: "gen" }] });
+    const r = await dialog({ title, text: _t("La password viene cifrata con la parola chiave del Wallet."), fields: [{ name: "p", label: _t("Password"), value }], ok: _t("Salva"), extra: [{ label: _t("Genera una password sicura"), value: "gen" }] });
     if (!r) return null;
     if (r.action === "gen") { value = genPassword(); continue; }
     const p = String(r.values.p || "");
-    if (!p) { toast("Scrivi la password."); return null; }
-    if (p.length > 500) { toast("La password è troppo lunga."); return null; }
+    if (!p) { toast(_t("Scrivi la password.")); return null; }
+    if (p.length > 500) { toast(_t("La password è troppo lunga.")); return null; }
     return p;
   }
 }
@@ -3953,7 +3965,7 @@ async function insertSecret() {
   const range = saveRange();
   const key = await WALLET.unlock();
   if (!key) return;
-  const p = await askSecret("Nuova password");
+  const p = await askSecret(_t("Nuova password"));
   if (p == null) return;
   const el = secretEl(await WALLET.enc(key, p));
   restoreRange(range);
@@ -3965,34 +3977,34 @@ async function insertSecret() {
   const nr = document.createRange(); nr.setStartAfter(sp); nr.collapse(true);
   const s = getSelection(); s.removeAllRanges(); s.addRange(nr);
   scheduleSave();
-  toast("Password cifrata e salvata");
+  toast(_t("Password cifrata e salvata"));
 }
 async function readSecret(el) {
   const key = await WALLET.unlock();
   if (!key) return null;
   try { return await WALLET.dec(key, el.dataset.enc); }
-  catch (e) { toast("Non riesco a leggere questa password con la parola chiave attuale."); return null; }
+  catch (e) { toast(_t("Non riesco a leggere questa password con la parola chiave attuale.")); return null; }
 }
 function secretMenu(el) {
   const ro = S.readOnly || !edBody.isContentEditable;
   openMenu(el, [
-    { head: "Password cifrata" },
-    { label: "Mostra la password", icon: "i-hide", action: async () => {
+    { head: _t("Password cifrata") },
+    { label: _t("Mostra la password"), icon: "i-hide", action: async () => {
       const p = await readSecret(el);
       if (p == null) return;
-      const r = await dialog({ title: "Password", fields: [{ name: "p", label: "Password", value: p }], ok: "Chiudi", cancel: null, extra: [{ label: "Copia", value: "copy" }] });
-      if (r && r.action === "copy") toast((await copyToClipboard(p)) ? "Password copiata" : "Non riesco a copiare qui.");
+      const r = await dialog({ title: _t("Password"), fields: [{ name: "p", label: _t("Password"), value: p }], ok: _t("Chiudi"), cancel: null, extra: [{ label: _t("Copia"), value: "copy" }] });
+      if (r && r.action === "copy") toast((await copyToClipboard(p)) ? _t("Password copiata") : _t("Non riesco a copiare qui."));
     } },
-    { label: "Copia la password", icon: "i-copy", action: async () => { const p = await readSecret(el); if (p != null) toast((await copyToClipboard(p)) ? "Password copiata" : "Non riesco a copiare qui."); } },
-    { label: "Cambia la password…", icon: "i-edit", disabled: ro, action: async () => {
+    { label: _t("Copia la password"), icon: "i-copy", action: async () => { const p = await readSecret(el); if (p != null) toast((await copyToClipboard(p)) ? _t("Password copiata") : _t("Non riesco a copiare qui.")); } },
+    { label: _t("Cambia la password…"), icon: "i-edit", disabled: ro, action: async () => {
       const cur = await readSecret(el);
       if (cur == null) return;
-      const p = await askSecret("Cambia la password", cur);
+      const p = await askSecret(_t("Cambia la password"), cur);
       if (p == null || p === cur) return;
       el.dataset.enc = await WALLET.enc(WALLET.key, p);
-      scheduleSave(); toast("Password cambiata");
+      scheduleSave(); toast(_t("Password cambiata"));
     } },
-    { label: "Elimina la password", icon: "i-trash", danger: true, disabled: ro, action: () => { el.remove(); scheduleSave(); } },
+    { label: _t("Elimina la password"), icon: "i-trash", danger: true, disabled: ro, action: () => { el.remove(); scheduleSave(); } },
   ]);
 }
 /* Every password in every note (trash and templates included), with the row it sits in. */
@@ -4004,7 +4016,7 @@ function walletEntries() {
     t.content.querySelectorAll("span.secret[data-enc]").forEach((el, i) => {
       const tr = el.closest("tr"), cells = tr ? [...tr.children] : [];
       const site = (cells[0] && cells[0] !== el.closest("td,th") ? cells[0].textContent : "").replace(/\s+/g, " ").trim();
-      out.push({ note: n, i, enc: el.dataset.enc, site: site || (n.title || "Senza titolo") });
+      out.push({ note: n, i, enc: el.dataset.enc, site: site || (n.title || _t("Senza titolo")) });
     });
   }
   return out;
@@ -4013,7 +4025,7 @@ async function walletCheck() {
   const key = await WALLET.unlock();
   if (!key) return;
   const all = walletEntries();
-  if (!all.length) { toast("Nel Wallet non ci sono ancora password."); return; }
+  if (!all.length) { toast(_t("Nel Wallet non ci sono ancora password.")); return; }
   const seen = new Map(), weak = [], bad = [];
   for (const e of all) {
     let p;
@@ -4024,16 +4036,16 @@ async function walletCheck() {
     if (p.length < 10 || kinds < 3) weak.push(e.site);
   }
   const reused = [...seen.values()].filter((l) => l.length > 1);
-  const lines = [`Password controllate: ${all.length}.`];
-  lines.push(reused.length ? `\nRiutilizzate (stessa password su più siti):\n` + reused.map((l) => "• " + l.join(", ")).join("\n") : "\nNessuna password riutilizzata.");
-  lines.push(weak.length ? `\nDeboli (corte o poco varie):\n` + weak.map((s) => "• " + s).join("\n") : "\nNessuna password debole.");
-  if (bad.length) lines.push(`\nNon leggibili con questa parola chiave:\n` + bad.map((s) => "• " + s).join("\n"));
-  dialog({ title: "Controllo password", text: lines.join("\n"), ok: "Chiudi", cancel: null });
+  const lines = [`${_t("Password controllate:")} ${all.length}.`];
+  lines.push(reused.length ? `${_t("\nRiutilizzate (stessa password su più siti):\n")}` + reused.map((l) => "• " + l.join(", ")).join("\n") : _t("\nNessuna password riutilizzata."));
+  lines.push(weak.length ? `${_t("\nDeboli (corte o poco varie):\n")}` + weak.map((s) => "• " + s).join("\n") : _t("\nNessuna password debole."));
+  if (bad.length) lines.push(`${_t("\nNon leggibili con questa parola chiave:\n")}` + bad.map((s) => "• " + s).join("\n"));
+  dialog({ title: _t("Controllo password"), text: lines.join("\n"), ok: _t("Chiudi"), cancel: null });
 }
 async function walletChangeKey() {
   const old = await WALLET.unlock();
   if (!old) return;
-  const nw = await WALLET.ask("Nuova parola chiave del Wallet", "Tutte le password verranno cifrate di nuovo con la nuova parola chiave.");
+  const nw = await WALLET.ask(_t("Nuova parola chiave del Wallet"), _t("Tutte le password verranno cifrate di nuovo con la nuova parola chiave."));
   if (!nw) return;
   flushEditor();
   const changes = [];
@@ -4042,7 +4054,7 @@ async function walletChangeKey() {
     const t = document.createElement("template"); t.innerHTML = n.html;
     for (const el of t.content.querySelectorAll("span.secret[data-enc]")) {
       try { el.dataset.enc = await WALLET.enc(nw.key, await WALLET.dec(old, el.dataset.enc)); }
-      catch (e) { toast(`Una password in “${n.title || "Senza titolo"}” non si legge: la parola chiave non è stata cambiata.`); return; }
+      catch (e) { toast(`${_t("Una password in “")}${n.title || _t("Senza titolo")}${_t("” non si legge: la parola chiave non è stata cambiata.")}`); return; }
     }
     changes.push([n.id, t.innerHTML]);
   }
@@ -4050,16 +4062,16 @@ async function walletChangeKey() {
   setPrefs({ wallet: nw.rec });
   WALLET.key = nw.key; WALLET.touch();
   if (ed.id && changes.some(([id]) => id === ed.id)) loadEditor();
-  toast("Parola chiave del Wallet cambiata");
+  toast(_t("Parola chiave del Wallet cambiata"));
 }
 function walletMenu(anchor) {
   if (!WALLET.set) { newFromTemplate("b:" + BUILTIN_TPL.findIndex((t) => t.wallet)); return; }
   openMenu(anchor, [
-    { head: "Wallet delle password: " + (WALLET.open ? "aperto" : "chiuso") },
-    { label: "Nuova nota WALLET", icon: "i-tpl", disabled: S.readOnly, action: () => newFromTemplate("b:" + BUILTIN_TPL.findIndex((t) => t.wallet)) },
-    { label: "Controllo password", icon: "i-task", action: walletCheck },
-    { label: "Cambia la parola chiave…", icon: "i-edit", disabled: S.readOnly, action: walletChangeKey },
-    WALLET.open && { label: "Chiudi il Wallet adesso", icon: "i-lock", action: () => { WALLET.forget(); toast("Wallet chiuso: per vedere le password servirà di nuovo la parola chiave."); } },
+    { head: _t("Wallet delle password: ") + (WALLET.open ? _t("aperto") : _t("chiuso")) },
+    { label: _t("Nuova nota WALLET"), icon: "i-tpl", disabled: S.readOnly, action: () => newFromTemplate("b:" + BUILTIN_TPL.findIndex((t) => t.wallet)) },
+    { label: _t("Controllo password"), icon: "i-task", action: walletCheck },
+    { label: _t("Cambia la parola chiave…"), icon: "i-edit", disabled: S.readOnly, action: walletChangeKey },
+    WALLET.open && { label: _t("Chiudi il Wallet adesso"), icon: "i-lock", action: () => { WALLET.forget(); toast(_t("Wallet chiuso: per vedere le password servirà di nuovo la parola chiave.")); } },
   ]);
 }
 
@@ -4086,7 +4098,7 @@ async function runCmd(cmd, btn) {
     case "secret": insertSecret(); return;
     case "table": if (closestSel("td,th")) { tableMenu(btn || $('[data-cmd="table"]')); return; } insertTable(); break;
     case "notelink": await addNoteLink(); break;
-    case "indent": if (closestSel("li")) exec("indent"); else { toast("Il rientro si usa negli elenchi: crea prima un elenco."); return; } break;
+    case "indent": if (closestSel("li")) exec("indent"); else { toast(_t("Il rientro si usa negli elenchi: crea prima un elenco.")); return; } break;
     case "outdent": if (closestSel("li")) exec("outdent"); else return; break;
     case "ol": exec("insertOrderedList"); break;
     case "ul": {
@@ -4100,7 +4112,7 @@ async function runCmd(cmd, btn) {
       const m = closestSel("mark");
       if (m) { m.replaceWith(...m.childNodes); break; }
       const r = selInBody();
-      if (!r || r.collapsed) { toast("Seleziona del testo da evidenziare."); break; }
+      if (!r || r.collapsed) { toast(_t("Seleziona del testo da evidenziare.")); break; }
       const d = document.createElement("div"); d.appendChild(r.cloneContents());
       exec("insertHTML", "<mark>" + d.innerHTML + "</mark>");
       break;
@@ -4124,7 +4136,7 @@ async function addLink() {
   const existing = closestSel("a");
   if (existing) { const r = document.createRange(); r.selectNodeContents(existing); restoreRange(r); exec("unlink"); return; }
   const range = saveRange();
-  let url = await ask({ title: "Inserisci un link", text: "Incolla l'indirizzo della pagina.", input: "https://", ok: "Inserisci" });
+  let url = await ask({ title: _t("Inserisci un link"), text: _t("Incolla l'indirizzo della pagina."), input: "https://", ok: _t("Inserisci") });
   if (!url || url === "https://") { restoreRange(range); return; }
   if (!/^(https?:|mailto:)/i.test(url)) url = "https://" + url;
   restoreRange(range);
@@ -4148,7 +4160,7 @@ function updateToolbarState() {
 }
 
 /* ---------- attachments ---------- */
-const uploadErr = (e, f) => e && e.code === "quota_exceeded" ? "Spazio esaurito su questo dispositivo: libera spazio e riprova." : `Non riesco ad allegare “${f.name}”.`;
+const uploadErr = (e, f) => e && e.code === "quota_exceeded" ? _t("Spazio esaurito su questo dispositivo: libera spazio e riprova.") : `${_t("Non riesco ad allegare “")}${f.name}”.`;
 function attachmentHtml(path, name, type, size) {
   if (/^image\//.test(type || "")) return `<img data-od="${esc(path)}" alt="${esc(name)}">`;
   return `<a class="att" data-od="${esc(path)}" data-name="${esc(name)}" data-size="${+size || 0}" contenteditable="false">${esc(name)}</a>`;
@@ -4159,26 +4171,26 @@ async function uploadAttachment(file) {
 }
 async function attachFiles(files) {
   if (!files.length || !ed.id || S.readOnly) return;
-  if (!Store.assets) { toast("Gli allegati sono disponibili quando le note sono salvate nel tuo account."); return; }
+  if (!Store.assets) { toast(_t("Gli allegati sono disponibili quando le note sono salvate nel tuo account.")); return; }
   const noteId = ed.id, range = saveRange();
   for (const file of files) {
-    if (file.size > MAX_FILE) { toast(`“${file.name}” è troppo grande: il limite è 100 MB.`); continue; }
+    if (file.size > MAX_FILE) { toast(`“${file.name}${_t("” è troppo grande: il limite è 100 MB.")}`); continue; }
     try {
       const snip = await uploadAttachment(file);
-      if (ed.id !== noteId) { toast("File salvato, ma la nota è cambiata: riprova nella nota giusta."); return; }
+      if (ed.id !== noteId) { toast(_t("File salvato, ma la nota è cambiata: riprova nella nota giusta.")); return; }
       if (!selInBody()) restoreRange(range);
       exec("insertHTML", file.type.startsWith("image/") ? snip : snip + "&nbsp;");
       hydrate(edBody, false);
       scheduleSave();
-      toast(`“${file.name}” allegato` + (Store.mode === "cloud" ? ": lo carico su OneDrive" : ""));
+      toast(`“${file.name}${_t("” allegato")}` + (Store.mode === "cloud" ? _t(": lo carico su OneDrive") : ""));
     } catch (e) { toast(uploadErr(e, file)); }
   }
 }
 async function uploadAsNotes(files) {
   if (!files.length || S.readOnly) return;
-  if (!Store.assets) { toast("Gli allegati sono disponibili quando le note sono salvate nel tuo account."); return; }
+  if (!Store.assets) { toast(_t("Gli allegati sono disponibili quando le note sono salvate nel tuo account.")); return; }
   for (const file of files) {
-    if (file.size > MAX_FILE) { toast(`“${file.name}” è troppo grande: il limite è 100 MB.`); continue; }
+    if (file.size > MAX_FILE) { toast(`“${file.name}${_t("” è troppo grande: il limite è 100 MB.")}`); continue; }
     try { const snip = await uploadAttachment(file); newNote({ title: file.name.replace(/\.[^.]+$/, "").slice(0, 120), html: `<p>${snip}</p>` }); }
     catch (e) { toast(uploadErr(e, file)); }
   }
@@ -4275,43 +4287,43 @@ function toMarkdown(title, html) {
     });
   };
   block(t.content);
-  return "# " + (title || "Senza titolo") + "\n\n" + out.join("\n\n") + "\n";
+  return "# " + (title || _t("Senza titolo")) + "\n\n" + out.join("\n\n") + "\n";
 }
 
 async function exportNote() {
   flushEditor();
   const n = S.items.get(ed.id);
   if (!n) return;
-  if (!Store.downloads) { toast("L'esportazione non è disponibile in questa vista."); return; }
+  if (!Store.downloads) { toast(_t("L'esportazione non è disponibile in questa vista.")); return; }
   try { await Store.downloads.save({ filename: safeName(n.title, "nota") + ".md", data: toMarkdown(n.title, n.html) }); }
-  catch (e) { if (e && e.code !== "dismissed" && e.code !== "declined") toast("Esportazione non riuscita."); }
+  catch (e) { if (e && e.code !== "dismissed" && e.code !== "declined") toast(_t("Esportazione non riuscita.")); }
 }
 async function exportAll() {
   flushEditor();
-  if (!Store.downloads) { toast("L'esportazione non è disponibile in questa vista."); return; }
+  if (!Store.downloads) { toast(_t("L'esportazione non è disponibile in questa vista.")); return; }
   const ns = notes().filter((n) => !n.trashed).sort((a, b) => containerName(a).localeCompare(containerName(b), "it") || byUpdated(a, b));
-  if (!ns.length) { toast("Non ci sono note da esportare."); return; }
-  const md = ns.map((n) => toMarkdown(n.title, n.html).replace(/^# (.*)\n/, (m, t) => `# ${t}\n\n_${containerName(n) || "Senza taccuino"}${(n.tags || []).length ? " · " + n.tags.map((x) => "#" + x).join(" ") : ""} · ${fFull.format(n.updatedAt || Date.now())}_\n`)).join("\n\n---\n\n");
+  if (!ns.length) { toast(_t("Non ci sono note da esportare.")); return; }
+  const md = ns.map((n) => toMarkdown(n.title, n.html).replace(/^# (.*)\n/, (m, t) => `# ${t}\n\n_${containerName(n) || _t("Senza taccuino")}${(n.tags || []).length ? " · " + n.tags.map((x) => "#" + x).join(" ") : ""} · ${fFull.format(n.updatedAt || Date.now())}_\n`)).join("\n\n---\n\n");
   try { await Store.downloads.save({ filename: "Quaderno " + todayStr() + ".md", data: md }); }
-  catch (e) { if (e && e.code !== "dismissed" && e.code !== "declined") toast("Esportazione non riuscita."); }
+  catch (e) { if (e && e.code !== "dismissed" && e.code !== "declined") toast(_t("Esportazione non riuscita.")); }
 }
 
 /* ---------- full backup (.json) ---------- */
 const BACKUP_KINDS = new Set(["note", "notebook", "task", "event", "space", "prefs"]);
 function backupMsg(head, ok, missing) {
-  let msg = head + (ok ? ` con ${ok === 1 ? "1 tra immagini e allegati" : ok + " tra immagini e allegati"}` : "");
-  if (missing) msg += ` · ${missing === 1 ? "1 file non trovato" : missing + " file non trovati"}: forse non ${missing === 1 ? "è" : "sono"} ancora arrivat${missing === 1 ? "o" : "i"} da un altro dispositivo`;
+  let msg = head + (ok ? ` ${_t("con")} ${ok === 1 ? _t("1 tra immagini e allegati") : ok + _t(" tra immagini e allegati")}` : "");
+  if (missing) msg += ` · ${missing === 1 ? _t("1 file non trovato") : missing + _t(" file non trovati")}: forse non ${missing === 1 ? "è" : "sono"} ancora arrivat${missing === 1 ? _t("o") : "i"} da un altro dispositivo`;
   return msg;
 }
 async function exportBackup() {
   flushEditor();
-  if (!Store.downloads) { toast("Il backup non è disponibile in questa vista."); return; }
+  if (!Store.downloads) { toast(_t("Il backup non è disponibile in questa vista.")); return; }
   const b = await buildBackup();
   try {
     await Store.downloads.save({ filename: "Quaderno backup " + todayStr() + ".json", data: b.blob });
-    toast(backupMsg("Backup salvato", b.ok, b.missing));
+    toast(backupMsg(_t("Backup salvato"), b.ok, b.missing));
   }
-  catch (e) { if (e && e.code !== "dismissed" && e.code !== "declined") toast("Backup non riuscito."); }
+  catch (e) { if (e && e.code !== "dismissed" && e.code !== "declined") toast(_t("Backup non riuscito.")); }
 }
 /* The whole Quaderno in one .json: every record, plus every image and attachment as base64. */
 async function buildBackup() {
@@ -4324,7 +4336,7 @@ async function buildBackup() {
   await pool(paths, 3, async (path) => {
     let b = null;
     try { b = await Files.blob(path); } catch (e) {}
-    toast(`Preparo il backup: immagini e allegati ${++n} di ${paths.length}…`);
+    toast(`${_t("Preparo il backup: immagini e allegati")} ${++n} ${_t("di")} ${paths.length}…`);
     if (!b) { missing++; return; }
     const entry = { name: path.replace(/^files\/[^-]*-/, ""), type: b.type || "application/octet-stream", size: b.size };
     const b64 = await blobToB64(b);
@@ -4339,83 +4351,83 @@ async function buildBackup() {
 const OD_BACKUP = "Backup";
 function odErr(e, what) {
   const c = e && (e.code || "");
-  if (c === "offline") return toast("Sei offline: riprova quando sei connesso.");
-  if (c === "reauth" || e && e.status === 401) return toast("Serve un nuovo accesso a Microsoft: usa «Sincronizza ora» nel menu del tuo nome e riprova.");
-  if (e && e.status === 507) return toast("Spazio esaurito su OneDrive: non riesco a salvare il backup.");
-  toast((what || "OneDrive non ha risposto") + ": riprova tra poco.");
+  if (c === "offline") return toast(_t("Sei offline: riprova quando sei connesso."));
+  if (c === "reauth" || e && e.status === 401) return toast(_t("Serve un nuovo accesso a Microsoft: usa «Sincronizza ora» nel menu del tuo nome e riprova."));
+  if (e && e.status === 507) return toast(_t("Spazio esaurito su OneDrive: non riesco a salvare il backup."));
+  toast((what || _t("OneDrive non ha risposto")) + _t(": riprova tra poco."));
 }
 async function backupToOneDrive() {
-  if (Store.mode !== "cloud") { toast("Il backup su OneDrive è disponibile quando le note sono collegate a OneDrive (menu del tuo nome › Collega OneDrive…)."); return; }
+  if (Store.mode !== "cloud") { toast(_t("Il backup su OneDrive è disponibile quando le note sono collegate a OneDrive (menu del tuo nome › Collega OneDrive…).")); return; }
   flushEditor();
   const b = await buildBackup(), now = new Date();
-  toast("Carico il backup su OneDrive…");
+  toast(_t("Carico il backup su OneDrive…"));
   try {
     await Cloud.Drive.put(`${OD_BACKUP}/Quaderno backup ${todayStr()} ${hm(now).replace(":", ".")}.json`, b.blob, { contentType: "application/json" });
-    toast(backupMsg("Backup salvato su OneDrive, nella cartella App › Quaderno › Backup", b.ok, b.missing));
-  } catch (e) { odErr(e, "Non riesco a salvare il backup su OneDrive"); }
+    toast(backupMsg(_t("Backup salvato su OneDrive, nella cartella App › Quaderno › Backup"), b.ok, b.missing));
+  } catch (e) { odErr(e, _t("Non riesco a salvare il backup su OneDrive")); }
 }
 async function restoreFromOneDrive() {
   if (S.readOnly) return;
-  if (Store.mode !== "cloud") { toast("Il ripristino da OneDrive è disponibile quando le note sono collegate a OneDrive."); return; }
+  if (Store.mode !== "cloud") { toast(_t("Il ripristino da OneDrive è disponibile quando le note sono collegate a OneDrive.")); return; }
   let list;
   try { list = (await Cloud.Drive.list(OD_BACKUP)).filter((f) => f.file && /\.json$/i.test(f.name || "")); }
-  catch (e) { odErr(e, "Non riesco a leggere i backup su OneDrive"); return; }
-  if (!list.length) { toast("Su OneDrive non c'è ancora nessun backup di Quaderno (cartella App › Quaderno › Backup)."); return; }
+  catch (e) { odErr(e, _t("Non riesco a leggere i backup su OneDrive")); return; }
+  if (!list.length) { toast(_t("Su OneDrive non c'è ancora nessun backup di Quaderno (cartella App › Quaderno › Backup).")); return; }
   list.sort((a, b) => String(b.lastModifiedDateTime || "").localeCompare(String(a.lastModifiedDateTime || "")));
   const r = await dialog({
-    title: "Ripristina da OneDrive",
-    text: "Questi sono i backup di Quaderno nella cartella App › Quaderno › Backup del tuo OneDrive, dal più recente. Prima di cambiare qualcosa ti chiederò conferma.",
+    title: _t("Ripristina da OneDrive"),
+    text: _t("Questi sono i backup di Quaderno nella cartella App › Quaderno › Backup del tuo OneDrive, dal più recente. Prima di cambiare qualcosa ti chiederò conferma."),
     fields: [{ name: "i", label: "Backup", type: "select", value: "0", options: list.map((f, i) => ({ value: String(i), label: f.name.replace(/\.json$/i, "") + (f.size ? " · " + fmtSize(f.size) : "") })) }],
-    ok: "Scarica e continua",
+    ok: _t("Scarica e continua"),
   });
   if (!r) return;
-  toast("Scarico il backup da OneDrive…");
+  toast(_t("Scarico il backup da OneDrive…"));
   let blob;
-  try { blob = await Cloud.Drive.download(list[+r.values.i]); } catch (e) { odErr(e, "Non riesco a scaricare il backup da OneDrive"); return; }
-  if (!blob) { toast("Non trovo più quel backup su OneDrive."); return; }
+  try { blob = await Cloud.Drive.download(list[+r.values.i]); } catch (e) { odErr(e, _t("Non riesco a scaricare il backup da OneDrive")); return; }
+  if (!blob) { toast(_t("Non trovo più quel backup su OneDrive.")); return; }
   importBackup(blob);
 }
 
 /* ---------- Google Drive: the same full backup, saved in and restored from the user's Google Drive ---------- */
 function gErr(e, what) {
   const c = e && e.code;
-  if (c === "dismissed") return toast("Accesso a Google annullato.");
-  if (c === "g_popup") return toast("Il browser ha bloccato la finestra di Google: consenti le finestre pop-up per questo sito e riprova.");
-  if (c === "g_denied") return toast("Google non ha dato il permesso richiesto: riprova e, nella finestra di Google, lascia spuntato l'accesso.");
-  if (c === "g_reauth") return toast("L'accesso a Google è scaduto: riprova, Google lo rinnova con un clic.");
-  if (c === "offline") return toast("Sei offline, oppure Google non è raggiungibile.");
+  if (c === "dismissed") return toast(_t("Accesso a Google annullato."));
+  if (c === "g_popup") return toast(_t("Il browser ha bloccato la finestra di Google: consenti le finestre pop-up per questo sito e riprova."));
+  if (c === "g_denied") return toast(_t("Google non ha dato il permesso richiesto: riprova e, nella finestra di Google, lascia spuntato l'accesso."));
+  if (c === "g_reauth") return toast(_t("L'accesso a Google è scaduto: riprova, Google lo rinnova con un clic."));
+  if (c === "offline") return toast(_t("Sei offline, oppure Google non è raggiungibile."));
   if (c === "g_config") return googleAccount();
-  if (c === "g_api_off") return toast("Su Google manca un servizio: in console.cloud.google.com, progetto Quaderno, abilita «Google Drive API» e «Google Calendar API», poi riprova.");
-  toast((what || "Google non ha risposto") + ": riprova tra poco." + (e && e.message && e.message !== c ? " (" + String(e.message).slice(0, 80) + ")" : ""));
+  if (c === "g_api_off") return toast(_t("Su Google manca un servizio: in console.cloud.google.com, progetto Quaderno, abilita «Google Drive API» e «Google Calendar API», poi riprova."));
+  toast((what || _t("Google non ha risposto")) + _t(": riprova tra poco.") + (e && e.message && e.message !== c ? " (" + String(e.message).slice(0, 80) + ")" : ""));
 }
 async function backupToGoogle() {
   if (!Cloud.GAuth.configured) { googleAccount(); return; }
   try { await (PIN.grace(), Cloud.GAuth.token(Cloud.G_SCOPES.drive, true)); } catch (e) { gErr(e); return; }
   flushEditor();
   const b = await buildBackup(), now = new Date();
-  toast("Carico il backup su Google Drive…");
+  toast(_t("Carico il backup su Google Drive…"));
   try {
-    await Cloud.GDrive.upload(`Quaderno backup ${todayStr()} ${hm(now).replace(":", ".")}.json`, b.blob, (p) => toast(`Carico il backup su Google Drive: ${Math.round(p * 100)}%`));
-    toast(backupMsg("Backup salvato su Google Drive, nella cartella «Quaderno backup»", b.ok, b.missing));
-  } catch (e) { gErr(e, "Non riesco a salvare il backup su Google Drive"); }
+    await Cloud.GDrive.upload(`Quaderno backup ${todayStr()} ${hm(now).replace(":", ".")}.json`, b.blob, (p) => toast(`${_t("Carico il backup su Google Drive:")} ${Math.round(p * 100)}%`));
+    toast(backupMsg(_t("Backup salvato su Google Drive, nella cartella «Quaderno backup»"), b.ok, b.missing));
+  } catch (e) { gErr(e, _t("Non riesco a salvare il backup su Google Drive")); }
 }
 async function restoreFromGoogle() {
   if (S.readOnly) return;
   if (!Cloud.GAuth.configured) { googleAccount(); return; }
   try { await (PIN.grace(), Cloud.GAuth.token(Cloud.G_SCOPES.drive, true)); } catch (e) { gErr(e); return; }
   let list;
-  try { list = await Cloud.GDrive.list(); } catch (e) { gErr(e, "Non riesco a leggere i backup su Google Drive"); return; }
-  if (!list.length) { toast("Su Google Drive non c'è ancora nessun backup di Quaderno (cartella «Quaderno backup»)."); return; }
+  try { list = await Cloud.GDrive.list(); } catch (e) { gErr(e, _t("Non riesco a leggere i backup su Google Drive")); return; }
+  if (!list.length) { toast(_t("Su Google Drive non c'è ancora nessun backup di Quaderno (cartella «Quaderno backup»).")); return; }
   const r = await dialog({
-    title: "Ripristina da Google Drive",
-    text: "Questi sono i backup di Quaderno nella cartella «Quaderno backup» del tuo Google Drive, dal più recente. Prima di cambiare qualcosa ti chiederò conferma.",
+    title: _t("Ripristina da Google Drive"),
+    text: _t("Questi sono i backup di Quaderno nella cartella «Quaderno backup» del tuo Google Drive, dal più recente. Prima di cambiare qualcosa ti chiederò conferma."),
     fields: [{ name: "id", label: "Backup", type: "select", value: list[0].id, options: list.map((f) => ({ value: f.id, label: f.name.replace(/\.json$/i, "") + (f.size ? " · " + fmtSize(f.size) : "") })) }],
-    ok: "Scarica e continua",
+    ok: _t("Scarica e continua"),
   });
   if (!r) return;
-  toast("Scarico il backup da Google Drive…");
+  toast(_t("Scarico il backup da Google Drive…"));
   let blob;
-  try { blob = await Cloud.GDrive.download(r.values.id); } catch (e) { gErr(e, "Non riesco a scaricare il backup da Google Drive"); return; }
+  try { blob = await Cloud.GDrive.download(r.values.id); } catch (e) { gErr(e, _t("Non riesco a scaricare il backup da Google Drive")); return; }
   importBackup(blob);
 }
 /* The files/… paths that the notes among these items use (images and attachments). */
@@ -4445,18 +4457,18 @@ async function restoreBackupFiles(files, paths, fstats) {
       }
       fstats.ok++;
     } catch (e) { fstats.missing++; }
-    toast(`Ripristino immagini e allegati: ${fstats.ok + fstats.missing} di ${paths.length}…`);
+    toast(`${_t("Ripristino immagini e allegati:")} ${fstats.ok + fstats.missing} ${_t("di")} ${paths.length}…`);
   });
 }
 async function importBackup(file) {
   if (S.readOnly) return;
   let obj;
-  try { obj = JSON.parse(await file.text()); } catch (e) { toast("Il file non è un backup valido di Quaderno."); return; }
+  try { obj = JSON.parse(await file.text()); } catch (e) { toast(_t("Il file non è un backup valido di Quaderno.")); return; }
   const items = obj && obj.app === "quaderno" && obj.items && typeof obj.items === "object"
     ? Object.entries(obj.items).filter(([id, d]) => d && typeof d === "object" && BACKUP_KINDS.has(d.kind) && /^[\w.~:@+-]{1,200}$/.test(id) && (d.kind !== "prefs" || id === "prefs") && (d.kind === "prefs" || id !== "prefs")) : [];
-  if (!items.length) { toast("Il backup non contiene note."); return; }
+  if (!items.length) { toast(_t("Il backup non contiene note.")); return; }
   const nn = items.filter(([, d]) => d.kind === "note").length;
-  const ok = await ask({ title: "Ripristinare il backup?", text: `Il file contiene ${nn === 1 ? "1 nota" : nn + " note"} e ${items.length - nn} altri elementi (taccuini, attività, eventi, impostazioni). Gli elementi con lo stesso identificativo verranno sostituiti dalla copia del backup; tutti gli altri restano come sono.`, ok: "Ripristina" });
+  const ok = await ask({ title: _t("Ripristinare il backup?"), text: `${_t("Il file contiene")} ${nn === 1 ? _t("1 nota") : nn + " note"} ${_t("e")} ${items.length - nn} ${_t("altri elementi (taccuini, attività, eventi, impostazioni). Gli elementi con lo stesso identificativo verranno sostituiti dalla copia del backup; tutti gli altri restano come sono.")}`, ok: _t("Ripristina") });
   if (!ok) return;
   flushEditor();
   let done = 0;
@@ -4473,12 +4485,12 @@ async function importBackup(file) {
     Store.put(id, d);
     done++;
     while (Store.inflight.size >= 8) await sleep(150);
-    if (done % 25 === 0) { toast(`Ripristino ${done} di ${items.length}…`); renderAll(); }
+    if (done % 25 === 0) { toast(`${_t("Ripristino")} ${done} ${_t("di")} ${items.length}…`); renderAll(); }
   }
   showView();
-  let msg = done === 1 ? "1 elemento ripristinato" : done + " elementi ripristinati";
-  if (fstats.ok) msg += ` · ${fstats.ok} tra immagini e allegati`;
-  if (fstats.missing) msg += ` · ${fstats.missing} immagini o allegati non inclusi nel backup`;
+  let msg = done === 1 ? _t("1 elemento ripristinato") : done + _t(" elementi ripristinati");
+  if (fstats.ok) msg += ` · ${fstats.ok} ${_t("tra immagini e allegati")}`;
+  if (fstats.missing) msg += ` · ${fstats.missing} ${_t("immagini o allegati non inclusi nel backup")}`;
   toast(msg);
 }
 /* Notes from the Claude version keep images and attachments as data-asset ids (served there at /_blob/<id>).
@@ -4491,7 +4503,7 @@ async function adoptAssets(html, files, adopted, fstats) {
     const aid = el.getAttribute("data-asset") || "";
     const f = files && Object.prototype.hasOwnProperty.call(files, aid) && files[aid] && typeof files[aid].data === "string" ? files[aid] : null;
     const isImg = el.tagName === "IMG";
-    const name = String((f && f.name) || el.getAttribute("data-name") || el.getAttribute("alt") || el.textContent.trim() || "allegato").slice(0, 200);
+    const name = String((f && f.name) || el.getAttribute("data-name") || el.getAttribute("alt") || el.textContent.trim() || _t("allegato")).slice(0, 200);
     let rep = "";
     if (f && Store.assets) {
       try {
@@ -4506,7 +4518,7 @@ async function adoptAssets(html, files, adopted, fstats) {
         fstats.ok++;
       } catch (e) { rep = ""; }
     }
-    if (!rep) { rep = `<i>[${isImg ? "Immagine" : "Allegato"} “${esc(name)}” non ${isImg ? "inclusa" : "incluso"} nel backup]</i>`; fstats.missing++; }
+    if (!rep) { rep = `<i>[${isImg ? _t("Immagine") : _t("Allegato")} “${esc(name)}” non ${isImg ? _t("inclusa") : _t("incluso")} nel backup]</i>`; fstats.missing++; }
     const r = document.createElement("template"); r.innerHTML = rep;
     el.replaceWith(r.content);
   }
@@ -4517,31 +4529,31 @@ async function adoptAssets(html, files, adopted, fstats) {
 function updateAiBtn() { const b = $("#btnAI"); if (b) b.hidden = !Store.sample; }
 function aiErr(e) {
   const c = e && e.code;
-  if (["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "capability_removed"].includes(c)) { Store.sample = null; updateAiBtn(); return "L'assistente non è disponibile: non è stato autorizzato oppure non è attivo per il tuo account."; }
-  if (c === "rate_limited") return "Troppe richieste all'assistente. Riprova tra qualche minuto.";
-  if (c === "session_expired") return "La sessione è scaduta: accedi di nuovo a Claude e riprova.";
-  if (c === "prompt_too_large") return "La nota è troppo lunga per l'assistente.";
-  if (c === "refused") return "L'assistente non ha voluto rispondere a questa richiesta.";
-  if (c === "invalid_json") return "L'assistente ha risposto in un formato inatteso. Riprova.";
-  return "L'assistente non ha risposto. Riprova.";
+  if (["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "capability_removed"].includes(c)) { Store.sample = null; updateAiBtn(); return _t("L'assistente non è disponibile: non è stato autorizzato oppure non è attivo per il tuo account."); }
+  if (c === "rate_limited") return _t("Troppe richieste all'assistente. Riprova tra qualche minuto.");
+  if (c === "session_expired") return _t("La sessione è scaduta: accedi di nuovo a Claude e riprova.");
+  if (c === "prompt_too_large") return _t("La nota è troppo lunga per l'assistente.");
+  if (c === "refused") return _t("L'assistente non ha voluto rispondere a questa richiesta.");
+  if (c === "invalid_json") return _t("L'assistente ha risposto in un formato inatteso. Riprova.");
+  return _t("L'assistente non ha risposto. Riprova.");
 }
 function noteForAI() {
   flushEditor();
   const n = S.items.get(ed.id);
   if (!n) return null;
   const text = (edBody.innerText || "").trim();
-  if (!text && !n.title) { toast("La nota è vuota: scrivi qualcosa prima di chiedere all'assistente."); return null; }
-  return { n, block: `Titolo: ${n.title || "(senza titolo)"}\n\nTesto della nota:\n<<<\n${text.slice(0, 15000)}\n>>>` };
+  if (!text && !n.title) { toast(_t("La nota è vuota: scrivi qualcosa prima di chiedere all'assistente.")); return null; }
+  return { n, block: `${_t("Titolo:")} ${n.title || _t("(senza titolo)")}${_t("\n\nTesto della nota:\n<<<\n")}${text.slice(0, 15000)}\n>>>` };
 }
 async function aiStream(title, prompt, okLabel, onOk) {
   if (!Store.sample) return;
   const ctl = new AbortController();
   let result = null;
-  const pr = dialog({ title, text: "Sto pensando…", ok: okLabel, cancel: "Chiudi" });
+  const pr = dialog({ title, text: _t("Sto pensando…"), ok: okLabel, cancel: _t("Chiudi") });
   const p = $("#modalText"), okBtn = $("#modalOk");
   p.className = "ai"; okBtn.disabled = true;
   Store.sample(prompt, { signal: ctl.signal, onText: ({ text }) => { p.textContent = text; } })
-    .then((r) => { result = r.text; p.textContent = r.text + (r.truncated ? "\n\n(Risposta interrotta perché troppo lunga.)" : ""); okBtn.disabled = false; })
+    .then((r) => { result = r.text; p.textContent = r.text + (r.truncated ? _t("\n\n(Risposta interrotta perché troppo lunga.)") : ""); okBtn.disabled = false; })
     .catch((e) => { if (e && e.code === "cancelled") return; p.textContent = (e && e.text ? e.text + "\n\n" : "") + aiErr(e); });
   const v = await pr;
   if (!v) { ctl.abort(); return; }
@@ -4553,42 +4565,42 @@ async function aiAction(kind) {
   if (!ctx || S.readOnly || ctx.n.trashed) return;
   const id = ed.id;
   if (kind === "summary") {
-    aiStream("Riassunto della nota", `Riassumi in italiano la nota seguente in 3-6 punti elenco brevi e concreti. Rispondi solo con i punti, uno per riga, ognuno che inizia con "- ". Nessun preambolo.\n\n${ctx.block}`, "Inserisci in cima alla nota", (text) => {
+    aiStream(_t("Riassunto della nota"), `${_t("Riassumi in italiano la nota seguente in 3-6 punti elenco brevi e concreti. Rispondi solo con i punti, uno per riga, ognuno che inizia con \"- \". Nessun preambolo.\n\n")}${ctx.block}`, _t("Inserisci in cima alla nota"), (text) => {
       if (ed.id !== id) return;
-      edBody.insertAdjacentHTML("afterbegin", `<h3>Riassunto</h3>${linesToList(text)}<hr>`);
-      scheduleSave(); toast("Riassunto inserito");
+      edBody.insertAdjacentHTML("afterbegin", `<h3>${_t("Riassunto")}</h3>${linesToList(text)}<hr>`);
+      scheduleSave(); toast(_t("Riassunto inserito"));
     });
   } else if (kind === "ask") {
-    const q = await ask({ title: "Chiedi all'assistente", text: "Fai una domanda su questa nota.", input: "", ok: "Chiedi" });
+    const q = await ask({ title: _t("Chiedi all'assistente"), text: _t("Fai una domanda su questa nota."), input: "", ok: _t("Chiedi") });
     if (!q) return;
-    aiStream("Risposta", `Rispondi in italiano, in modo chiaro e breve, alla domanda dell'utente usando la nota seguente come contesto. Se la nota non contiene la risposta, dillo.\n\nDomanda: ${q}\n\n${ctx.block}`, "Aggiungi in fondo alla nota", (text) => {
+    aiStream(_t("Risposta"), `${_t("Rispondi in italiano, in modo chiaro e breve, alla domanda dell'utente usando la nota seguente come contesto. Se la nota non contiene la risposta, dillo.\n\nDomanda:")} ${q}\n\n${ctx.block}`, _t("Aggiungi in fondo alla nota"), (text) => {
       if (ed.id !== id) return;
       edBody.insertAdjacentHTML("beforeend", `<blockquote><b>${esc(q)}</b><br>${esc(text).replace(/\n/g, "<br>")}</blockquote>`);
-      scheduleSave(); toast("Risposta aggiunta");
+      scheduleSave(); toast(_t("Risposta aggiunta"));
     });
   } else if (kind === "tags") {
-    toast("L'assistente sta leggendo la nota…");
+    toast(_t("L'assistente sta leggendo la nota…"));
     try {
-      const res = await Store.sample.json(`Suggerisci da 2 a 5 tag brevi in italiano, minuscoli, per classificare questa nota. Preferisci, se adatti, questi tag già usati: ${[...allTags().keys()].slice(0, 60).join(", ") || "(nessuno)"}. Rispondi solo con un array JSON di stringhe, ad esempio ["lavoro","idee"].\n\n${ctx.block}`, { modelTier: "quick" });
+      const res = await Store.sample.json(`${_t("Suggerisci da 2 a 5 tag brevi in italiano, minuscoli, per classificare questa nota. Preferisci, se adatti, questi tag già usati:")} ${[...allTags().keys()].slice(0, 60).join(", ") || "(nessuno)"}${_t(". Rispondi solo con un array JSON di stringhe, ad esempio [\"lavoro\",\"idee\"].\n\n")}${ctx.block}`, { modelTier: "quick" });
       const add = (Array.isArray(res) ? res : []).map((t) => String(t).trim().replace(/^#/, "").replace(/,/g, " ").slice(0, 40)).filter(Boolean);
       const n = S.items.get(id);
-      if (!n || !add.length) { toast("Nessun tag suggerito."); return; }
+      if (!n || !add.length) { toast(_t("Nessun tag suggerito.")); return; }
       const tags = [...(n.tags || [])];
       const added = [...new Set(add)].filter((t) => !tags.some((x) => x.toLowerCase() === t.toLowerCase()));
-      if (!added.length) { toast("La nota ha già i tag giusti."); return; }
+      if (!added.length) { toast(_t("La nota ha già i tag giusti.")); return; }
       patchNote(id, { tags: [...tags, ...added] }, true);
-      toast("Tag aggiunti: " + added.join(", "));
+      toast(_t("Tag aggiunti: ") + added.join(", "));
     } catch (e) { toast(aiErr(e)); }
   } else if (kind === "tasks") {
-    toast("L'assistente sta cercando le cose da fare…");
+    toast(_t("L'assistente sta cercando le cose da fare…"));
     try {
-      const res = await Store.sample.json(`Estrai dalla nota le azioni concrete da fare. Oggi è ${todayStr()}. Rispondi solo con un array JSON di oggetti {"titolo": string, "scadenza": "YYYY-MM-DD" oppure null}. Se non ci sono azioni rispondi []. Massimo 12 elementi.\n\n${ctx.block}`, { modelTier: "quick" });
+      const res = await Store.sample.json(`${_t("Estrai dalla nota le azioni concrete da fare. Oggi è")} ${todayStr()}${_t(". Rispondi solo con un array JSON di oggetti {\"titolo\": string, \"scadenza\": \"YYYY-MM-DD\" oppure null}. Se non ci sono azioni rispondi []. Massimo 12 elementi.\n\n")}${ctx.block}`, { modelTier: "quick" });
       const list = (Array.isArray(res) ? res : []).map((x) => ({ title: String((x && (x.titolo || x.title)) || "").trim(), due: /^\d{4}-\d{2}-\d{2}$/.test(String(x && (x.scadenza || x.due))) ? String(x.scadenza || x.due) : "" })).filter((x) => x.title).slice(0, 12);
-      if (!list.length) { toast("Non ho trovato cose da fare in questa nota."); return; }
-      const ok = await ask({ title: `Creare ${list.length === 1 ? "1 attività" : list.length + " attività"}?`, text: list.map((x) => "• " + x.title + (x.due ? "  (" + dueLabel(x.due) + ")" : "")).join("\n") + "\n\nSaranno collegate a questa nota.", ok: "Crea attività" });
+      if (!list.length) { toast(_t("Non ho trovato cose da fare in questa nota.")); return; }
+      const ok = await ask({ title: `${_t("Creare")} ${list.length === 1 ? _t("1 attività") : list.length + _t(" attività")}?`, text: list.map((x) => "• " + x.title + (x.due ? "  (" + dueLabel(x.due) + ")" : "")).join("\n") + _t("\n\nSaranno collegate a questa nota."), ok: _t("Crea attività") });
       if (!ok) return;
       list.forEach((x) => addTask({ title: x.title, due: x.due, noteId: id }));
-      toast(list.length === 1 ? "Attività creata" : list.length + " attività create");
+      toast(list.length === 1 ? _t("Attività creata") : list.length + _t(" attività create"));
     } catch (e) { toast(aiErr(e)); }
   }
 }
@@ -4596,11 +4608,11 @@ function aiMenu(anchor) {
   const n = S.items.get(ed.id);
   const off = !n || S.readOnly || !!n.trashed;
   openMenu(anchor, [
-    { head: "Assistente" },
-    { label: "Riassumi la nota", icon: "i-spark", disabled: off, action: () => aiAction("summary") },
-    { label: "Chiedi qualcosa sulla nota…", icon: "i-search", disabled: off, action: () => aiAction("ask") },
-    { label: "Suggerisci tag", icon: "i-tag", disabled: off, action: () => aiAction("tags") },
-    { label: "Trova le cose da fare", icon: "i-task", disabled: off, action: () => aiAction("tasks") },
+    { head: _t("Assistente") },
+    { label: _t("Riassumi la nota"), icon: "i-spark", disabled: off, action: () => aiAction("summary") },
+    { label: _t("Chiedi qualcosa sulla nota…"), icon: "i-search", disabled: off, action: () => aiAction("ask") },
+    { label: _t("Suggerisci tag"), icon: "i-tag", disabled: off, action: () => aiAction("tags") },
+    { label: _t("Trova le cose da fare"), icon: "i-task", disabled: off, action: () => aiAction("tasks") },
   ], { alignRight: true });
 }
 
@@ -4620,17 +4632,17 @@ async function blobToB64(blob) {
   for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
   return btoa(s);
 }
-const fStamp = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const fStamp = new Intl.DateTimeFormat(L10N.locale, { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
 function odFolder(n) {
-  if (n.trashed) return "Cestino";
-  if (n.isTemplate) return "Modelli";
-  return safeName(nbName(n.notebookId), "Senza taccuino");
+  if (n.trashed) return _t("Cestino");
+  if (n.isTemplate) return _t("Modelli");
+  return safeName(nbName(n.notebookId), _t("Senza taccuino"));
 }
 function noteDoc(n, body) {
-  const nb = n.trashed ? "Cestino" : containerName(n);
-  const meta = [nb ? "Taccuino: " + esc(nb) : "", n.createdAt ? "Creata " + esc(fStamp.format(n.createdAt)) : "", n.updatedAt ? "Modificata " + esc(fStamp.format(n.updatedAt)) : ""].filter(Boolean).join(" · ");
+  const nb = n.trashed ? _t("Cestino") : containerName(n);
+  const meta = [nb ? _t("Taccuino: ") + esc(nb) : "", n.createdAt ? _t("Creata ") + esc(fStamp.format(n.createdAt)) : "", n.updatedAt ? _t("Modificata ") + esc(fStamp.format(n.updatedAt)) : ""].filter(Boolean).join(" · ");
   const tags = (n.tags || []).map((t) => `<span class="tag">${esc(t)}</span>`).join("");
-  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(n.title || "Senza titolo")}</title><style>
+  return `<!doctype html><html lang="${L10N.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(n.title || _t("Senza titolo"))}</title><style>
 body{font:17px/1.65 Georgia,"Times New Roman",serif;max-width:740px;margin:40px auto;padding:0 16px;color:#1a1f29;background:#fff}
 h1.t{font:700 30px/1.2 "Segoe UI",system-ui,sans-serif;margin:0 0 8px}.m{font:13px "Segoe UI",system-ui,sans-serif;color:#646d7e;margin-bottom:28px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .tag{background:#eceff4;border-radius:99px;padding:1px 9px}img{max-width:100%;height:auto;border-radius:8px;display:block;margin:.6em 0}a{color:#2f54d4}
@@ -4641,7 +4653,7 @@ mark{background:#fff0a3}hr{border:0;border-top:1px solid #e2e6ed;margin:1.4em 0}
 ul[data-type=checklist]{list-style:none;padding-left:.2em}ul[data-type=checklist]>li::before{content:"\\2610  "}ul[data-type=checklist]>li[data-checked=true]::before{content:"\\2611  "}ul[data-type=checklist]>li[data-checked=true]{text-decoration:line-through;color:#646d7e}
 @media(prefers-color-scheme:dark){body{background:#12151b;color:#e6e9ef}.tag{background:#232835}pre{background:#181c24}mark{background:#5e5316}a{color:#84a0ff}a.att{color:#e6e9ef;border-color:#272c37}}
 ${paperCss(n)}
-</style></head><body><h1 class="t">${esc(n.title || "Senza titolo")}</h1><div class="m">${meta}${tags ? " " + tags : ""}</div>
+</style></head><body><h1 class="t">${esc(n.title || _t("Senza titolo"))}</h1><div class="m">${meta}${tags ? " " + tags : ""}</div>
 ${body}
 </body></html>`;
 }
@@ -4698,7 +4710,7 @@ const OD = {
         if (old) { await Cloud.Drive.remove("Leggibili/" + old); delete map[id]; Store.put("readmap", { kind: "readmap", paths: map }); }
       } else {
         const folder = odFolder(n);
-        const rel = folder + "/" + safeName(n.title, "Senza titolo") + " [" + id + "].html";
+        const rel = folder + "/" + safeName(n.title, _t("Senza titolo")) + " [" + id + "].html";
         const up = "../".repeat(rel.split("/").length);
         const body = await noteBody(n.html, async (el) => (el.dataset.od ? up + el.dataset.od.split("/").map(encodeURIComponent).join("/") : null));
         await Cloud.Drive.put("Leggibili/" + rel, noteDoc(n, body), { contentType: "text/html" });
@@ -4709,7 +4721,7 @@ const OD = {
       return true;
     } catch (e) {
       this.retry.add(id);
-      this.err = e && (e.code === "offline" || e.code === "reauth") ? "" : "non aggiornate";
+      this.err = e && (e.code === "offline" || e.code === "reauth") ? "" : _t("non aggiornate");
       return false;
     }
   },
@@ -4719,24 +4731,24 @@ const OD = {
     if (P().readable === false) setPrefs({ readable: true });
     flushEditor();
     const list = notes();
-    if (!list.length) { toast("Non ci sono ancora note."); return; }
-    toast("Aggiorno le copie leggibili in OneDrive…");
+    if (!list.length) { toast(_t("Non ci sono ancora note.")); return; }
+    toast(_t("Aggiorno le copie leggibili in OneDrive…"));
     let ok = 0;
     for (const n of list) if (await this.enqueue(n.id)) ok++;
-    toast(ok === list.length ? (ok === 1 ? "1 copia leggibile aggiornata" : ok + " copie leggibili aggiornate") + " in OneDrive › App › Quaderno › Leggibili" : `Aggiornate ${ok} copie su ${list.length}: riprovo appena possibile.`);
+    toast(ok === list.length ? (ok === 1 ? _t("1 copia leggibile aggiornata") : ok + _t(" copie leggibili aggiornate")) + _t(" in OneDrive › App › Quaderno › Leggibili") : `${_t("Aggiornate")} ${ok} ${_t("copie su")} ${list.length}${_t(": riprovo appena possibile.")}`);
   },
   async toggle() {
     const on = P().readable !== false;
     setPrefs({ readable: !on });
     this.render();
-    if (on) toast("Copie leggibili disattivate. Quelle già create restano in OneDrive.");
+    if (on) toast(_t("Copie leggibili disattivate. Quelle già create restano in OneDrive."));
     else this.syncAll();
   },
   async open(id) {
     const rel = this.map()[id];
-    if (!rel) { toast(this.on ? "La copia leggibile di questa nota non è ancora pronta: riprova tra qualche secondo." : "Le copie leggibili sono disattivate."); return; }
+    if (!rel) { toast(this.on ? _t("La copia leggibile di questa nota non è ancora pronta: riprova tra qualche secondo.") : _t("Le copie leggibili sono disattivate.")); return; }
     try { const m = await Cloud.Drive.meta("Leggibili/" + rel); if (m && m.webUrl) openUrl(m.webUrl); }
-    catch (e) { toast("Non riesco ad aprirla adesso."); }
+    catch (e) { toast(_t("Non riesco ad aprirla adesso.")); }
   },
   render() {
     const foot = $("#odFoot");
@@ -4745,11 +4757,11 @@ const OD = {
     if (foot.hidden) return;
     const dot = $("#odDot"), txt = $("#odText"), btn = $("#odBtn");
     dot.className = "dot"; btn.hidden = true;
-    foot.title = "Ogni nota è anche una pagina .html in OneDrive › App › Quaderno › Leggibili: si apre con un doppio clic, anche senza Quaderno.";
-    if (P().readable === false) { txt.textContent = "Copie leggibili: disattivate"; return; }
-    if (this.busy) { dot.classList.add("busy"); txt.textContent = "Copie leggibili: aggiorno…"; }
-    else if (this.retry.size || this.err) { dot.classList.add("err"); txt.textContent = "Copie leggibili: da aggiornare"; btn.hidden = false; btn.textContent = "Riprova"; btn.onclick = () => this.retryNow(); }
-    else { dot.classList.add("ok"); txt.textContent = "Copie leggibili in OneDrive"; }
+    foot.title = _t("Ogni nota è anche una pagina .html in OneDrive › App › Quaderno › Leggibili: si apre con un doppio clic, anche senza Quaderno.");
+    if (P().readable === false) { txt.textContent = _t("Copie leggibili: disattivate"); return; }
+    if (this.busy) { dot.classList.add("busy"); txt.textContent = _t("Copie leggibili: aggiorno…"); }
+    else if (this.retry.size || this.err) { dot.classList.add("err"); txt.textContent = _t("Copie leggibili: da aggiornare"); btn.hidden = false; btn.textContent = _t("Riprova"); btn.onclick = () => this.retryNow(); }
+    else { dot.classList.add("ok"); txt.textContent = _t("Copie leggibili in OneDrive"); }
   },
 };
 
@@ -4762,7 +4774,7 @@ async function saveToOneDrive() {
   $("#toast").hidden = true;
 }
 async function downloadNoteHtml(n) {
-  toast("Preparo la pagina con gli allegati…");
+  toast(_t("Preparo la pagina con gli allegati…"));
   const body = await noteBody(n.html, async (el) => { const b = await fetchEl(el); return b ? "data:" + (b.type || "application/octet-stream") + ";base64," + (await blobToB64(b)) : null; });
   saveBlob(safeName(n.title, "nota") + ".html", noteDoc(n, body), "text/html;charset=utf-8");
   return true;
@@ -4880,7 +4892,7 @@ async function importEnexNote(noteEl, notebookId, stats) {
   });
   const media = async (hash, type) => {
     const r = res.get(hash);
-    const name = r ? r.name : "allegato";
+    const name = r ? r.name : _t("allegato");
     if (r && Store.assets && r.bytes.length <= MAX_FILE) {
       try {
         const up = await Store.assets.upload(new File([r.bytes], name, { type: r.mime }));
@@ -4888,11 +4900,11 @@ async function importEnexNote(noteEl, notebookId, stats) {
         stats.files++;
         return `<p>${attachmentHtml(up.path, name, r.mime, up.sizeBytes || r.bytes.length)}</p>`;
       } catch (e) {
-        if (/^image\//.test(r.mime)) { stats.failedImages++; return `<p>[Immagine “${esc(name)}” non caricata]</p>`; }
+        if (/^image\//.test(r.mime)) { stats.failedImages++; return `<p>${_t("[Immagine “")}${esc(name)}${_t("” non caricata]")}</p>`; }
       }
     }
     stats.attachments++;
-    return `<p>📎 ${esc(name)} <i>(allegato di Evernote non importato)</i></p>`;
+    return `<p>📎 ${esc(name)} <i>${_t("(allegato di Evernote non importato)")}</i></p>`;
   };
   const title = childText(noteEl, "title").trim().slice(0, 300);
   const html = await enmlToHtml(childText(noteEl, "content"), media);
@@ -4908,7 +4920,7 @@ async function importEnexNote(noteEl, notebookId, stats) {
     t.content.querySelectorAll("p,li,h1,h2,h3,div,blockquote,pre,br,tr").forEach((e) => e.append("\n"));
     const lines = (t.content.textContent || "").split(/\n+/).map((l) => l.trim()).filter(Boolean);
     data.html = lines.map((l) => "<p>" + esc(l) + "</p>").join("");
-    if (JSON.stringify(data).length > MAX_DOC) data.html = data.html.slice(0, MAX_DOC - 20000).replace(/<[^>]*$/, "") + "<p><i>[Nota troppo lunga: il resto non è stato importato]</i></p>";
+    if (JSON.stringify(data).length > MAX_DOC) data.html = data.html.slice(0, MAX_DOC - 20000).replace(/<[^>]*$/, "") + _t("<p><i>[Nota troppo lunga: il resto non è stato importato]</i></p>");
     stats.shortened++;
   }
   return data;
@@ -4927,12 +4939,12 @@ async function importEnexFiles(files) {
       let list = null;
       try { list = enexNotes(await file.text()); } catch (e) { list = null; }
       if (!list) { stats.badFiles.push(file.name); continue; }
-      const nbLabel = (file.name.replace(/\.enex$/i, "").trim() || "Evernote").slice(0, 80);
+      const nbLabel = (file.name.replace(/\.enex$/i, "").trim() || _t("Evernote")).slice(0, 80);
       let nb = notebooks().find((b) => norm(b.name) === norm(nbLabel));
       if (!nb) { const id = newId("b"); Store.put(id, { kind: "notebook", name: nbLabel, createdAt: Date.now() }); nb = { id }; }
       lastNb = nb.id;
       for (let i = 0; i < list.length; i++) {
-        toast(`Importo “${nbLabel}”: ${i + 1} di ${list.length}…`);
+        toast(`${_t("Importo “")}${nbLabel}”: ${i + 1} ${_t("di")} ${list.length}…`);
         const data = await importEnexNote(list[i], nb.id, stats);
         if (known.has(data.importKey)) { stats.skipped++; continue; }
         known.add(data.importKey);
@@ -4943,22 +4955,22 @@ async function importEnexFiles(files) {
       }
     }
   } finally { importing = false; }
-  const parts = [stats.notes === 1 ? "1 nota importata" : stats.notes + " note importate"];
-  if (stats.images) parts.push(stats.images + " immagini");
-  if (stats.files) parts.push(stats.files + " file allegati");
-  if (stats.skipped) parts.push(stats.skipped + " già presenti saltate");
-  if (stats.attachments) parts.push(stats.attachments + " allegati non importati");
-  if (stats.failedImages) parts.push(stats.failedImages + " immagini non caricate");
-  if (stats.shortened) parts.push(stats.shortened + " note semplificate perché troppo lunghe");
-  if (stats.badFiles.length) parts.push("file non validi: " + stats.badFiles.join(", "));
+  const parts = [stats.notes === 1 ? _t("1 nota importata") : stats.notes + _t(" note importate")];
+  if (stats.images) parts.push(stats.images + _t(" immagini"));
+  if (stats.files) parts.push(stats.files + _t(" file allegati"));
+  if (stats.skipped) parts.push(stats.skipped + _t(" già presenti saltate"));
+  if (stats.attachments) parts.push(stats.attachments + _t(" allegati non importati"));
+  if (stats.failedImages) parts.push(stats.failedImages + _t(" immagini non caricate"));
+  if (stats.shortened) parts.push(stats.shortened + _t(" note semplificate perché troppo lunghe"));
+  if (stats.badFiles.length) parts.push(_t("file non validi: ") + stats.badFiles.join(", "));
   if (lastNb) setFilter({ type: "notebook", id: lastNb }); else renderAll();
-  await ask({ title: stats.notes ? "Importazione completata" : "Nessuna nota importata", text: parts.join(" · ") + ".", ok: "OK" });
+  await ask({ title: stats.notes ? _t("Importazione completata") : _t("Nessuna nota importata"), text: parts.join(" · ") + ".", ok: "OK" });
 }
 
 async function startImport() {
   if (S.readOnly) return;
   closeDrawer();
-  const go = await ask({ title: "Importa da Evernote", text: "Nell'app desktop di Evernote, fai clic destro su un taccuino → Esporta taccuino → formato ENEX. Poi scegli qui uno o più file .enex: ognuno diventa un taccuino con lo stesso nome. Immagini e allegati (PDF, testo, video…) vengono importati; i formati non supportati restano solo come nome.", ok: "Scegli file .enex" });
+  const go = await ask({ title: _t("Importa da Evernote"), text: _t("Nell'app desktop di Evernote, fai clic destro su un taccuino → Esporta taccuino → formato ENEX. Poi scegli qui uno o più file .enex: ognuno diventa un taccuino con lo stesso nome. Immagini e allegati (PDF, testo, video…) vengono importati; i formati non supportati restano solo come nome."), ok: _t("Scegli file .enex") });
   if (go) $("#enexInput").click();
 }
 
@@ -4966,18 +4978,18 @@ async function startImport() {
 function addSamples() {
   if (S.readOnly) return;
   const now = Date.now(), nb = newId("b");
-  Store.put(nb, { kind: "notebook", name: "Esempi", createdAt: now });
+  Store.put(nb, { kind: "notebook", name: _t("Esempi"), createdAt: now });
   const mk = (title, html, tags, extra = {}) => {
     const id = newId("n");
     Store.put(id, { kind: "note", title, html, notebookId: nb, tags, pinned: false, trashed: false, createdAt: now - (extra.ago || 0), updatedAt: now - (extra.ago || 0), ...extra.p });
     return id;
   };
-  mk("Idee per il weekend", "<h2>Sabato</h2><p>Mercato contadino la mattina, poi giro in bici lungo il fiume.</p><h2>Domenica</h2><blockquote>Prenotare il ristorante entro venerdì.</blockquote><p>Libri da portare: <i>Le città invisibili</i>, quaderno degli schizzi.</p>", ["personale"], { ago: 7200000 });
-  const shop = mk("Lista della spesa", '<ul data-type="checklist"><li data-checked="true">Pane integrale</li><li data-checked="false">Pomodori San Marzano</li><li data-checked="false">Parmigiano 24 mesi</li><li data-checked="false">Caffè</li></ul>', ["casa"], { ago: 3600000, p: { pinned: true, reminder: now + 3 * 3600000, reminderDone: false } });
-  const first = mk("Benvenuto in Quaderno (esempio)", `<p>Questa è una <b>nota di esempio</b>. Puoi modificarla, spostarla in un altro taccuino o eliminarla.</p><h2>Cose da provare</h2><ul data-type="checklist"><li data-checked="true">Creare una nota con <b>Alt+N</b></li><li data-checked="false">Aggiungere un tag qui sopra</li><li data-checked="false">Cercare con <b>Ctrl+K</b>, anche con <code>tag:casa</code> o <code>todo:false</code></li><li data-checked="false">Evidenziare una <mark>parola importante</mark> o <span class="c-blue">colorarla</span></li><li data-checked="false">Impostare un promemoria con la campanella in alto</li></ul><p>Questa nota rimanda alla <a href="#nota-${shop}" data-note="${shop}">Lista della spesa</a>: aprila e in fondo vedrai “Collegata da”.</p><table><tbody><tr><th>Scorciatoia</th><th>Cosa fa</th></tr><tr><td>Alt+N</td><td>Nuova nota</td></tr><tr><td>Ctrl+K</td><td>Cerca</td></tr><tr><td>Tab</td><td>Cella successiva / rientro</td></tr></tbody></table><p>Le note si salvano da sole mentre scrivi.</p>`, ["guida"]);
-  addTask({ title: "Prenotare il ristorante", due: addDays(todayStr(), 1) });
-  addTask({ title: "Comprare il caffè", noteId: shop });
-  addEvent({ title: "Mercato contadino", date: addDays(todayStr(), (13 - new Date().getDay()) % 7 || 7), time: "09:00" });
+  mk(_t("Idee per il weekend"), _t("<h2>Sabato</h2><p>Mercato contadino la mattina, poi giro in bici lungo il fiume.</p><h2>Domenica</h2><blockquote>Prenotare il ristorante entro venerdì.</blockquote><p>Libri da portare: <i>Le città invisibili</i>, quaderno degli schizzi.</p>"), ["personale"], { ago: 7200000 });
+  const shop = mk(_t("Lista della spesa"), _t('<ul data-type="checklist"><li data-checked="true">Pane integrale</li><li data-checked="false">Pomodori San Marzano</li><li data-checked="false">Parmigiano 24 mesi</li><li data-checked="false">Caffè</li></ul>'), ["casa"], { ago: 3600000, p: { pinned: true, reminder: now + 3 * 3600000, reminderDone: false } });
+  const first = mk(_t("Benvenuto in Quaderno (esempio)"), `<p>${_t("Questa è una")} <b>${_t("nota di esempio")}</b>${_t(". Puoi modificarla, spostarla in un altro taccuino o eliminarla.")}</p><h2>${_t("Cose da provare")}</h2><ul data-type="checklist"><li data-checked="true">${_t("Creare una nota con")} <b>${_t("Alt+N")}</b></li><li data-checked="false">${_t("Aggiungere un tag qui sopra")}</li><li data-checked="false">${_t("Cercare con")} <b>${_t("Ctrl+K")}</b>${_t(", anche con")} <code>tag:casa</code> ${_t("o")} <code>todo:false</code></li><li data-checked="false">${_t("Evidenziare una")} <mark>${_t("parola importante")}</mark> ${_t("o")} <span class="c-blue">${_t("colorarla")}</span></li><li data-checked="false">${_t("Impostare un promemoria con la campanella in alto")}</li></ul><p>${_t("Questa nota rimanda alla")} <a href="#nota-${shop}" data-note="${shop}">${_t("Lista della spesa")}</a>${_t(": aprila e in fondo vedrai “Collegata da”.")}</p><table><tbody><tr><th>${_t("Scorciatoia")}</th><th>${_t("Cosa fa")}</th></tr><tr><td>${_t("Alt+N")}</td><td>${_t("Nuova nota")}</td></tr><tr><td>${_t("Ctrl+K")}</td><td>${_t("Cerca")}</td></tr><tr><td>Tab</td><td>${_t("Cella successiva / rientro")}</td></tr></tbody></table><p>${_t("Le note si salvano da sole mentre scrivi.")}</p>`, ["guida"]);
+  addTask({ title: _t("Prenotare il ristorante"), due: addDays(todayStr(), 1) });
+  addTask({ title: _t("Comprare il caffè"), noteId: shop });
+  addEvent({ title: _t("Mercato contadino"), date: addDays(todayStr(), (13 - new Date().getDay()) % 7 || 7), time: "09:00" });
   S.filter = { type: "notebook", id: nb };
   showView();
   openNote(first);
@@ -4990,7 +5002,7 @@ function addSamples() {
    time (prefs.pinDelay seconds, 0 = at once); when another window stays in front for at least 30 seconds;
    after 10 minutes open but not used (no touch, click, key or scroll), also when the page was asleep meanwhile.
    The failed-attempts counter belongs to this device. */
-const PIN_ITER = 150000, PIN_DELAYS = [[0, "Subito"], [60, "Dopo 1 minuto"], [300, "Dopo 5 minuti"], [900, "Dopo 15 minuti"]];
+const PIN_ITER = 150000, PIN_DELAYS = [[0, _t("Subito")], [60, _t("Dopo 1 minuto")], [300, _t("Dopo 5 minuti")], [900, _t("Dopo 15 minuti")]];
 const PIN_IDLE = 10 * 60000, PIN_BLUR = 30000;
 const b64e = (u8) => btoa(String.fromCharCode(...u8));
 const b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -5027,7 +5039,7 @@ const PIN = {
     const n = (this.rec && this.rec.n) || 4, f = this.fails(), wait = Math.max(0, Math.ceil((f.until - Date.now()) / 1000));
     $("#lockDots").innerHTML = Array.from({ length: Math.max(n, this.typed.length) }, (_, i) => `<i class="${i < this.typed.length ? "on" : ""}"></i>`).join("");
     const m = $("#lockMsg");
-    m.textContent = wait ? `Troppi tentativi: riprova tra ${wait} secondi.` : msg || (S.ready ? "Scrivi il PIN per aprire le note." : "Apro Quaderno…");
+    m.textContent = wait ? `${_t("Troppi tentativi: riprova tra")} ${wait} ${_t("secondi.")}` : msg || (S.ready ? _t("Scrivi il PIN per aprire le note.") : _t("Apro Quaderno…"));
     m.classList.toggle("err", !!(err || wait));
     $$("#lockPad button").forEach((b) => (b.disabled = !!wait || this.busy));
     $("#lockForgot").hidden = !S.ready;
@@ -5043,8 +5055,8 @@ const PIN = {
     if (this.typed.length >= n && this.rec) this.try();
   },
   async try() {
-    if (!S.ready || !this.rec) { this.draw("Un momento: sto aprendo le note…"); return; }
-    this.busy = true; this.draw("Controllo…");
+    if (!S.ready || !this.rec) { this.draw(_t("Un momento: sto aprendo le note…")); return; }
+    this.busy = true; this.draw(_t("Controllo…"));
     const ok = await this.check(this.typed);
     this.busy = false;
     if (ok) { lsSet("quaderno.pinfail", ""); this.unlock(); return; }
@@ -5053,7 +5065,7 @@ const PIN = {
     lsSet("quaderno.pinfail", JSON.stringify(f));
     this.typed = "";
     const d = $("#lockDots"); d.classList.remove("shake"); void d.offsetWidth; d.classList.add("shake");
-    this.draw(f.n < 5 ? `PIN sbagliato. Ancora ${5 - f.n} ${5 - f.n === 1 ? "tentativo" : "tentativi"} prima di una breve attesa.` : "", true);
+    this.draw(f.n < 5 ? `${_t("PIN sbagliato. Ancora")} ${5 - f.n} ${5 - f.n === 1 ? _t("tentativo") : _t("tentativi")} ${_t("prima di una breve attesa.")}` : "", true);
   },
   /* opening a file chooser, a Google or Microsoft window: coming back within 2 minutes does not lock */
   grace() { this.graceUntil = Date.now() + 120000; },
@@ -5093,54 +5105,54 @@ $("#lockForgot").onclick = async () => {
   const cloud = Store.mode === "cloud", who = (Cloud.Auth.account || {}).username || "";
   $("#modal").classList.add("pin-ask");
   const r = await dialog(cloud
-    ? { title: "PIN dimenticato?", text: `Per scegliere un nuovo PIN, accedi di nuovo al tuo account Microsoft${who ? " (" + who + ")" : ""}: ti verrà chiesta la password. Le note restano come sono.`, ok: "Vai all'accesso Microsoft" }
-    : { title: "PIN dimenticato?", text: "Stai usando Quaderno solo su questo dispositivo: senza un account non c'è modo di verificare chi sei. L'unica strada è cancellare le note da questo dispositivo e ricominciare. Se hai un backup, dopo potrai ripristinarlo.", ok: "Cancella le note da questo dispositivo", danger: true });
+    ? { title: _t("PIN dimenticato?"), text: `${_t("Per scegliere un nuovo PIN, accedi di nuovo al tuo account Microsoft")}${who ? " (" + who + ")" : ""}${_t(": ti verrà chiesta la password. Le note restano come sono.")}`, ok: _t("Vai all'accesso Microsoft") }
+    : { title: _t("PIN dimenticato?"), text: _t("Stai usando Quaderno solo su questo dispositivo: senza un account non c'è modo di verificare chi sei. L'unica strada è cancellare le note da questo dispositivo e ricominciare. Se hai un backup, dopo potrai ripristinarlo."), ok: _t("Cancella le note da questo dispositivo"), danger: true });
   $("#modal").classList.remove("pin-ask");
   if (!r) return;
-  if (cloud) { flushEditor(); try { await Cloud.Auth.signIn({ hint: who, reset: true }); } catch (e) { PIN.draw("Non riesco ad aprire l'accesso Microsoft adesso.", true); } return; }
+  if (cloud) { flushEditor(); try { await Cloud.Auth.signIn({ hint: who, reset: true }); } catch (e) { PIN.draw(_t("Non riesco ad aprire l'accesso Microsoft adesso."), true); } return; }
   await Store.wipeLocal();
   ["quaderno.mode", "quaderno.last", "quaderno.pinon", "quaderno.pinfail"].forEach((k) => lsSet(k, ""));
   location.reload();
 };
 /* Asks a new PIN twice (4–8 digits). Returns the record for prefs.pin, or null. */
 async function askNewPin(title, text) {
-  const p = dialog({ title, text, fields: [{ name: "a", label: "Nuovo PIN (da 4 a 8 cifre)", type: "password" }, { name: "b", label: "Scrivilo di nuovo", type: "password" }], ok: "Salva il PIN" });
+  const p = dialog({ title, text, fields: [{ name: "a", label: _t("Nuovo PIN (da 4 a 8 cifre)"), type: "password" }, { name: "b", label: _t("Scrivilo di nuovo"), type: "password" }], ok: _t("Salva il PIN") });
   ["#mf0", "#mf1"].forEach((s) => { const i = $(s); i.inputMode = "numeric"; i.maxLength = 8; i.autocomplete = "off"; i.pattern = "[0-9]*"; });
   const r = await p;
   if (!r) return null;
   const a = String(r.values.a || "").trim(), b = String(r.values.b || "").trim();
-  if (!/^\d{4,8}$/.test(a)) { toast("Il PIN deve avere da 4 a 8 cifre, solo numeri."); return null; }
-  if (a !== b) { toast("I due PIN non sono uguali: riprova."); return null; }
+  if (!/^\d{4,8}$/.test(a)) { toast(_t("Il PIN deve avere da 4 a 8 cifre, solo numeri.")); return null; }
+  if (a !== b) { toast(_t("I due PIN non sono uguali: riprova.")); return null; }
   return PIN.make(a);
 }
 async function askCurrentPin(title) {
-  const p = dialog({ title, text: "Per sicurezza scrivi il PIN attuale.", fields: [{ name: "a", label: "PIN attuale", type: "password" }], ok: "Continua" });
+  const p = dialog({ title, text: _t("Per sicurezza scrivi il PIN attuale."), fields: [{ name: "a", label: _t("PIN attuale"), type: "password" }], ok: _t("Continua") });
   const i = $("#mf0"); i.inputMode = "numeric"; i.maxLength = 8; i.autocomplete = "off";
   const r = await p;
   if (!r) return false;
-  if (PIN.fails().until > Date.now()) { toast("Troppi tentativi: aspetta qualche secondo e riprova."); return false; }
+  if (PIN.fails().until > Date.now()) { toast(_t("Troppi tentativi: aspetta qualche secondo e riprova.")); return false; }
   if (await PIN.check(String(r.values.a || "").trim())) { lsSet("quaderno.pinfail", ""); return true; }
   const f = PIN.fails(); f.n++; if (f.n >= 5) f.until = Date.now() + 30000 * Math.pow(2, Math.min(f.n - 5, 6));
   lsSet("quaderno.pinfail", JSON.stringify(f));
-  toast("PIN sbagliato.");
+  toast(_t("PIN sbagliato."));
   return false;
 }
 async function setPinFlow() {
   const local = Store.mode !== "cloud";
-  const rec = await askNewPin("Imposta un PIN", "Il PIN serve ad aprire Quaderno su tutti i tuoi dispositivi e viene chiesto quando torni all'app dopo averla lasciata." + (local ? "\n\nAttenzione: usi Quaderno solo su questo dispositivo. Se dimentichi il PIN non c'è modo di recuperarlo: dovrai cancellare le note e ripartire da un backup." : "\n\nSe lo dimentichi, lo cambi accedendo di nuovo al tuo account Microsoft."));
+  const rec = await askNewPin(_t("Imposta un PIN"), _t("Il PIN serve ad aprire Quaderno su tutti i tuoi dispositivi e viene chiesto quando torni all'app dopo averla lasciata.") + (local ? _t("\n\nAttenzione: usi Quaderno solo su questo dispositivo. Se dimentichi il PIN non c'è modo di recuperarlo: dovrai cancellare le note e ripartire da un backup.") : _t("\n\nSe lo dimentichi, lo cambi accedendo di nuovo al tuo account Microsoft.")));
   if (!rec) return;
   setPrefs({ pin: rec }); PIN.watch(); lsSet("quaderno.pinfail", "");
-  toast(`PIN attivo. Blocco: ${PIN_DELAYS.find(([v]) => v === PIN.delay)[1].toLowerCase()} quando lasci Quaderno.`);
+  toast(`${_t("PIN attivo. Blocco:")} ${PIN_DELAYS.find(([v]) => v === PIN.delay)[1].toLowerCase()} ${_t("quando lasci Quaderno.")}`);
 }
 function pinMenu(anchor) {
   if (!PIN.on) { setPinFlow(); return; }
   const cur = PIN_DELAYS.find(([v]) => v === PIN.delay)[1];
   openMenu(anchor, [
-    { head: "Blocco con PIN: attivo" },
-    { label: "Blocca adesso", icon: "i-hide", action: () => PIN.lock() },
-    { label: "Quando bloccare…", icon: "i-clock", k: cur, action: () => openMenu(anchor, [{ head: "Blocca quando lasci Quaderno" }, ...PIN_DELAYS.map(([v, l]) => ({ label: l, icon: "i-clock", k: v === PIN.delay ? "✓" : "", action: () => { setPrefs({ pinDelay: v }); toast("Blocco: " + l.toLowerCase() + " quando lasci Quaderno."); } }))]) },
-    { label: "Cambia PIN…", icon: "i-edit", action: async () => { if (!(await askCurrentPin("Cambia PIN"))) return; const rec = await askNewPin("Nuovo PIN", ""); if (rec) { setPrefs({ pin: rec }); PIN.watch(); toast("PIN cambiato su tutti i dispositivi."); } } },
-    { label: "Rimuovi PIN", icon: "i-trash", danger: true, action: async () => { if (!(await askCurrentPin("Rimuovi PIN"))) return; setPrefs({ pin: null }); PIN.watch(); toast("PIN rimosso: Quaderno si apre senza blocco."); } },
+    { head: _t("Blocco con PIN: attivo") },
+    { label: _t("Blocca adesso"), icon: "i-hide", action: () => PIN.lock() },
+    { label: _t("Quando bloccare…"), icon: "i-clock", k: cur, action: () => openMenu(anchor, [{ head: _t("Blocca quando lasci Quaderno") }, ...PIN_DELAYS.map(([v, l]) => ({ label: l, icon: "i-clock", k: v === PIN.delay ? "✓" : "", action: () => { setPrefs({ pinDelay: v }); toast(_t("Blocco: ") + l.toLowerCase() + _t(" quando lasci Quaderno.")); } }))]) },
+    { label: _t("Cambia PIN…"), icon: "i-edit", action: async () => { if (!(await askCurrentPin(_t("Cambia PIN")))) return; const rec = await askNewPin(_t("Nuovo PIN"), ""); if (rec) { setPrefs({ pin: rec }); PIN.watch(); toast(_t("PIN cambiato su tutti i dispositivi.")); } } },
+    { label: _t("Rimuovi PIN"), icon: "i-trash", danger: true, action: async () => { if (!(await askCurrentPin(_t("Rimuovi PIN")))) return; setPrefs({ pin: null }); PIN.watch(); toast(_t("PIN rimosso: Quaderno si apre senza blocco.")); } },
   ]);
 }
 
@@ -5152,9 +5164,9 @@ function onReady() {
   if (PIN.resetOk) {
     PIN.resetOk = false; PIN.unlock(); lsSet("quaderno.pinfail", "");
     setTimeout(async () => {
-      const rec = await askNewPin("Scegli un nuovo PIN", "Hai confermato la password del tuo account Microsoft: ora scegli il nuovo PIN, valido su tutti i dispositivi.");
-      if (rec) { setPrefs({ pin: rec }); PIN.watch(); toast("Nuovo PIN salvato su tutti i dispositivi."); }
-      else toast("PIN non cambiato: resta quello di prima. Puoi cambiarlo da menu del tuo nome › Blocco con PIN.");
+      const rec = await askNewPin(_t("Scegli un nuovo PIN"), _t("Hai confermato la password del tuo account Microsoft: ora scegli il nuovo PIN, valido su tutti i dispositivi."));
+      if (rec) { setPrefs({ pin: rec }); PIN.watch(); toast(_t("Nuovo PIN salvato su tutti i dispositivi.")); }
+      else toast(_t("PIN non cambiato: resta quello di prima. Puoi cambiarlo da menu del tuo nome › Blocco con PIN."));
     }, 500);
   } else if (PIN.on) { PIN.locked = false; PIN.lock(); }
   else PIN.unlock();
@@ -5205,7 +5217,7 @@ $("#nav").addEventListener("contextmenu", (e) => {
   else if (b.dataset.space) items = notebookMenu(b.dataset.space);
   else if (b.dataset.tag) items = tagMenu(b.dataset.tag);
   else if (b.dataset.stack) items = stackMenu(b.dataset.stack);
-  else if (b.dataset.note) items = [{ label: "Apri", icon: "i-notes", action: () => goNote(b.dataset.note) }, { label: "Togli dalle scorciatoie", icon: "i-star", disabled: S.readOnly, action: () => patchNote(b.dataset.note, { pinned: false }, false) }];
+  else if (b.dataset.note) items = [{ label: _t("Apri"), icon: "i-notes", action: () => goNote(b.dataset.note) }, { label: _t("Togli dalle scorciatoie"), icon: "i-star", disabled: S.readOnly, action: () => patchNote(b.dataset.note, { pinned: false }, false) }];
   else if (b.dataset.sec) items = sectionMenu(b.dataset.sec);
   if (!items) return;
   e.preventDefault();
@@ -5229,14 +5241,14 @@ pagePane.addEventListener("click", (e) => {
     if (d.pg === "todo-sync") { TODO.sync(true); renderPage(); return; }
     if (d.pg === "todo-connect") { todoConnect(); return; }
     if (d.pg === "todo-off") { todoDisconnect(); return; }
-    if (d.pg === "g-refresh") { if (!Cloud.GAuth.valid(Cloud.G_SCOPES.cal)) return gConnect(); GG.tried = 0; GG.ensure(todayStr(), addDays(todayStr(), 14), true); toast("Aggiorno Google Calendar…"); return; }
-    if (d.pg === "ol-refresh") { OL.state = OL.state === "ok" ? "ok" : ""; OL.ensure(todayStr(), addDays(todayStr(), 14), true); toast("Aggiorno il calendario di Outlook…"); return; }
+    if (d.pg === "g-refresh") { if (!Cloud.GAuth.valid(Cloud.G_SCOPES.cal)) return gConnect(); GG.tried = 0; GG.ensure(todayStr(), addDays(todayStr(), 14), true); toast(_t("Aggiorno Google Calendar…")); return; }
+    if (d.pg === "ol-refresh") { OL.state = OL.state === "ok" ? "ok" : ""; OL.ensure(todayStr(), addDays(todayStr(), 14), true); toast(_t("Aggiorno il calendario di Outlook…")); return; }
     if (d.pg === "ol-on") { setPrefs({ outlook: true }); renderPage(true); return; }
     if (d.pg === "wx-menu") return wxMenu(b);
     if (d.grip) return; // dragging is handled by the pointer events below
-    if (d.untile) { const un = S.items.get(d.untile); if (un && un.home) patchNote(d.untile, { home: null }, false); setHome(homeIds().filter((x) => x !== d.untile)); toast("Tolta dalla Home: la nota resta in Note."); return; }
+    if (d.untile) { const un = S.items.get(d.untile); if (un && un.home) patchNote(d.untile, { home: null }, false); setHome(homeIds().filter((x) => x !== d.untile)); toast(_t("Tolta dalla Home: la nota resta in Note.")); return; }
     if (d.pg === "home-add") return homeAdd();
-    if (d.pg === "home-reset") { setPrefs({ homeNotes: null }); renderPage(true); toast("La Home mostra di nuovo le note più recenti"); return; }
+    if (d.pg === "home-reset") { setPrefs({ homeNotes: null }); renderPage(true); toast(_t("La Home mostra di nuovo le note più recenti")); return; }
     if (d.pg === "home-autosize") { setPrefs({ homeBox: null }); renderPage(true); return; }
     if (d.pg === "new-note") { const ids = P().homeNotes; const id = newNote(); if (id && Array.isArray(ids)) setPrefs({ homeNotes: [id, ...ids].slice(0, 80) }); return; }
     if (d.pg === "new-sketch") return openSketch();
@@ -5247,9 +5259,9 @@ pagePane.addEventListener("click", (e) => {
     if (d.pg === "upload") return $("#fileNew").click();
     if (d.pg === "scratch-note") {
       const txt = ($("#scratch") && $("#scratch").value || "").trim();
-      if (!txt) { toast("Il blocco appunti è vuoto."); return; }
+      if (!txt) { toast(_t("Il blocco appunti è vuoto.")); return; }
       setPrefs({ scratch: "" });
-      newNote({ title: "Appunti del " + fFull.format(new Date()), html: txt.split(/\n{2,}/).map((p) => "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>").join("") });
+      newNote({ title: _t("Appunti del ") + fFull.format(new Date()), html: txt.split(/\n{2,}/).map((p) => "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>").join("") });
       return;
     }
     if (d.cal) { const c = S.cal; if (d.cal === "today") { const n = new Date(); S.cal = { y: n.getFullYear(), m: n.getMonth() }; } else { const n = new Date(c.y, c.m + (d.cal === "next" ? 1 : -1), 1); S.cal = { y: n.getFullYear(), m: n.getMonth() }; } renderPage(true); return; }
@@ -5286,7 +5298,7 @@ function endDrag(e) {
   if (!drag || (e && e.pointerId !== drag.pid)) return;
   const d = drag; drag = null;
   d.tile.classList.remove("dragging");
-  if (d.moved) { setHome($$(".tile", d.box).map((t) => t.dataset.tile)); toast("Ordine della Home salvato"); }
+  if (d.moved) { setHome($$(".tile", d.box).map((t) => t.dataset.tile)); toast(_t("Ordine della Home salvato")); }
 }
 pagePane.addEventListener("pointerup", endDrag);
 pagePane.addEventListener("pointercancel", endDrag);
@@ -5316,7 +5328,7 @@ pagePane.addEventListener("submit", (e) => {
   renderPage(true);
   const inp = $(`form[data-form="${kind}"] [name=t]`, pagePane);
   if (inp) inp.focus();
-  toast("Attività aggiunta");
+  toast(_t("Attività aggiunta"));
 });
 let scratchTimer;
 pagePane.addEventListener("input", (e) => {
@@ -5355,11 +5367,11 @@ $("#listActions").addEventListener("click", async (e) => {
   else if (a === "from-tpl") newFromTemplate();
   else if (a === "empty-trash") {
     const tr = notes().filter((n) => n.trashed);
-    const ok = await ask({ title: "Svuotare il cestino?", text: `${tr.length === 1 ? "1 nota verrà eliminata" : tr.length + " note verranno eliminate"} per sempre. Non potrai recuperarle.`, ok: "Svuota cestino", danger: true });
+    const ok = await ask({ title: _t("Svuotare il cestino?"), text: `${tr.length === 1 ? _t("1 nota verrà eliminata") : tr.length + _t(" note verranno eliminate")} ${_t("per sempre. Non potrai recuperarle.")}`, ok: _t("Svuota cestino"), danger: true });
     if (!ok) return;
     tr.forEach((n) => Store.remove(n.id));
     if (tr.some((n) => n.id === ed.id)) { ed.id = null; S.activeId = null; loadEditor(); }
-    renderAll(); toast("Cestino svuotato");
+    renderAll(); toast(_t("Cestino svuotato"));
   }
 });
 
@@ -5399,10 +5411,10 @@ edBody.addEventListener("click", (e) => {
   if (a && (e.ctrlKey || e.metaKey || !edBody.isContentEditable)) { e.preventDefault(); openUrl(a.href); }
 });
 edBody.addEventListener("mouseover", (e) => {
-  if (e.target.matches('img[data-od][alt^="Schizzo"]') && !e.target.title) { e.target.title = edBody.isContentEditable ? "Fai clic per modificare la nota a mano" : "Nota a mano"; return; }
+  if (e.target.matches('img[data-od][alt^="Schizzo"]') && !e.target.title) { e.target.title = edBody.isContentEditable ? _t("Fai clic per modificare la nota a mano") : _t("Nota a mano"); return; }
   const a = e.target.closest("a[href]");
-  if (a && !a.title && a.dataset.note) { const t = S.items.get(a.dataset.note); a.title = t ? "Apri la nota “" + (t.title || "Senza titolo") + "”" : "Questa nota non esiste più"; return; }
-  if (a && !a.title) a.title = a.classList.contains("att") ? "Apri “" + (a.dataset.name || "file") + "”" + (a.dataset.size ? " (" + fmtSize(+a.dataset.size) + ")" : "") : a.href + " — Ctrl+clic per aprire";
+  if (a && !a.title && a.dataset.note) { const t = S.items.get(a.dataset.note); a.title = t ? _t("Apri la nota “") + (t.title || _t("Senza titolo")) + "”" : _t("Questa nota non esiste più"); return; }
+  if (a && !a.title) a.title = a.classList.contains("att") ? _t("Apri “") + (a.dataset.name || "file") + "”" + (a.dataset.size ? " (" + fmtSize(+a.dataset.size) + ")" : "") : a.href + _t(" — Ctrl+clic per aprire");
 });
 
 edBody.addEventListener("paste", (e) => {
@@ -5460,7 +5472,7 @@ $("#odBtn").onclick = () => OD.syncAll();
 $("#btnTrash").onclick = () => {
   const id = ed.id; if (!id) return;
   patchNote(id, { trashed: true, trashedAt: Date.now() }, false);
-  toast("Nota spostata nel cestino");
+  toast(_t("Nota spostata nel cestino"));
   if (S.filter.type !== "trash") {
     const vis = visibleNotes();
     if (isNarrow()) { ed.id = null; S.activeId = null; loadEditor(); setView("list"); renderList(); }
@@ -5471,17 +5483,17 @@ $("#btnRestore").onclick = () => {
   const n = S.items.get(ed.id); if (!n) return;
   if (!hasContainer(n)) moveNote(ed.id, "nb:" + defaultNotebook());
   patchNote(ed.id, { trashed: false, trashedAt: null }, false);
-  toast("Nota ripristinata");
+  toast(_t("Nota ripristinata"));
 };
 $("#btnPurge").onclick = async () => {
   const n = S.items.get(ed.id); if (!n) return;
-  const ok = await ask({ title: "Eliminare la nota per sempre?", text: `“${n.title || "Senza titolo"}” verrà cancellata definitivamente. Non potrai recuperarla.`, ok: "Elimina", danger: true });
+  const ok = await ask({ title: _t("Eliminare la nota per sempre?"), text: `“${n.title || _t("Senza titolo")}${_t("” verrà cancellata definitivamente. Non potrai recuperarla.")}`, ok: _t("Elimina"), danger: true });
   if (!ok) return;
   Store.remove(ed.id);
   ed.id = null; S.activeId = null; loadEditor();
   const vis = visibleNotes();
   if (!isNarrow() && vis[0]) openNote(vis[0].id); else { setView("list"); renderAll(); }
-  toast("Nota eliminata");
+  toast(_t("Nota eliminata"));
 };
 
 /* tags */
@@ -5534,7 +5546,7 @@ document.addEventListener("keydown", (e) => {
     else openPalette();
   }
   else if (mod && e.shiftKey && e.key.toLowerCase() === "c" && selInBody()) { e.preventDefault(); runCmd("check"); }
-  else if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); flushEditor(); toast("Le note si salvano da sole mentre scrivi."); }
+  else if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); flushEditor(); toast(_t("Le note si salvano da sole mentre scrivi.")); }
   else if (e.key === "Escape") { closeMenu(); closeDrawer(); }
 });
 
