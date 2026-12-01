@@ -221,7 +221,10 @@ E al contrario, il **calendario di Outlook** c'è solo qui: la versione su Claud
   - **Schizzo** nel riquadro "Nuova nota" della Home.
 - Dentro una nota, la **penna gialla** nella barra degli strumenti aggiunge un foglio a mano nel punto dove sei.
 - Sul foglio trovi questi strumenti:
-  - penna, che sente la pressione del pennino;
+  - **penna a sfera**: tratto regolare, un po' più spesso se premi il pennino;
+  - **stilografica**: il tratto si assottiglia e si allarga con la pressione, e sulle punte, come l'inchiostro;
+  - **penna calligrafica**: punta a scalpello inclinata, tratto pieno o sottile secondo la direzione;
+  - **matita**: tratto di grafite granuloso;
   - pennarello ed evidenziatore;
   - gomma: con l'S Pen funziona anche il tasto gomma, se il pennino lo ha;
   - linea, freccia, rettangolo e cerchio;
@@ -234,7 +237,8 @@ E al contrario, il **calendario di Outlook** c'è solo qui: la versione su Claud
 - **Solo pennino**: il pennino scrive e il dito scorre il foglio, così il palmo appoggiato non lascia segni.
   - Si attiva da solo la prima volta che usi il pennino.
   - Se lo spegni, disegna anche il dito; per scorrere il foglio usa due dita.
-- Il foglio si salva come immagine (PNG) che contiene anche il disegno. Per modificarlo basta un clic sullo schizzo nella nota.
+- **Qualità del tratto** (dal 1° dicembre 2026): il tratto viene ammorbidito mentre scrivi e le curve restano tonde anche quando scrivi veloce. Ogni tratto è disegnato come un'unica forma, quindi i bordi sono puliti. Con mouse o dito, che non hanno la pressione, la penna si assottiglia un po' quando va veloce. Il foglio mostra in anticipo dove sta andando il pennino, per ridurre il ritardo.
+- Il foglio si salva come immagine (PNG) a 2000 pixel di larghezza, più nitida di prima, che contiene anche il disegno. Per modificarlo basta un clic sullo schizzo nella nota.
 - Sincronizzazione, backup e copie leggibili trattano lo schizzo come un'immagine qualsiasi.
 
 ## Note vocali
@@ -264,7 +268,8 @@ Tra i modelli pronti c'è **WALLET** (Nuovo › Nota da modello…, oppure menu 
 
 ## Promemoria
 
-- Il tasto **Promemoria** (campanella azzurra), sotto **Schizzo** e **Vocale**, apre l'elenco delle note con un promemoria da fare; il numero accanto dice quanti sono. La voce Promemoria non è più nell'elenco del menu.
+- I tasti **Nuovo**, **Schizzo**, **Vocale** e **Promemoria** stanno insieme in un riquadro in rilievo, in alto nel menu a sinistra. Il riquadro prende la tinta della tavolozza scelta in Personalizza › Colori dell'app; i tasti si abbassano quando li premi.
+- Il tasto **Promemoria** (con i colori della tavolozza scelta in Personalizza › Colori dell'app), sotto **Schizzo** e **Vocale**, apre l'elenco delle note con un promemoria da fare; il numero accanto dice quanti sono. La voce Promemoria non è più nell'elenco del menu.
 - Per mettere un promemoria a una nota: la **campanella** in alto nella nota.
 - **Promemoria periodici**: nella finestra del promemoria, **Ripeti** può essere Una volta sola, Ogni giorno, Ogni settimana, Ogni mese, Ogni anno oppure **Libero** (per esempio ogni 3 giorni, ogni 2 settimane, ogni 6 mesi).
   - Quando un promemoria periodico arriva, si sposta da solo alla volta successiva; con **Fatto** passi subito alla volta successiva.

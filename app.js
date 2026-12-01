@@ -2727,10 +2727,12 @@ const SK_W = 1000, SK_KEY = "quaderno-sketch", SK_MAXH = 6000, SK_FONT = '"Segoe
 const SK_INK = [["#1a1f29", "Nero"], ["#1f4fd1", "Blu"], ["#d43a3a", "Rosso"], ["#2f8a4f", "Verde"], ["#e07b1a", "Arancione"], ["#7b4bd1", "Viola"], ["#8a5a2b", "Marrone"], ["#8b93a3", "Grigio"]];
 const SK_HL = [["#ffd84a", "Giallo"], ["#8ee36e", "Verde"], ["#ff9ccb", "Rosa"], ["#7fd4ff", "Azzurro"], ["#ffb066", "Arancione"], ["#c9a8ff", "Lilla"]];
 const SK_SIZES = [[2, "sottile"], [4, "medio"], [7, "spesso"], [12, "molto spesso"]];
-const SK_TOOLS = [["pen", "Penna: sente la pressione del pennino", "i-pen"], ["marker", "Pennarello", "i-marker"], ["hl", "Evidenziatore", "i-hl"], ["eraser", "Gomma", "i-eraser"], "|",
+const SK_TOOLS = [["pen", "Penna a sfera: tratto regolare, sente la pressione del pennino", "i-pen"], ["fountain", "Stilografica: il tratto si assottiglia e si allarga come l'inchiostro", "i-fountain"],
+  ["calli", "Penna calligrafica: punta a scalpello, tratto pieno o sottile secondo la direzione", "i-calli"], ["pencil", "Matita: tratto di grafite, granuloso", "i-pencil"],
+  ["marker", "Pennarello", "i-marker"], ["hl", "Evidenziatore", "i-hl"], ["eraser", "Gomma", "i-eraser"], "|",
   ["line", "Linea", "i-line"], ["arrow", "Freccia", "i-arrow"], ["rect", "Rettangolo", "i-rect"], ["ellipse", "Cerchio o ovale", "i-ellipse"], ["text", "Testo scritto a tastiera", "i-text"]];
 const SK_PAPERS = [["plain", "Foglio bianco"], ["lines", "A righe"], ["grid", "A quadretti"], ["dots", "A puntini"]];
-const SK_FREE = new Set(["pen", "marker", "hl", "eraser"]);
+const SK_FREE = new Set(["pen", "fountain", "calli", "pencil", "marker", "hl", "eraser"]);
 const SK_HEX = /^#[0-9a-f]{6}$/i;
 const skNum = (v) => typeof v === "number" && isFinite(v);
 const skTextSize = (s) => [24, 32, 44, 60][Math.max(0, SK_SIZES.findIndex((x) => x[0] === s))];
@@ -2776,7 +2778,7 @@ async function skRead(blob) {
   return null;
 }
 function skClean(it) {
-  if (!it || !/^(pen|marker|hl|eraser|line|arrow|rect|ellipse|text)$/.test(it.t) || !skNum(it.s)) return null;
+  if (!it || !/^(pen|fountain|calli|pencil|marker|hl|eraser|line|arrow|rect|ellipse|text)$/.test(it.t) || !skNum(it.s)) return null;
   const c = SK_HEX.test(it.c) ? it.c : SK_INK[0][0];
   if (SK_FREE.has(it.t)) return Array.isArray(it.p) && it.p.length >= 3 && it.p.length % 3 === 0 && it.p.every(skNum) ? { t: it.t, c, s: it.s, p: it.p } : null;
   if (it.t === "text") return skNum(it.x) && skNum(it.y) && typeof it.txt === "string" ? { t: "text", c, s: it.s, x: it.x, y: it.y, txt: it.txt.slice(0, 5000) } : null;
@@ -2803,18 +2805,100 @@ function skPaper(c, bg, k, w, h) {
     for (let y = 25; y * k < h; y += 25) for (let x = 25; x * k < w; x += 25) { c.beginPath(); c.arc(x * k, y * k, r, 0, 7); c.fill(); }
   }
 }
-const skPw = (base, pr) => base * (0.4 + 1.2 * pr);
-function skPen(c, p, base, k) {
-  const n = p.length / 3;
-  if (n < 2) { c.beginPath(); c.arc(p[0] * k, p[1] * k, skPw(base, p[2]) / 2, 0, 7); c.fill(); return; }
-  let mx = p[0] * k, my = p[1] * k;
-  for (let i = 1; i < n; i++) {
-    const x = p[i * 3] * k, y = p[i * 3 + 1] * k, last = i === n - 1;
-    const ex = last ? x : (x + p[i * 3 + 3] * k) / 2, ey = last ? y : (y + p[i * 3 + 4] * k) / 2;
-    c.lineWidth = skPw(base, (p[i * 3 - 1] + p[i * 3 + 2]) / 2);
-    c.beginPath(); c.moveTo(mx, my); c.quadraticCurveTo(x, y, ex, ey); c.stroke();
-    mx = ex; my = ey;
+/* ---------- ink ----------
+   Every pen stroke is filled as one shape: round dabs on each point plus the trapezoids that join them (for the
+   calligraphy pen, the area swept by a slanted nib). All pieces wind the same way and are filled once, so the edge
+   is clean and translucent inks never darken where pieces overlap. Before that, points are smoothed (a light
+   "streamline") and filled in along Catmull-Rom curves, so fast strokes stay round instead of turning into corners.
+   Width follows the pen pressure; with mouse or finger (no pressure) the line thins a little when it moves fast. */
+const SK_STYLE = {
+  pen: { w: 1, smooth: 0.3, pres: [0.55, 0.75], speed: 0.22, taper: 0 },
+  fountain: { w: 1.25, smooth: 0.42, pres: [0.28, 1.35], speed: 0.55, taper: 7 },
+  calli: { w: 2.6, smooth: 0.38, pres: [0.75, 0.5], speed: 0, taper: 0, nib: -Math.PI / 4 },
+  pencil: { w: 1.1, smooth: 0.22, pres: [0.55, 0.7], speed: 0.1, taper: 3, grain: true },
+  marker: { w: 2.4, smooth: 0.35, pres: [0.9, 0.2], speed: 0, taper: 0 },
+  hl: { w: 5.5, smooth: 0.5, pres: [1, 0], speed: 0, taper: 0, alpha: 0.4 },
+};
+/* Page points [x, y, pressure, ...] -> smoothed, densified canvas points [[x, y, p, speed], ...] */
+function skPrep(p, k, smooth) {
+  const n = p.length / 3, raw = [];
+  let sx = p[0] * k, sy = p[1] * k;
+  for (let i = 0; i < n; i++) {
+    const x = p[i * 3] * k, y = p[i * 3 + 1] * k;
+    if (i === 0) { raw.push([x, y, p[2]]); continue; }
+    if (i === n - 1) { sx += (x - sx) * 0.75; sy += (y - sy) * 0.75; }
+    else { sx += (x - sx) * (1 - smooth); sy += (y - sy) * (1 - smooth); }
+    raw.push([sx, sy, p[i * 3 + 2]]);
   }
+  const out = [], step = Math.max(1.2, k * 1.2);
+  for (let i = 0; i < raw.length; i++) {
+    const a = raw[i], b = raw[i + 1];
+    const sp = i ? Math.hypot(a[0] - raw[i - 1][0], a[1] - raw[i - 1][1]) / k : 0;
+    out.push([a[0], a[1], a[2], sp]);
+    if (!b) break;
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (d <= step) continue;
+    const p0 = raw[i - 1] || a, p3 = raw[i + 2] || b, m = Math.ceil(d / step);
+    for (let j = 1; j < m; j++) {
+      const t = j / m, t2 = t * t, t3 = t2 * t;
+      const cr = (q0, q1, q2, q3) => 0.5 * (2 * q1 + (q2 - q0) * t + (2 * q0 - 5 * q1 + 4 * q2 - q3) * t2 + (3 * q1 - q0 - 3 * q2 + q3) * t3);
+      out.push([cr(p0[0], a[0], b[0], p3[0]), cr(p0[1], a[1], b[1], p3[1]), a[2] + (b[2] - a[2]) * t, sp]);
+    }
+  }
+  return out;
+}
+const SK_GRAIN = new Map();
+/* A small tile of graphite grain in the given colour, used as the fill of the pencil. */
+function skGrain(c, color) {
+  if (SK_GRAIN.has(color)) return c.createPattern(SK_GRAIN.get(color), "repeat");
+  const g = document.createElement("canvas"); g.width = g.height = 48;
+  const gc = g.getContext("2d"), im = gc.createImageData(48, 48);
+  const r = parseInt(color.slice(1, 3), 16), gr = parseInt(color.slice(3, 5), 16), b = parseInt(color.slice(5, 7), 16);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < im.data.length; i += 4) { im.data[i] = r; im.data[i + 1] = gr; im.data[i + 2] = b; im.data[i + 3] = Math.round(255 * (0.45 + 0.55 * Math.pow(rnd(), 0.55))); }
+  gc.putImageData(im, 0, 0);
+  SK_GRAIN.set(color, g);
+  return c.createPattern(g, "repeat");
+}
+function skInk(c, it, k) {
+  const sty = SK_STYLE[it.t] || SK_STYLE.pen, base = it.s * k * sty.w;
+  const pts = skPrep(it.p, k, sty.smooth), n = pts.length;
+  const noPressure = it.p.every((v, i) => i % 3 !== 2 || v === 0.5);
+  // width at each point
+  const w = pts.map(([, , pr, sp]) => {
+    let f = sty.pres[0] + sty.pres[1] * pr;
+    if (noPressure && sty.speed) f *= 1 - sty.speed * Math.min(1, sp / 14);
+    return base * f;
+  });
+  for (let pass = 0; pass < 2; pass++) for (let i = 1; i < n - 1; i++) w[i] = (w[i - 1] + 2 * w[i] + w[i + 1]) / 4;
+  if (sty.taper && n > sty.taper * 3) for (let i = 0; i < sty.taper; i++) { const f = 0.35 + 0.65 * (i / sty.taper); w[i] *= f; w[n - 1 - i] *= f; }
+  const path = new Path2D();
+  if (sty.nib !== undefined) {
+    // calligraphy: the slanted nib sweeps a band between each pair of points; a thin dab keeps the hairlines visible
+    const ux = Math.cos(sty.nib), uy = Math.sin(sty.nib);
+    for (let i = 0; i < n; i++) { const r = Math.max(0.6, w[i] * 0.09); path.moveTo(pts[i][0] + r, pts[i][1]); path.arc(pts[i][0], pts[i][1], r, 0, Math.PI * 2); }
+    for (let i = 0; i < n - 1; i++) {
+      const a = pts[i], b = pts[i + 1], h1 = w[i] / 2, h2 = w[i + 1] / 2;
+      let q = [[a[0] - ux * h1, a[1] - uy * h1], [b[0] - ux * h2, b[1] - uy * h2], [b[0] + ux * h2, b[1] + uy * h2], [a[0] + ux * h1, a[1] + uy * h1]];
+      let area = 0;
+      for (let j = 0; j < 4; j++) { const p1 = q[j], p2 = q[(j + 1) % 4]; area += p1[0] * p2[1] - p2[0] * p1[1]; }
+      if (area < 0) q = q.reverse();
+      path.moveTo(q[0][0], q[0][1]); for (let j = 1; j < 4; j++) path.lineTo(q[j][0], q[j][1]); path.closePath();
+    }
+  } else {
+    for (let i = 0; i < n; i++) { const r = w[i] / 2; path.moveTo(pts[i][0] + r, pts[i][1]); path.arc(pts[i][0], pts[i][1], r, 0, Math.PI * 2); }
+    for (let i = 0; i < n - 1; i++) {
+      const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy);
+      if (d < 0.01) continue;
+      const nx = -dy / d, ny = dx / d, r1 = w[i] / 2, r2 = w[i + 1] / 2;
+      path.moveTo(a[0] - nx * r1, a[1] - ny * r1); path.lineTo(b[0] - nx * r2, b[1] - ny * r2);
+      path.lineTo(b[0] + nx * r2, b[1] + ny * r2); path.lineTo(a[0] + nx * r1, a[1] + ny * r1); path.closePath();
+    }
+  }
+  if (sty.alpha) c.globalAlpha = sty.alpha;
+  if (sty.grain) { c.globalAlpha = 0.96; c.fillStyle = skGrain(c, SK_HEX.test(it.c) ? it.c : SK_INK[0][0]); }
+  c.fill(path);
 }
 function skLine(c, p, w, k, smooth) {
   const n = p.length / 3;
@@ -2846,10 +2930,8 @@ function skItem(c, it, k) {
   c.lineCap = "round"; c.lineJoin = "round";
   c.strokeStyle = c.fillStyle = it.c || SK_INK[0][0];
   const t = it.t;
-  if (t === "eraser") { c.globalCompositeOperation = "destination-out"; c.strokeStyle = c.fillStyle = "#000"; }
-  if (t === "hl") c.globalAlpha = 0.4;
-  if (t === "pen") skPen(c, it.p, it.s * k, k);
-  else if (SK_FREE.has(t)) skLine(c, it.p, it.s * k * (t === "marker" ? 2.4 : 5.5), k, t !== "eraser");
+  if (t === "eraser") { c.globalCompositeOperation = "destination-out"; c.strokeStyle = c.fillStyle = "#000"; skLine(c, it.p, it.s * k * 5.5, k, false); }
+  else if (SK_STYLE[t]) skInk(c, it, k);
   else if (t === "text") {
     c.font = `${it.s * k}px ${SK_FONT}`; c.textBaseline = "top";
     String(it.txt).split("\n").forEach((ln, i) => c.fillText(ln, it.x * k, (it.y + (i + 0.125) * it.s * 1.25) * k));
@@ -2868,7 +2950,7 @@ function skBottom(items) {
 }
 async function skExport(st) {
   const H = Math.min(st.H, Math.max(500, Math.ceil(skBottom(st.items) + 70)));
-  const ek = 1.4, w = Math.round(SK_W * ek), h = Math.round(H * ek);
+  const ek = Math.min(2, Math.sqrt(16e6 / (SK_W * H))), w = Math.round(SK_W * ek), h = Math.round(H * ek);
   const out = document.createElement("canvas"), ink = document.createElement("canvas");
   out.width = ink.width = w; out.height = ink.height = h;
   const oc = out.getContext("2d"), c = ink.getContext("2d");
@@ -2934,7 +3016,11 @@ async function openSketch({ target = "new", img = null } = {}) {
 
   const drawBg = () => skPaper(bgC.getContext("2d"), st.bg, K(), bgC.width, bgC.height);
   const drawInk = () => { const c = ink(); c.clearRect(0, 0, inkC.width, inkC.height); st.items.forEach((it) => skItem(c, it, K())); };
-  const drawLive = () => { const c = liveC.getContext("2d"); c.clearRect(0, 0, liveC.width, liveC.height); if (st.cur && st.cur.t !== "eraser") skItem(c, st.cur, K()); };
+  const drawLive = () => {
+    const c = liveC.getContext("2d"); c.clearRect(0, 0, liveC.width, liveC.height);
+    if (!st.cur || st.cur.t === "eraser") return;
+    skItem(c, st.pred && st.pred.length && st.cur.p ? { ...st.cur, p: st.cur.p.concat(st.pred) } : st.cur, K());
+  };
   const frame = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawLive(); }); };
   const layout = () => {
     const sw = scroller.clientWidth, cssW = Math.max(240, Math.min(sw - (sw > 700 ? 48 : 16), 1100));
@@ -3038,6 +3124,9 @@ async function openSketch({ target = "new", img = null } = {}) {
         p.push(x, y, pres(ev));
         if (st.cur.t === "eraser") skItem(ink(), { t: "eraser", s: st.cur.s, p: [lx, ly, 0.5, x, y, 0.5] }, K());
       }
+      // where the pen is about to be: shown for a frame to cut the lag, replaced by the real points
+      st.pred = [];
+      if (st.cur.t !== "eraser" && e.getPredictedEvents) for (const pe of e.getPredictedEvents().slice(0, 2)) { const [x, y] = pt(pe); st.pred.push(x, y, pres(pe)); }
     } else { const [x, y] = pt(e); st.cur.a[2] = x; st.cur.a[3] = y; }
     frame();
   });
@@ -3046,7 +3135,7 @@ async function openSketch({ target = "new", img = null } = {}) {
     if (pan && e.pointerId === pan.id) { pan = null; return; }
     if (!st.cur || e.pointerId !== drawId) return;
     if (e.type === "pointercancel") { dropStroke(); return; }
-    const it = st.cur; st.cur = null; drawId = null;
+    const it = st.cur; st.cur = null; drawId = null; st.pred = [];
     if (it.a && Math.hypot(it.a[2] - it.a[0], it.a[3] - it.a[1]) < 3) { drawLive(); return; }
     if (it.t !== "eraser") skItem(ink(), it, K());
     drawLive();
