@@ -14,6 +14,7 @@ const SCOPES = "openid profile offline_access Files.ReadWrite.AppFolder";
 // Outlook calendar, read-only. Asked at every interactive sign-in, used with its own token,
 // so syncing the notes keeps working even if this permission has not been given yet.
 const CAL_SCOPES = "openid offline_access Calendars.Read";
+const TODO_SCOPES = "openid offline_access Tasks.ReadWrite";   // Microsoft To Do, asked only when the user connects it
 const GRAPH = "https://graph.microsoft.com/v1.0";
 const TOKENS_KEY = "quaderno.auth";
 const PKCE_KEY = "quaderno.pkce";
@@ -50,13 +51,13 @@ const Auth = {
 
   /* Leaves the page for Microsoft's sign-in page. silent: try without showing anything (prompt=none). */
   /* reset: "PIN dimenticato?" — Microsoft always asks the password again (prompt=login). */
-  async signIn({ silent = false, hint = "", reset = false } = {}) {
+  async signIn({ silent = false, hint = "", reset = false, extra = "" } = {}) {
     if (!this.configured) throw fail("not_configured", "Manca il clientId in config.js");
     const verifier = randomString(48), state = randomString(16);
     try { sessionStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state, silent, reset })); } catch (e) {}
     const q = new URLSearchParams({
       client_id: CFG.clientId, response_type: "code", redirect_uri: redirectUri(), response_mode: "query",
-      scope: silent ? SCOPES : SCOPES + " Calendars.Read", state, code_challenge: b64url(await sha256(verifier)), code_challenge_method: "S256",
+      scope: silent ? SCOPES : SCOPES + " Calendars.Read" + (extra ? " " + extra : ""), state, code_challenge: b64url(await sha256(verifier)), code_challenge_method: "S256",
       prompt: silent ? "none" : reset ? "login" : "select_account",
     });
     if (hint) q.set("login_hint", hint);
@@ -136,6 +137,34 @@ const Auth = {
     return this.calRefreshing;
   },
   signOutUrl() { return AUTHORITY + "/oauth2/v2.0/logout?post_logout_redirect_uri=" + encodeURIComponent(redirectUri()); },
+
+  /* A token for Microsoft To Do (Tasks.ReadWrite). Throws code "todo_consent" when the user has not allowed it yet. */
+  todo: null,
+  todoRefreshing: null,
+  async todoToken() {
+    const t = this.tokens;
+    if (!t || !t.refresh) throw fail("reauth");
+    if (this.todo && this.todo.exp - 120000 > Date.now()) return this.todo.access;
+    if (!this.todoRefreshing) this.todoRefreshing = (async () => {
+      let res, j;
+      try {
+        res = await fetch(AUTHORITY + "/oauth2/v2.0/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ client_id: CFG.clientId, scope: TODO_SCOPES, grant_type: "refresh_token", refresh_token: this.tokens.refresh }),
+        });
+        j = await res.json();
+      } catch (e) { throw fail("offline"); }
+      if (!res.ok || !j.access_token) {
+        const why = (j.error || "") + " " + (j.error_description || "");
+        throw fail(/consent|AADSTS65001|interaction_required|invalid_scope|AADSTS70011/i.test(why) ? "todo_consent" : /invalid_grant/i.test(why) ? "reauth" : "todo_error", j.error_description || j.error || "");
+      }
+      this.todo = { access: j.access_token, exp: Date.now() + (+j.expires_in || 3600) * 1000 };
+      if (j.refresh_token) this.save({ ...this.tokens, refresh: j.refresh_token });
+      return j.access_token;
+    })().finally(() => { this.todoRefreshing = null; });
+    return this.todoRefreshing;
+  },
 };
 
 /* ---------- calendar account ----------
@@ -406,6 +435,54 @@ const Cal = {
   },
 };
 
+/* ---------- Microsoft To Do (lists and tasks, read and write) ---------- */
+async function todoFetch(url, { method = "GET", body } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    const tok = await Auth.todoToken();
+    let res;
+    try {
+      res = await fetch(url, { method, headers: { Authorization: "Bearer " + tok, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
+    } catch (e) { throw fail("offline"); }
+    if (res.status === 401 && attempt === 0) { Auth.todo = null; continue; }
+    if (res.status === 403) throw fail("todo_consent");
+    if (res.status === 404) throw fail("not_found", "", { status: 404 });
+    if ((res.status === 429 || res.status >= 500) && attempt < 3) { await sleep((+res.headers.get("Retry-After") || 2) * 1000 * (attempt + 1)); continue; }
+    if (!res.ok) throw fail("todo_error", "Errore " + res.status, { status: res.status });
+    return res.status === 204 ? null : res.json();
+  }
+}
+const TODO_BASE = GRAPH + "/me/todo/lists";
+const Todo = {
+  async lists() {
+    const out = [];
+    let url = `${TODO_BASE}?$top=100`;
+    for (let pages = 0; url && pages < 20; pages++) {
+      const j = await todoFetch(url);
+      for (const l of j.value || []) out.push({ id: l.id, name: l.displayName || "Senza nome", kind: l.wellknownListName || "none", shared: !!l.isShared });
+      url = j["@odata.nextLink"] || null;
+    }
+    return out;
+  },
+  /* Every task of a list, with its checklist (the steps). */
+  async tasks(list) {
+    const out = [];
+    let url = `${TODO_BASE}/${encodeURIComponent(list)}/tasks?$top=100&$expand=checklistItems`;
+    for (let pages = 0; url && pages < 50; pages++) {
+      const j = await todoFetch(url);
+      out.push(...(j.value || []));
+      url = j["@odata.nextLink"] || null;
+    }
+    return out;
+  },
+  task: (list, id) => todoFetch(`${TODO_BASE}/${encodeURIComponent(list)}/tasks/${encodeURIComponent(id)}?$expand=checklistItems`),
+  create: (list, body) => todoFetch(`${TODO_BASE}/${encodeURIComponent(list)}/tasks`, { method: "POST", body }),
+  update: (list, id, body) => todoFetch(`${TODO_BASE}/${encodeURIComponent(list)}/tasks/${encodeURIComponent(id)}`, { method: "PATCH", body }),
+  remove: (list, id) => todoFetch(`${TODO_BASE}/${encodeURIComponent(list)}/tasks/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  addStep: (list, id, body) => todoFetch(`${TODO_BASE}/${encodeURIComponent(list)}/tasks/${encodeURIComponent(id)}/checklistItems`, { method: "POST", body }),
+  updStep: (list, id, step, body) => todoFetch(`${TODO_BASE}/${encodeURIComponent(list)}/tasks/${encodeURIComponent(id)}/checklistItems/${encodeURIComponent(step)}`, { method: "PATCH", body }),
+  delStep: (list, id, step) => todoFetch(`${TODO_BASE}/${encodeURIComponent(list)}/tasks/${encodeURIComponent(id)}/checklistItems/${encodeURIComponent(step)}`, { method: "DELETE" }),
+};
+
 /* ---------- Google (optional): Calendar read-only, Drive for backups ----------
    Google Identity Services, "token model": Google opens a small window and gives a short-lived access token
    (about one hour). No secret and no refresh token, so nothing to protect in this public code: when the token
@@ -575,5 +652,5 @@ const GDrive = {
   async download(id) { return (await gFetch(`${GAPI}/drive/v3/files/${encodeURIComponent(id)}?alt=media`, G_SCOPES.drive)).blob(); },
 };
 
-window.Cloud = { Auth, CalAuth, graph, Drive, IDB, redirectUri, Cal, GAuth, GCal, GDrive, G_SCOPES };
+window.Cloud = { Auth, CalAuth, graph, Drive, IDB, redirectUri, Cal, Todo, GAuth, GCal, GDrive, G_SCOPES };
 })();

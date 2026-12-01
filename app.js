@@ -1174,6 +1174,211 @@ async function editTask(id) {
   renderAll(true);
   if (r.action === "sub") addSub(id);
 }
+/* ---------- Microsoft To Do: two-way sync of the tasks ----------
+   prefs.todo = { on, lists: [To Do list ids], target: list for new Quaderno tasks, names: {id: name} }.
+   A synced task carries t.todo = { l: list, id: To Do task, m: its lastModifiedDateTime, s: snapshot of the task
+   as last synced }. Comparing m and the snapshot tells which side changed; if both did, the newer change wins.
+   Sub-tasks are the To Do "steps" (checklist items): each sub keeps the step id in rid.
+   A task brought from To Do gets an id made from the To Do id, so two devices syncing at once make the same task.
+   Deleting a synced task in Quaderno leaves a note in prefs.todoGone, so the next sync deletes it in To Do too. */
+const TODO = {
+  busy: false, last: 0, err: "", timer: 0, applying: false,
+  get cfg() { return P().todo || {}; },
+  get on() { return !!this.cfg.on && Cloud.Auth.configured && Cloud.Auth.signedIn && !S.readOnly; },
+  soon(ms = 4000) { if (!this.on) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.sync(), ms); },
+  snap: (t) => JSON.stringify([t.title || "", !!t.done, t.due || "", subsOf(t).map((x) => [x.title || "", !!x.done])]),
+  localId: (rid) => { let h = 2166136261; for (const ch of String(rid)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } let h2 = 5381; for (const ch of String(rid)) h2 = ((h2 * 33) ^ ch.charCodeAt(0)) >>> 0; return "ttd" + h.toString(36) + h2.toString(36); },
+  dueIn(d) {
+    if (!d || !d.dateTime) return "";
+    const z = String(d.timeZone || "UTC");
+    if (/^(utc|gmt|etc\/utc)$/i.test(z)) { const x = new Date(d.dateTime.replace(/\.\d+$/, "") + "Z"); return isNaN(x) ? "" : ymd(x); }
+    return d.dateTime.slice(0, 10);
+  },
+  dueOut: (due) => (due ? { dateTime: due + "T12:00:00", timeZone: "UTC" } : null),
+  /* The To Do task as Quaderno fields (sub ids kept when the step is already known). */
+  fromRemote(r, old) {
+    const prev = new Map(subsOf(old).filter((x) => x.rid).map((x) => [x.rid, x]));
+    const subs = (r.checklistItems || []).map((ci) => ({ id: (prev.get(ci.id) || {}).id || newId("s"), rid: ci.id, title: (ci.displayName || "").slice(0, 300), done: !!ci.isChecked }));
+    const done = r.status === "completed";
+    return { title: (r.title || "").slice(0, 300) || "Senza titolo", done, doneAt: done ? (old && old.doneAt) || Date.parse(r.completedDateTime && r.completedDateTime.dateTime ? r.completedDateTime.dateTime + "Z" : "") || Date.now() : null, due: this.dueIn(r.dueDateTime), subs };
+  },
+  /* Sends a Quaderno task to To Do (new when id is empty) with its steps; returns the To Do task as it is now.
+     If To Do stops answering half way, partial is true: the link is kept (so the task is never created twice)
+     and the next sync sends the rest. */
+  async push(t, list, id, rem) {
+    const body = { title: t.title || "Senza titolo", status: t.done ? "completed" : "notStarted", dueDateTime: this.dueOut(t.due) };
+    let cur = rem;
+    if (!id) { if (!body.dueDateTime) delete body.dueDateTime; cur = await Cloud.Todo.create(list, body); id = cur.id; rem = null; }
+    const subs = subsOf(t).map((x) => ({ ...x }));
+    try {
+      if (rem) cur = (await Cloud.Todo.update(list, id, body)) || cur;
+      const have = new Map(((rem && rem.checklistItems) || []).map((ci) => [ci.id, ci]));
+      for (const x of subs) {
+        const ci = x.rid && have.get(x.rid);
+        if (ci) { have.delete(x.rid); if ((ci.displayName || "") !== x.title || !!ci.isChecked !== !!x.done) await Cloud.Todo.updStep(list, id, x.rid, { displayName: x.title, isChecked: !!x.done }); }
+        else { delete x.rid; x.rid = (await Cloud.Todo.addStep(list, id, { displayName: x.title, isChecked: !!x.done })).id; }
+      }
+      for (const rid of have.keys()) { try { await Cloud.Todo.delStep(list, id, rid); } catch (e) { if (e.code !== "not_found") throw e; } }
+      return { r: await Cloud.Todo.task(list, id), subs, partial: false };
+    } catch (e) {
+      if (e && e.code === "reauth") throw e;
+      return { r: { ...(cur || {}), id }, subs, partial: true, error: e };
+    }
+  },
+  /* The link to store after a push: a partial push is marked dirty, so Quaderno's version is sent again next time. */
+  link(list, p, next) { return { l: list, id: p.r.id, m: p.r.lastModifiedDateTime || "", s: this.snap(next), ...(p.partial ? { dirty: true } : {}) }; },
+  put(id, data) { this.applying = true; try { Store.put(id, data); } finally { this.applying = false; } },
+  drop(id) { this.applying = true; try { Store.remove(id); } finally { this.applying = false; } },
+  async sync(manual) {
+    if (!this.on || this.busy || !S.ready) return;
+    if (!navigator.onLine) { if (manual) toast("Sei offline: To Do si sincronizza quando torni in linea."); return; }
+    this.busy = true; this.err = "";
+    let changed = 0;
+    try {
+      const cfg = this.cfg, lists = (cfg.lists || []).slice(), target = lists.includes(cfg.target) ? cfg.target : lists[0];
+      if (!lists.length) return;
+      // 1. tasks deleted in Quaderno
+      const gone = P().todoGone || [];
+      for (const g of gone) { try { await Cloud.Todo.remove(g.l, g.id); } catch (e) { if (e.code !== "not_found") throw e; } }
+      if (gone.length) setPrefs({ todoGone: [] });
+      // 2. what is in To Do now
+      const remote = new Map(), okLists = [];
+      for (const l of lists) {
+        try { for (const r of await Cloud.Todo.tasks(l)) remote.set(r.id, { l, r }); okLists.push(l); }
+        catch (e) { if (e.code !== "not_found") throw e; }   // a list deleted in To Do
+      }
+      if (okLists.length !== lists.length) setPrefs({ todo: { ...cfg, lists: okLists, target: okLists.includes(cfg.target) ? cfg.target : okLists[0] } });
+      // 3. tasks already linked
+      const seen = new Set();
+      for (const t0 of tasks().filter((x) => x.todo && x.todo.id)) {
+        const t = S.items.get(t0.id) ? { ...S.items.get(t0.id), id: t0.id } : t0;
+        if (!okLists.includes(t.todo.l)) { this.drop(t.id); changed++; continue; }
+        seen.add(t.todo.id);
+        const rem = remote.get(t.todo.id), localChanged = !!t.todo.dirty || this.snap(t) !== t.todo.s;
+        if (!rem) {
+          if (!localChanged) { this.drop(t.id); changed++; continue; }
+          const p = await this.push(t, t.todo.l, "", null);
+          const next = { ...t, subs: p.subs }; delete next.id;
+          next.todo = this.link(t.todo.l, p, next);
+          this.put(t.id, next); changed++;
+          if (p.partial) throw p.error;
+          continue;
+        }
+        const remoteChanged = rem.r.lastModifiedDateTime !== t.todo.m;
+        if (remoteChanged && !t.todo.dirty && (!localChanged || Date.parse(rem.r.lastModifiedDateTime) >= (t.updatedAt || 0))) {
+          const f = this.fromRemote(rem.r, t), next = { ...t, ...f, updatedAt: Date.now() };
+          next.todo = { l: rem.l, id: rem.r.id, m: rem.r.lastModifiedDateTime, s: this.snap(next) };
+          delete next.id; this.put(t.id, next); changed++;
+        } else if (localChanged) {
+          const p = await this.push(t, rem.l, rem.r.id, rem.r);
+          const next = { ...t, subs: p.subs }; delete next.id;
+          next.todo = this.link(rem.l, p, next);
+          this.put(t.id, next); changed++;
+          if (p.partial) throw p.error;
+        }
+      }
+      // 4. new in To Do
+      for (const [rid, { l, r }] of remote) {
+        if (seen.has(rid)) continue;
+        const id = this.localId(rid), old = S.items.get(id);
+        const f = this.fromRemote(r, old), now = Date.now();
+        const next = { kind: "task", noteId: "", createdAt: Date.parse(r.createdDateTime || "") || now, ...(old || {}), ...f, updatedAt: now };
+        next.todo = { l, id: rid, m: r.lastModifiedDateTime, s: this.snap(next) };
+        this.put(id, next); changed++;
+      }
+      // 5. new in Quaderno (open tasks only)
+      if (target) for (const t0 of tasks().filter((x) => !x.todo && !x.done)) {
+        const t = { ...S.items.get(t0.id), id: t0.id };
+        const p = await this.push(t, target, "", null);
+        const next = { ...t, subs: p.subs }; delete next.id;
+        next.todo = this.link(target, p, next);
+        this.put(t0.id, next); changed++;
+        if (p.partial) throw p.error;
+      }
+      this.last = Date.now();
+      if (manual) toast("To Do sincronizzato" + (changed ? `: ${changed === 1 ? "1 attività aggiornata" : changed + " attività aggiornate"}` : ": già tutto uguale"));
+    } catch (e) {
+      this.err = (e && e.code) || "todo_error";
+      if (manual || this.err === "todo_consent") toast(todoErr(e));
+    } finally {
+      this.busy = false;
+      if (changed || manual) renderAll(true); else if (S.filter.type === "tasks") renderPage();
+    }
+  },
+};
+function todoErr(e) {
+  const c = e && e.code;
+  if (c === "offline") return "Sei offline: To Do si sincronizza quando torni in linea.";
+  if (c === "todo_consent") return "Microsoft To Do non ha ancora il permesso: menu del tuo nome › Microsoft To Do… per concederlo.";
+  if (c === "reauth") return "Serve di nuovo l'accesso a Microsoft: tocca lo stato del salvataggio in basso a sinistra.";
+  return "To Do non risponde adesso" + (e && e.status ? " (errore " + e.status + ")" : "") + ": riprovo più tardi.";
+}
+async function todoConnect() {
+  if (!Cloud.Auth.configured || !Cloud.Auth.signedIn) { toast("Per sincronizzare con Microsoft To Do serve l'accesso con l'account Microsoft: collega prima OneDrive."); return; }
+  let lists;
+  try { toast("Leggo le liste di To Do…"); lists = await Cloud.Todo.lists(); $("#toast").hidden = true; }
+  catch (e) {
+    if (e && e.code === "todo_consent") {
+      const ok = await ask({ title: "Permesso per Microsoft To Do", text: "Microsoft ti chiederà il permesso di leggere e modificare le tue attività di To Do. Si apre la pagina di accesso Microsoft; finito, torni qui e scegli le liste.", ok: "Continua" });
+      if (!ok) return;
+      flushEditor(); lsSet("quaderno.todoPending", "1");
+      Cloud.Auth.signIn({ hint: (Cloud.Auth.account || {}).username || "", extra: "Tasks.ReadWrite" });
+      return;
+    }
+    toast(todoErr(e)); return;
+  }
+  const usable = lists.filter((l) => l.kind !== "flaggedEmails");
+  if (!usable.length) { toast("Non trovo liste in Microsoft To Do."); return; }
+  const cfg = TODO.cfg, main = usable.find((l) => l.kind === "defaultList") || usable[0];
+  const cur = new Set(cfg.on && cfg.lists ? cfg.lists : [main.id]);
+  const fields = usable.map((l, i) => ({ name: "l" + i, label: l.name + (l.kind === "defaultList" ? " (lista principale)" : "") + (l.shared ? " · condivisa" : ""), type: "checkbox", value: cur.has(l.id) }));
+  fields.push({ name: "target", label: "Le attività nuove di Quaderno vanno nella lista", type: "select", value: cfg.target && usable.some((l) => l.id === cfg.target) ? cfg.target : main.id, options: usable.map((l) => ({ value: l.id, label: l.name })) });
+  const r = await dialog({ title: "Microsoft To Do", text: "Scegli le liste di To Do da sincronizzare con le Attività di Quaderno. Funziona nei due sensi: titolo, scadenza, fatta o da fare e sottoattività (in To Do si chiamano «passaggi»). Le attività aperte di Quaderno vanno nella lista scelta qui sotto.", fields, ok: TODO.on ? "Salva" : "Sincronizza" });
+  if (!r) return;
+  const sel = usable.filter((l, i) => r.values["l" + i]).map((l) => l.id);
+  let target = r.values.target;
+  if (!sel.length) { toast("Scegli almeno una lista."); return; }
+  if (!sel.includes(target)) sel.push(target);
+  setPrefs({ todo: { on: true, lists: sel, target, names: Object.fromEntries(usable.map((l) => [l.id, l.name])) } });
+  toast("Sincronizzo con Microsoft To Do…");
+  TODO.sync(true);
+}
+async function todoDisconnect() {
+  const ok = await ask({ title: "Scollegare Microsoft To Do?", text: "Le attività restano sia in Quaderno sia in To Do, ma da ora in poi non si aggiornano più tra loro.", ok: "Scollega" });
+  if (!ok) return;
+  TODO.applying = true;
+  try { tasks().filter((t) => t.todo).forEach((t) => { const x = { ...S.items.get(t.id) }; delete x.todo; Store.put(t.id, x); }); }
+  finally { TODO.applying = false; }
+  setPrefs({ todo: { ...TODO.cfg, on: false }, todoGone: [] });
+  renderAll(true); toast("To Do scollegato");
+}
+function todoMenu(anchor) {
+  if (!TODO.on) { todoConnect(); return; }
+  const st = TODO.busy ? "sincronizzo…" : TODO.err ? "ultimo tentativo non riuscito" : TODO.last ? "aggiornato " + relDate(TODO.last) : "collegato";
+  const names = TODO.cfg.names || {};
+  openMenu(anchor, [
+    { head: "Microsoft To Do: " + st },
+    { head: "Liste: " + (TODO.cfg.lists || []).map((l) => names[l] || "lista").join(", ") },
+    { label: "Sincronizza ora", icon: "i-refresh", action: () => TODO.sync(true) },
+    { label: "Scegli le liste…", icon: "i-task", action: todoConnect },
+    "-",
+    { label: "Scollega To Do", icon: "i-trash", danger: true, action: todoDisconnect },
+  ]);
+}
+/* Every change to a task wakes the sync; deleting a synced task remembers to delete it in To Do as well. */
+{
+  const put0 = Store.put.bind(Store), rm0 = Store.remove.bind(Store);
+  Store.put = (id, data) => { put0(id, data); if (!TODO.applying && data && data.kind === "task") TODO.soon(); };
+  Store.remove = (id) => {
+    const t = S.items.get(id);
+    rm0(id);
+    if (!TODO.applying && t && t.kind === "task" && t.todo && t.todo.id && TODO.on) { setPrefs({ todoGone: [...(P().todoGone || []), { l: t.todo.l, id: t.todo.id }].slice(-500) }); TODO.soon(); }
+  };
+}
+setInterval(() => TODO.sync(), 5 * 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) TODO.soon(1500); });
+addEventListener("online", () => TODO.soon(1500));
+
 function addEvent({ title, date, time = "", noteId = "" }) {
   if (S.readOnly || !title || !date) return;
   const now = Date.now();
@@ -1492,6 +1697,7 @@ function acctMenu(anchor) {
     cloud && { label: "Apri la cartella in OneDrive", icon: "i-book", action: openDriveFolder },
     Cloud.Auth.configured && { label: "Calendario Outlook…", icon: "i-cal", k: calLinked() ? "collegato" : "scollegato", action: calendarAccount },
     { label: "Google: Calendar e Drive…", icon: "i-cal", k: GG.on ? "collegato" : Cloud.GAuth.configured ? "scollegato" : "da configurare", action: googleAccount },
+    Cloud.Auth.configured && { label: "Microsoft To Do…", icon: "i-task", k: TODO.on ? (TODO.err ? "errore" : "collegato") : "scollegato", action: () => todoMenu(anchor) },
     !cloud && { label: "Collega OneDrive…", icon: "i-cloud", action: connectOneDrive },
     "-",
     { label: "Personalizza", icon: "i-gear", k: "menu · colori · suoni ›", disabled: S.readOnly, action: () => personalizeMenu(anchor) },
@@ -1799,6 +2005,8 @@ function pageTasks() {
   const open = list.filter((x) => !x.done).sort(byDue), done = list.filter((x) => x.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
   const groups = [["In ritardo", open.filter((x) => x.due && x.due < t0)], ["Oggi", open.filter((x) => x.due === t0)], ["Prossime", open.filter((x) => x.due && x.due > t0)], ["Senza scadenza", open.filter((x) => !x.due)]];
   let h = pgHead("Attività", "", open.length === 1 ? "1 da fare" : open.length + " da fare");
+  if (TODO.on) h += `<p class="pg-note">${ic("i-task", "ic sm")} Sincronizzate con <b>Microsoft To Do</b> (${esc((TODO.cfg.lists || []).map((l) => (TODO.cfg.names || {})[l] || "lista").join(", "))}) · ${TODO.busy ? "sincronizzo…" : TODO.err ? "l'ultimo tentativo non è riuscito" : TODO.last ? "aggiornate " + esc(relDate(TODO.last)) : "in attesa"} <button class="link-btn" type="button" data-pg="todo-sync">Sincronizza ora</button></p>`;
+  else if (Cloud.Auth.configured && Cloud.Auth.signedIn && !ro) h += `<p class="pg-note">Usi Microsoft To Do? <button class="link-btn" type="button" data-pg="todo-connect">Sincronizza le attività con To Do…</button></p>`;
   if (!ro) h += `<form class="add-row" data-form="task"><input class="field" name="t" type="text" placeholder="Nuova attività…" autocomplete="off" aria-label="Titolo della nuova attività"><input class="field" name="d" type="date" aria-label="Scadenza"><select class="field" name="n" aria-label="Nota collegata">${noteOptions().map((o) => `<option value="${esc(o.value)}">${o.value ? esc(o.label) : "Nessuna nota"}</option>`).join("")}</select><button class="btn primary" type="submit">Aggiungi</button></form>`;
   h += `<section class="w">`;
   groups.forEach(([lbl, arr]) => { if (arr.length) h += `<div class="grp-h">${esc(lbl)} <span class="n">${arr.length}</span></div><div class="rows">${arr.map((x) => taskRow(x, true)).join("")}</div>`; });
@@ -4917,6 +5125,8 @@ pagePane.addEventListener("click", (e) => {
     if (d.pg === "g-connect") return gConnect();
     if (d.pg === "g-cals") return gPickCalendars();
     if (d.pg === "g-account") return googleAccount();
+    if (d.pg === "todo-sync") { TODO.sync(true); renderPage(); return; }
+    if (d.pg === "todo-connect") { todoConnect(); return; }
     if (d.pg === "g-refresh") { if (!Cloud.GAuth.valid(Cloud.G_SCOPES.cal)) return gConnect(); GG.tried = 0; GG.ensure(todayStr(), addDays(todayStr(), 14), true); toast("Aggiorno Google Calendar…"); return; }
     if (d.pg === "ol-refresh") { OL.state = OL.state === "ok" ? "ok" : ""; OL.ensure(todayStr(), addDays(todayStr(), 14), true); toast("Aggiorno il calendario di Outlook…"); return; }
     if (d.pg === "ol-on") { setPrefs({ outlook: true }); renderPage(true); return; }
@@ -5252,5 +5462,9 @@ if ("serviceWorker" in navigator && /^(https:|http:\/\/localhost)/.test(location
   navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.openNote && S.ready) goNote(e.data.openNote); });
 }
 const startNote = new URLSearchParams(location.search).get("nota");
-Store.init().then(() => { if (startNote && S.items.get(startNote)) goNote(startNote); });
+Store.init().then(() => {
+  if (startNote && S.items.get(startNote)) goNote(startNote);
+  if (lsGet("quaderno.todoPending")) { lsSet("quaderno.todoPending", ""); setTimeout(todoConnect, 800); }
+  else TODO.soon(3000);
+});
 })();
