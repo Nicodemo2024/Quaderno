@@ -3374,7 +3374,16 @@ async function openSketch({ target = "new", img = null } = {}) {
     page.style.width = cssW + "px"; page.style.height = cssH + "px";
     for (const c of [bgC, inkC, liveC]) { c.width = Math.round(cssW * r); c.height = Math.round(cssH * r); }
     if (txt) { txt.style.left = txt.dataset.x * px + "px"; txt.style.top = txt.dataset.y * px + "px"; txt.style.fontSize = txt.dataset.s * px + "px"; }
-    drawBg(); drawInk(); drawLive();
+    drawBg(); drawInk(); drawLive(); setCursor();
+  };
+  /* The pointer on the sheet is a dot as wide as the stroke, in its colour (an empty circle for the eraser). */
+  const setCursor = () => {
+    if (st.tool === "text") { liveC.style.cursor = "text"; return; }
+    const er = st.tool === "eraser", sty = SK_STYLE[st.tool];
+    const d = Math.max(4, Math.min(28, st.size * px * (er ? 5.5 : sty ? sty.w : 1))), z = Math.ceil(d) + 4, c = z / 2;
+    const fill = er ? "rgba(255,255,255,.75)" : st.tool === "hl" ? st.hl : st.ink;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${z}" height="${z}"><circle cx="${c}" cy="${c}" r="${d / 2}" fill="${fill}"${st.tool === "hl" ? ' fill-opacity=".6"' : ""} stroke="${er ? "#555" : "#fff"}" stroke-width="1"/></svg>`;
+    liveC.style.cursor = `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${Math.round(c)} ${Math.round(c)}, default`;
   };
   const grow = (n) => { if (st.H >= SK_MAXH) { toast(_t("Il foglio è già alla misura massima.")); return false; } st.H = Math.min(SK_MAXH, st.H + n); layout(); return true; };
   const renderColors = () => {
@@ -3394,7 +3403,7 @@ async function openSketch({ target = "new", img = null } = {}) {
     $('[data-k="undo"]', box).disabled = !st.undo.length;
     $('[data-k="redo"]', box).disabled = !st.redo.length;
     $('[data-k="clear"]', box).disabled = !st.items.length;
-    liveC.style.cursor = st.tool === "text" ? "text" : "crosshair";
+    setCursor();
     lsSet("quaderno.sketch", JSON.stringify({ tool: st.tool, ink: st.ink, hl: st.hl, size: st.size, bg: st.bg, finger: st.finger, fingerSet: st.fingerSet }));
   };
   const commit = (it) => { st.undo.push(st.items); if (st.undo.length > 300) st.undo.shift(); st.items = [...st.items, it]; st.redo = []; st.dirty = true; sync(); };

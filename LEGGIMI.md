@@ -234,6 +234,7 @@ E al contrario, il **calendario di Outlook** c'è solo qui: la versione su Claud
   - tipo di foglio: bianco, a righe, a quadretti o a puntini;
   - **Annulla** e **Ripeti**, con Ctrl+Z e Ctrl+Y;
   - **Allunga il foglio** e **Cancella tutto**.
+- Il puntatore sul foglio è un **punto** largo come il tratto e dello stesso colore; per la gomma è un cerchio vuoto.
 - **Solo pennino**: il pennino scrive e il dito scorre il foglio, così il palmo appoggiato non lascia segni.
   - Si attiva da solo la prima volta che usi il pennino.
   - Se lo spegni, disegna anche il dito; per scorrere il foglio usa due dita.

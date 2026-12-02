@@ -602,7 +602,7 @@ kbd { font-family: var(--f-mono); font-size: 11.5px; background: var(--chip); bo
 @media (min-width: 701px) { .sk-scroll { padding: 24px; } }
 .sk-page { position: relative; flex: none; box-shadow: 0 2px 12px rgba(20, 28, 45, .14); border-radius: 4px; background: #fff; }
 .sk-page canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 4px; }
-.sk-live { touch-action: none; cursor: crosshair; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.sk-live { touch-action: none; cursor: default; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .sk-txt { position: absolute; z-index: 2; margin: 0; padding: 0; border: 0; outline: 1.5px dashed var(--accent); outline-offset: 3px; background: rgba(255, 255, 255, .6); resize: none; overflow: hidden; white-space: pre; line-height: 1.25; min-width: 60px; }
 @media (max-width: 680px) {
   .sk-top { padding: 6px 8px; }
