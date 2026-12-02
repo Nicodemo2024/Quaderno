@@ -80,7 +80,7 @@ function parsed(id, html) {
   parseCache.set(id, out);
   return out;
 }
-const emptySnip = (p) => p.atts.some((a) => a.kind === "img" && /^Schizzo/.test(a.name)) ? _t("Nota a mano") : p.atts.some((a) => a.kind === "img") ? _t("Immagine") : _t("Nessun contenuto");
+const emptySnip = (p) => p.atts.some((a) => a.kind === "img" && /^(Schizzo|Sketch)/.test(a.name)) ? _t("Nota a mano") : p.atts.some((a) => a.kind === "img") ? _t("Immagine") : _t("Nessun contenuto");
 
 let toastTimer;
 function toast(msg) {
@@ -1164,6 +1164,28 @@ async function newTaskDialog(noteId = "", due = "") {
   addTask({ title, due: r.values.due, noteId: r.values.noteId });
   toast(_t("Attività aggiunta"));
 }
+/* Links tasks that already exist to a note. A task has one linked note: one linked elsewhere moves here. */
+async function importTasks(noteId) {
+  const n = S.items.get(noteId);
+  if (!n || S.readOnly || n.trashed) return;
+  const list = tasks().filter((t) => !t.done && t.noteId !== noteId).sort(byDue).slice(0, 200);
+  if (!list.length) { toast(_t("Non ci sono attività da fare da importare.")); return; }
+  const r = await dialog({
+    title: _t("Importa attività esistente"),
+    text: _t("Scegli le attività da collegare a questa nota. Un'attività già collegata a un'altra nota passa a questa."),
+    fields: list.map((t, i) => {
+      const o = t.noteId && S.items.get(t.noteId);
+      return { name: "t" + i, type: "checkbox", value: false, label: (t.title || _t("Senza titolo")) + (t.due ? " · " + dueLabel(t.due) : "") + (o && o.kind === "note" ? " · " + _t("ora in") + " “" + (o.title || _t("Senza titolo")) + "”" : "") };
+    }),
+    ok: _t("Importa"),
+  });
+  if (!r) return;
+  const sel = list.filter((t, i) => r.values["t" + i] && S.items.get(t.id));
+  if (!sel.length) { toast(_t("Nessuna attività scelta.")); return; }
+  sel.forEach((t) => Store.put(t.id, { ...S.items.get(t.id), noteId, updatedAt: Date.now() }));
+  renderAll(true);
+  toast(sel.length === 1 ? _t("1 attività importata nella nota") : sel.length + _t(" attività importate nella nota"));
+}
 async function editTask(id) {
   const t = S.items.get(id);
   if (!t) return;
@@ -1846,6 +1868,7 @@ function noteMenu(anchor) {
     { label: n.reminder && !n.reminderDone ? _t("Modifica promemoria…") : _t("Imposta promemoria…"), icon: "i-bell", disabled: locked, action: () => setReminder(ed.id) },
     Store.sample && { label: _t("Assistente…"), icon: "i-spark", disabled: locked, action: () => aiMenu($("#btnNoteMore")) },
     { label: _t("Aggiungi attività collegata…"), icon: "i-task", disabled: locked, action: () => newTaskDialog(ed.id) },
+    { label: _t("Importa attività esistente…"), icon: "i-import", disabled: locked, action: () => importTasks(ed.id) },
     { label: _t("Aggiungi evento collegato…"), icon: "i-cal", disabled: locked, action: () => newEvent(todayStr(), ed.id) },
     { label: _t("Allega file…"), icon: "i-clip", disabled: locked || !Store.assets, action: () => $("#fileInput").click() },
     "-",
@@ -3045,7 +3068,7 @@ async function recordVoice(target) {
 const SK_W = 1000, SK_KEY = "quaderno-sketch", SK_MAXH = 6000, SK_FONT = '"Segoe UI", system-ui, -apple-system, Roboto, sans-serif';
 const SK_INK = [["#1a1f29", _t("Nero")], ["#1f4fd1", _t("Blu")], ["#d43a3a", _t("Rosso")], ["#2f8a4f", _t("Verde")], ["#e07b1a", _t("Arancione")], ["#7b4bd1", _t("Viola")], ["#8a5a2b", _t("Marrone")], ["#8b93a3", _t("Grigio")]];
 const SK_HL = [["#ffd84a", _t("Giallo")], ["#8ee36e", _t("Verde")], ["#ff9ccb", _t("Rosa")], ["#7fd4ff", _t("Azzurro")], ["#ffb066", _t("Arancione")], ["#c9a8ff", _t("Lilla")]];
-const SK_SIZES = [[2, _t("sottile")], [4, _t("medio")], [7, _t("spesso")], [12, _t("molto spesso")]];
+const SK_SIZES = [[1, _t("molto sottile")], [2, _t("sottile")], [4, _t("medio")], [7, _t("spesso")], [12, _t("molto spesso")]];
 const SK_TOOLS = [["pen", _t("Penna a sfera: tratto regolare, sente la pressione del pennino"), "i-pen"], ["fountain", _t("Stilografica: il tratto si assottiglia e si allarga come l'inchiostro"), "i-fountain"],
   ["calli", _t("Penna calligrafica: punta a scalpello, tratto pieno o sottile secondo la direzione"), "i-calli"], ["pencil", _t("Matita: tratto di grafite, granuloso"), "i-pencil"],
   ["marker", _t("Pennarello"), "i-marker"], ["hl", _t("Evidenziatore"), "i-hl"], ["eraser", _t("Gomma"), "i-eraser"], "|",
@@ -3054,7 +3077,7 @@ const SK_PAPERS = [["plain", _t("Foglio bianco")], ["lines", _t("A righe")], ["g
 const SK_FREE = new Set(["pen", "fountain", "calli", "pencil", "marker", "hl", "eraser"]);
 const SK_HEX = /^#[0-9a-f]{6}$/i;
 const skNum = (v) => typeof v === "number" && isFinite(v);
-const skTextSize = (s) => [24, 32, 44, 60][Math.max(0, SK_SIZES.findIndex((x) => x[0] === s))];
+const skTextSize = (s) => [18, 24, 32, 44, 60][Math.max(0, SK_SIZES.findIndex((x) => x[0] === s))];
 const skPrefs = () => { try { return JSON.parse(localStorage.getItem("quaderno.sketch") || "{}") || {}; } catch (e) { return {}; } };
 /* JSON with every non-ASCII character escaped, so it fits a PNG tEXt chunk (Latin-1). */
 const skJson = (d) => JSON.stringify(d).replace(/[\u007f-￿]/g, (ch) => "\\u" + ch.charCodeAt(0).toString(16).padStart(4, "0"));
@@ -3488,14 +3511,14 @@ async function openSketch({ target = "new", img = null } = {}) {
     let path;
     try {
       const blob = await skExport(st);
-      path = (await Store.assets.upload(new File([blob], `${_t("Schizzo")} ${ymd(now)} ${hm(now).replace(":", ".")}.png`, { type: "image/png" }))).path;
+      path = (await Store.assets.upload(new File([blob], `Schizzo ${ymd(now)} ${hm(now).replace(":", ".")}.png`, { type: "image/png" }))).path;
     } catch (er) {
       st.busy = false; btn.disabled = false; btn.textContent = _t("Riprova");
       toast(er && er.code === "quota_exceeded" ? _t("Spazio esaurito: non riesco a salvare il foglio.") : _t("Non riesco a salvare il foglio: riprova."));
       return;
     }
     destroy();
-    const snip = `<img data-od="${esc(path)}" alt="${_t("Schizzo")}">`;
+    const snip = `<img data-od="${esc(path)}" alt="Schizzo">`;
     if (target === "new") { newNote({ title: _t("Nota a mano del ") + fFull.format(now) + ", " + hm(now), html: `<p>${snip}</p><p><br></p>` }); toast(_t("Nota a mano creata")); return; }
     if (ed.id !== noteId) goNote(noteId);
     if (ed.id !== noteId) { toast(_t("Ho salvato il disegno, ma non riesco a riaprire la nota.")); return; }
@@ -4312,7 +4335,7 @@ async function exportAll() {
 const BACKUP_KINDS = new Set(["note", "notebook", "task", "event", "space", "prefs"]);
 function backupMsg(head, ok, missing) {
   let msg = head + (ok ? ` ${_t("con")} ${ok === 1 ? _t("1 tra immagini e allegati") : ok + _t(" tra immagini e allegati")}` : "");
-  if (missing) msg += ` · ${missing === 1 ? _t("1 file non trovato") : missing + _t(" file non trovati")}: forse non ${missing === 1 ? "è" : "sono"} ancora arrivat${missing === 1 ? _t("o") : "i"} da un altro dispositivo`;
+  if (missing) msg += " · " + (missing === 1 ? _t("1 file non trovato: forse non è ancora arrivato da un altro dispositivo") : missing + _t(" file non trovati: forse non sono ancora arrivati da un altro dispositivo"));
   return msg;
 }
 async function exportBackup() {
@@ -4468,7 +4491,7 @@ async function importBackup(file) {
     ? Object.entries(obj.items).filter(([id, d]) => d && typeof d === "object" && BACKUP_KINDS.has(d.kind) && /^[\w.~:@+-]{1,200}$/.test(id) && (d.kind !== "prefs" || id === "prefs") && (d.kind === "prefs" || id !== "prefs")) : [];
   if (!items.length) { toast(_t("Il backup non contiene note.")); return; }
   const nn = items.filter(([, d]) => d.kind === "note").length;
-  const ok = await ask({ title: _t("Ripristinare il backup?"), text: `${_t("Il file contiene")} ${nn === 1 ? _t("1 nota") : nn + " note"} ${_t("e")} ${items.length - nn} ${_t("altri elementi (taccuini, attività, eventi, impostazioni). Gli elementi con lo stesso identificativo verranno sostituiti dalla copia del backup; tutti gli altri restano come sono.")}`, ok: _t("Ripristina") });
+  const ok = await ask({ title: _t("Ripristinare il backup?"), text: `${_t("Il file contiene")} ${nn === 1 ? _t("1 nota") : nn + _t(" note")} ${_t("e")} ${items.length - nn} ${_t("altri elementi (taccuini, attività, eventi, impostazioni). Gli elementi con lo stesso identificativo verranno sostituiti dalla copia del backup; tutti gli altri restano come sono.")}`, ok: _t("Ripristina") });
   if (!ok) return;
   flushEditor();
   let done = 0;
@@ -4518,7 +4541,7 @@ async function adoptAssets(html, files, adopted, fstats) {
         fstats.ok++;
       } catch (e) { rep = ""; }
     }
-    if (!rep) { rep = `<i>[${isImg ? _t("Immagine") : _t("Allegato")} “${esc(name)}” non ${isImg ? _t("inclusa") : _t("incluso")} nel backup]</i>`; fstats.missing++; }
+    if (!rep) { rep = `<i>[${isImg ? _t("Immagine") : _t("Allegato")} “${esc(name)}” ${isImg ? _t("non inclusa nel backup") : _t("non incluso nel backup")}]</i>`; fstats.missing++; }
     const r = document.createElement("template"); r.innerHTML = rep;
     el.replaceWith(r.content);
   }
@@ -4634,9 +4657,9 @@ async function blobToB64(blob) {
 }
 const fStamp = new Intl.DateTimeFormat(L10N.locale, { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
 function odFolder(n) {
-  if (n.trashed) return _t("Cestino");
-  if (n.isTemplate) return _t("Modelli");
-  return safeName(nbName(n.notebookId), _t("Senza taccuino"));
+  if (n.trashed) return "Cestino";      // OneDrive folder names: never translated
+  if (n.isTemplate) return "Modelli";
+  return safeName(nbName(n.notebookId), "Senza taccuino");
 }
 function noteDoc(n, body) {
   const nb = n.trashed ? _t("Cestino") : containerName(n);
@@ -4710,7 +4733,7 @@ const OD = {
         if (old) { await Cloud.Drive.remove("Leggibili/" + old); delete map[id]; Store.put("readmap", { kind: "readmap", paths: map }); }
       } else {
         const folder = odFolder(n);
-        const rel = folder + "/" + safeName(n.title, _t("Senza titolo")) + " [" + id + "].html";
+        const rel = folder + "/" + safeName(n.title, "Senza titolo") + " [" + id + "].html";
         const up = "../".repeat(rel.split("/").length);
         const body = await noteBody(n.html, async (el) => (el.dataset.od ? up + el.dataset.od.split("/").map(encodeURIComponent).join("/") : null));
         await Cloud.Drive.put("Leggibili/" + rel, noteDoc(n, body), { contentType: "text/html" });
@@ -5401,7 +5424,7 @@ edBody.addEventListener("click", (e) => {
   if (sec) { e.preventDefault(); secretMenu(sec); return; }
   const vc = e.target.closest("a.att.voice");
   if (vc) { e.preventDefault(); playVoice(vc); return; }
-  const skImg = e.target.closest('img[data-od][alt^="Schizzo"]');
+  const skImg = e.target.closest('img[data-od]:is([alt^="Schizzo"],[alt^="Sketch"])');
   if (skImg && edBody.isContentEditable) { e.preventDefault(); openSketch({ target: "note", img: skImg }); return; }
   const nl = e.target.closest("a[data-note]");
   if (nl) { e.preventDefault(); flushEditor(); goNote(nl.dataset.note); return; }
@@ -5411,7 +5434,7 @@ edBody.addEventListener("click", (e) => {
   if (a && (e.ctrlKey || e.metaKey || !edBody.isContentEditable)) { e.preventDefault(); openUrl(a.href); }
 });
 edBody.addEventListener("mouseover", (e) => {
-  if (e.target.matches('img[data-od][alt^="Schizzo"]') && !e.target.title) { e.target.title = edBody.isContentEditable ? _t("Fai clic per modificare la nota a mano") : _t("Nota a mano"); return; }
+  if (e.target.matches('img[data-od]:is([alt^="Schizzo"],[alt^="Sketch"])') && !e.target.title) { e.target.title = edBody.isContentEditable ? _t("Fai clic per modificare la nota a mano") : _t("Nota a mano"); return; }
   const a = e.target.closest("a[href]");
   if (a && !a.title && a.dataset.note) { const t = S.items.get(a.dataset.note); a.title = t ? _t("Apri la nota “") + (t.title || _t("Senza titolo")) + "”" : _t("Questa nota non esiste più"); return; }
   if (a && !a.title) a.title = a.classList.contains("att") ? _t("Apri “") + (a.dataset.name || "file") + "”" + (a.dataset.size ? " (" + fmtSize(+a.dataset.size) + ")" : "") : a.href + _t(" — Ctrl+clic per aprire");

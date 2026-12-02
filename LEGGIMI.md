@@ -229,7 +229,7 @@ E al contrario, il **calendario di Outlook** c'è solo qui: la versione su Claud
   - gomma: con l'S Pen funziona anche il tasto gomma, se il pennino lo ha;
   - linea, freccia, rettangolo e cerchio;
   - testo scritto a tastiera;
-  - quattro spessori del tratto;
+  - cinque spessori del tratto, dal molto sottile al molto spesso;
   - colori, più un colore libero;
   - tipo di foglio: bianco, a righe, a quadretti o a puntini;
   - **Annulla** e **Ripeti**, con Ctrl+Z e Ctrl+Y;
@@ -319,6 +319,12 @@ Le **Attività** di Quaderno si possono sincronizzare con **Microsoft To Do**, n
   - In To Do non viene cancellato niente.
   - In Quaderno scegli: **Togli e tieni le attività** (restano, ma non si aggiornano più) oppure **Togli e cancella da Quaderno quelle di To Do** (spariscono da Quaderno le attività arrivate da To Do; quelle nate in Quaderno restano).
 - Se la sincronizzazione è attiva ma su un dispositivo To Do non è collegato, quel dispositivo lo dice e propone **Collega qui** o **Togli la sincronizzazione**.
+
+## Attività collegate a una nota
+
+- Nel menu **⋯** della nota: **Aggiungi attività collegata…** ne crea una nuova; **Importa attività esistente…** collega alla nota una o più attività che hai già.
+- Si vedono solo le attività da fare. Un'attività ha una sola nota collegata: se ne aveva un'altra, passa a questa.
+- Le attività collegate compaiono sotto il titolo della nota e restano anche nella pagina Attività.
 
 ## Sottoattività
 
