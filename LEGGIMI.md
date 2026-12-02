@@ -228,6 +228,7 @@ E al contrario, il **calendario di Outlook** c'è solo qui: la versione su Claud
   - pennarello ed evidenziatore;
   - gomma: con l'S Pen funziona anche il tasto gomma, se il pennino lo ha;
   - linea, freccia, rettangolo e cerchio;
+  - **riempimento** (il secchiello): scegli il colore e tocca dentro una forma chiusa. Il colore resta sotto le linee. Le piccole aperture delle forme disegnate a mano vengono chiuse da sole; se l'apertura è grande, Quaderno avvisa. Toccando di nuovo si cambia colore; la gomma cancella anche il riempimento;
   - testo scritto a tastiera;
   - cinque spessori del tratto, dal molto sottile al molto spesso;
   - colori, più un colore libero;

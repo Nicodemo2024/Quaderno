@@ -3072,7 +3072,9 @@ const SK_SIZES = [[1, _t("molto sottile")], [2, _t("sottile")], [4, _t("medio")]
 const SK_TOOLS = [["pen", _t("Penna a sfera: tratto regolare, sente la pressione del pennino"), "i-pen"], ["fountain", _t("Stilografica: il tratto si assottiglia e si allarga come l'inchiostro"), "i-fountain"],
   ["calli", _t("Penna calligrafica: punta a scalpello, tratto pieno o sottile secondo la direzione"), "i-calli"], ["pencil", _t("Matita: tratto di grafite, granuloso"), "i-pencil"],
   ["marker", _t("Pennarello"), "i-marker"], ["hl", _t("Evidenziatore"), "i-hl"], ["eraser", _t("Gomma"), "i-eraser"], "|",
-  ["line", _t("Linea"), "i-line"], ["arrow", _t("Freccia"), "i-arrow"], ["rect", _t("Rettangolo"), "i-rect"], ["ellipse", _t("Cerchio o ovale"), "i-ellipse"], ["text", _t("Testo scritto a tastiera"), "i-text"]];
+  ["line", _t("Linea"), "i-line"], ["arrow", _t("Freccia"), "i-arrow"], ["rect", _t("Rettangolo"), "i-rect"], ["ellipse", _t("Cerchio o ovale"), "i-ellipse"], ["fill", _t("Riempimento: tocca dentro una forma chiusa per colorarla"), "i-fill"], ["text", _t("Testo scritto a tastiera"), "i-text"]];
+/* Colours of the fill tool: the soft highlighter colours first, then two strong ones. */
+const SK_FILL = [...SK_HL, ["#d43a3a", _t("Rosso")], ["#1f4fd1", _t("Blu")]];
 const SK_PAPERS = [["plain", _t("Foglio bianco")], ["lines", _t("A righe")], ["grid", _t("A quadretti")], ["dots", _t("A puntini")]];
 const SK_FREE = new Set(["pen", "fountain", "calli", "pencil", "marker", "hl", "eraser"]);
 const SK_HEX = /^#[0-9a-f]{6}$/i;
@@ -3120,9 +3122,13 @@ async function skRead(blob) {
   return null;
 }
 function skClean(it) {
-  if (!it || !/^(pen|fountain|calli|pencil|marker|hl|eraser|line|arrow|rect|ellipse|text)$/.test(it.t) || !skNum(it.s)) return null;
+  if (!it || !/^(pen|fountain|calli|pencil|marker|hl|eraser|line|arrow|rect|ellipse|fill|text)$/.test(it.t) || !skNum(it.s)) return null;
   const c = SK_HEX.test(it.c) ? it.c : SK_INK[0][0];
   if (SK_FREE.has(it.t)) return Array.isArray(it.p) && it.p.length >= 3 && it.p.length % 3 === 0 && it.p.every(skNum) ? { t: it.t, c, s: it.s, p: it.p } : null;
+  if (it.t === "fill") {
+    const q = Array.isArray(it.q) ? it.q.filter((l) => Array.isArray(l) && l.length >= 6 && l.length % 2 === 0 && l.every(skNum)) : [];
+    return q.length ? { t: "fill", c, s: it.s, q } : null;
+  }
   if (it.t === "text") return skNum(it.x) && skNum(it.y) && typeof it.txt === "string" ? { t: "text", c, s: it.s, x: it.x, y: it.y, txt: it.txt.slice(0, 5000) } : null;
   return Array.isArray(it.a) && it.a.length === 4 && it.a.every(skNum) ? { t: it.t, c, s: it.s, a: it.a } : null;
 }
@@ -3274,17 +3280,160 @@ function skItem(c, it, k) {
   const t = it.t;
   if (t === "eraser") { c.globalCompositeOperation = "destination-out"; c.strokeStyle = c.fillStyle = "#000"; skLine(c, it.p, it.s * k * 5.5, k, false); }
   else if (SK_STYLE[t]) skInk(c, it, k);
+  else if (t === "fill") skFillDraw(c, it, k);
   else if (t === "text") {
     c.font = `${it.s * k}px ${SK_FONT}`; c.textBaseline = "top";
     String(it.txt).split("\n").forEach((ln, i) => c.fillText(ln, it.x * k, (it.y + (i + 0.125) * it.s * 1.25) * k));
   } else skShape(c, it, k);
   c.restore();
 }
+/* ---------- fill: it.q = outlines of the coloured area, [x, y, x, y, …] in page units (holes included) ----------
+   Fills are painted on their own layer under the ink, so lines and writing always stay on top; the eraser works on both. */
+function skFillDraw(c, it, k) {
+  const path = new Path2D();
+  for (const l of it.q) { path.moveTo(l[0] * k, l[1] * k); for (let i = 2; i < l.length; i += 2) path.lineTo(l[i] * k, l[i + 1] * k); path.closePath(); }
+  c.fill(path, "evenodd");
+  c.lineWidth = 1.2 * k; c.stroke(path);      // slips a little under the line, so no white thread is left along it
+}
+const skHasFill = (items) => items.some((it) => it.t === "fill");
+/* Draws the items on the two layers: fills (fc, may be null) and everything else (c). */
+function skLayers(c, fc, items, k) {
+  for (const it of items) {
+    if (it.t === "fill") { if (fc) skItem(fc, it, k); continue; }
+    skItem(c, it, k);
+    if (fc && it.t === "eraser") skItem(fc, it, k);
+  }
+}
+/* Outlines of a mask (1 = inside) as closed loops of grid corners, simplified. */
+function skOutline(m, w, h, x0, y0, x1, y1, eps) {
+  const next = new Map(), W = w + 1, add = (a, b) => { const l = next.get(a); if (l) l.push(b); else next.set(a, [b]); };
+  const inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h && m[y * w + x] === 1;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (!inside(x, y)) continue;
+    const a = y * W + x, b = a + 1, d = a + W, e = d + 1;
+    if (!inside(x, y - 1)) add(a, b);
+    if (!inside(x + 1, y)) add(b, e);
+    if (!inside(x, y + 1)) add(e, d);
+    if (!inside(x - 1, y)) add(d, a);
+  }
+  const loops = [];
+  for (const start of [...next.keys()]) {
+    while (next.has(start)) {
+      const loop = [];
+      let cur = start;
+      for (;;) {
+        const l = next.get(cur);
+        if (!l) break;
+        const n = l.pop();
+        if (!l.length) next.delete(cur);
+        loop.push([cur % W, Math.floor(cur / W)]);
+        cur = n;
+        if (cur === start) break;
+      }
+      let area = 0;
+      for (let i = 0; i < loop.length; i++) { const p = loop[i], q = loop[(i + 1) % loop.length]; area += p[0] * q[1] - q[0] * p[1]; }
+      if (Math.abs(area) / 2 < 6) continue;      // specks
+      const s = skSimplify(loop, eps);
+      if (s.length >= 3) loops.push(s);
+    }
+  }
+  return loops;
+}
+/* Ramer-Douglas-Peucker on a closed loop. */
+function skSimplify(p, eps) {
+  const n = p.length;
+  if (n < 4) return p;
+  let far = 0, fd = -1;
+  for (let i = 1; i < n; i++) { const d = (p[i][0] - p[0][0]) ** 2 + (p[i][1] - p[0][1]) ** 2; if (d > fd) { fd = d; far = i; } }
+  const keep = new Uint8Array(n + 1); keep[0] = keep[far] = keep[n] = 1;
+  const at = (i) => p[i % n], stack = [[0, far], [far, n]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    const [ax, ay] = at(a), [bx, by] = at(b), dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1;
+    let md = 0, mi = -1;
+    for (let i = a + 1; i < b; i++) { const [x, y] = at(i), d = Math.abs((x - ax) * dy - (y - ay) * dx) / L; if (d > md) { md = d; mi = i; } }
+    if (md > eps) { keep[mi] = 1; stack.push([a, mi], [mi, b]); }
+  }
+  return p.filter((_, i) => keep[i]);
+}
+/* The closed area around the point (x, y): a fill item, or "line" (tapped on a line) or "open" (not closed).
+   Text and other fills are no border; the highlighter is one only if nothing else closes the shape.
+   Hand-drawn shapes rarely close exactly: gaps up to about 12 units are treated as closed. */
+function skFillAt(items, x, y, H, color, size) {
+  const k = Math.min(2, Math.sqrt(7e6 / (SK_W * H))), w = Math.round(SK_W * k), h = Math.round(H * k);
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  const c = cv.getContext("2d", { willReadFrequently: true });
+  const sx = Math.min(w - 1, Math.max(0, Math.floor(x * k))), sy = Math.min(h - 1, Math.max(0, Math.floor(y * k))), start = sy * w + sx, N = w * h;
+  const barrier = (withHl) => {
+    c.clearRect(0, 0, w, h);
+    items.forEach((it) => { if (it.t !== "fill" && it.t !== "text" && (withHl || it.t !== "hl")) skItem(c, it, k); });
+    const d = c.getImageData(0, 0, w, h).data, b = new Uint8Array(N);
+    for (let i = 0; i < N; i++) if (d[i * 4 + 3] > 40) b[i] = 1;
+    return b;
+  };
+  /* Thickens the lines by r pixels (a square brush: rows, then columns). */
+  const thicken = (b, r) => {
+    const t = new Uint8Array(N), o = new Uint8Array(N);
+    for (let yy = 0; yy < h; yy++) { let last = -1e9; const row = yy * w; for (let i = 0; i < w + r; i++) { if (i < w && b[row + i]) last = i; const j = i - r; if (j >= 0 && last >= j - r) t[row + j] = 1; } }
+    for (let xx = 0; xx < w; xx++) { let last = -1e9; for (let i = 0; i < h + r; i++) { if (i < h && t[i * w + xx]) last = i; const j = i - r; if (j >= 0 && last >= j - r) o[j * w + xx] = 1; } }
+    return o;
+  };
+  const stack = new Int32Array(N);
+  /* Flood from the point; null if it reaches the edge of the sheet. */
+  const flood = (b) => {
+    if (b[start]) return null;
+    const m = new Uint8Array(N);
+    let sp = 0; stack[sp++] = start; m[start] = 1;
+    while (sp) {
+      const i = stack[--sp], xx = i % w;
+      if (xx === 0 || xx === w - 1 || i < w || i >= N - w) return null;
+      for (const j of [i - 1, i + 1, i - w, i + w]) if (!m[j] && !b[j]) { m[j] = 1; stack[sp++] = j; }
+    }
+    return m;
+  };
+  /* Gives back to the area the r pixels taken by the thickened lines, without crossing the real ones. */
+  const regrow = (m, b, r) => {
+    let front = [];
+    for (let i = 0; i < N; i++) if (m[i] && (!m[i - 1] || !m[i + 1] || !m[i - w] || !m[i + w])) front.push(i);
+    for (let s = 0; s < r; s++) {
+      const nf = [];
+      for (const i of front) {
+        const xx = i % w, yy = (i - xx) / w;
+        if (xx < 1 || yy < 1 || xx > w - 2 || yy > h - 2) continue;
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+          const j = i + dy * w + dx;
+          if (m[j] || b[j] || (dx && dy && (b[i + dx] || b[i + dy * w]))) continue;
+          m[j] = 1; nf.push(j);
+        }
+      }
+      front = nf;
+    }
+    return m;
+  };
+  let b = barrier(false);
+  if (b[start]) return "line";
+  let m = flood(b);
+  const hl = !m && items.some((it) => it.t === "hl") ? barrier(true) : null;
+  if (hl && !hl[start]) { m = flood(hl); if (m) b = hl; }
+  for (const u of [2, 4, 6]) {
+    if (m) break;
+    const r = Math.max(1, Math.round(u * k)), t = flood(thicken(b, r));
+    if (t) m = regrow(t, b, r);
+  }
+  if (!m) return "open";
+  let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (let i = 0; i < N; i++) if (m[i]) { const xx = i % w, yy = (i - xx) / w; if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+  let q = [];
+  for (let eps = 0.8; eps < 20; eps *= 2) { q = skOutline(m, w, h, x0, y0, x1, y1, eps); if (q.reduce((n, l) => n + l.length, 0) < 6000) break; }
+  q = q.map((l) => l.flatMap(([px, py]) => [Math.round((px / k) * 10) / 10, Math.round((py / k) * 10) / 10]));
+  return q.length ? { t: "fill", c: color, s: size, q } : "open";
+}
 function skBottom(items) {
   let b = 0;
   for (const it of items) {
     if (it.t === "eraser") continue;
-    if (it.p) for (let i = 1; i < it.p.length; i += 3) b = Math.max(b, it.p[i] + it.s * 3);
+    if (it.q) it.q.forEach((l) => { for (let i = 1; i < l.length; i += 2) b = Math.max(b, l[i]); });
+    else if (it.p) for (let i = 1; i < it.p.length; i += 3) b = Math.max(b, it.p[i] + it.s * 3);
     else if (it.a) b = Math.max(b, Math.max(it.a[1], it.a[3]) + it.s);
     else if (it.t === "text") b = Math.max(b, it.y + String(it.txt).split("\n").length * it.s * 1.25);
   }
@@ -3297,7 +3446,10 @@ async function skExport(st) {
   out.width = ink.width = w; out.height = ink.height = h;
   const oc = out.getContext("2d"), c = ink.getContext("2d");
   skPaper(oc, st.bg, ek, w, h);
-  st.items.forEach((it) => skItem(c, it, ek));
+  let fills = null;
+  if (skHasFill(st.items)) { fills = document.createElement("canvas"); fills.width = w; fills.height = h; }
+  skLayers(c, fills && fills.getContext("2d"), st.items, ek);
+  if (fills) oc.drawImage(fills, 0, 0);
   oc.drawImage(ink, 0, 0);
   const png = await new Promise((res, rej) => out.toBlob((b) => (b ? res(b) : rej(new Error("png"))), "image/png"));
   const json = skJson({ v: 1, h: H, bg: st.bg, items: st.items });
@@ -3325,7 +3477,7 @@ async function openSketch({ target = "new", img = null } = {}) {
   const pf = skPrefs();
   const st = {
     tool: SK_TOOLS.some((t) => t[0] === pf.tool) ? pf.tool : "pen",
-    ink: SK_HEX.test(pf.ink) ? pf.ink : SK_INK[0][0], hl: SK_HEX.test(pf.hl) ? pf.hl : SK_HL[0][0],
+    ink: SK_HEX.test(pf.ink) ? pf.ink : SK_INK[0][0], hl: SK_HEX.test(pf.hl) ? pf.hl : SK_HL[0][0], fill: SK_HEX.test(pf.fill) ? pf.fill : SK_FILL[0][0],
     size: SK_SIZES.some((s) => s[0] === pf.size) ? pf.size : 4,
     bg: data ? (SK_PAPERS.some((p) => p[0] === data.bg) ? data.bg : "plain") : SK_PAPERS.some((p) => p[0] === pf.bg) ? pf.bg : "lines",
     finger: pf.finger === "scroll" ? "scroll" : "draw", fingerSet: !!pf.fingerSet,
@@ -3349,15 +3501,29 @@ async function openSketch({ target = "new", img = null } = {}) {
     + `<button type="button" class="sk-chip" data-k="finger" aria-pressed="false">${ic("i-hand")}<span>${_t("Solo pennino")}</span></button>`
     + `<button type="button" data-k="grow" title="${_t("Allunga il foglio")}" aria-label="${_t("Allunga il foglio")}">${ic("i-grow")}</button>`
     + `<button type="button" data-k="clear" title="${_t("Cancella tutto il foglio")}" aria-label="${_t("Cancella tutto il foglio")}">${ic("i-trash")}</button></span></div>`
-    + `<div class="sk-scroll"><div class="sk-page"><canvas class="sk-bg"></canvas><canvas class="sk-ink"></canvas><canvas class="sk-live" aria-label="${_t("Foglio da disegno")}"></canvas></div></div>`;
+    + `<div class="sk-scroll"><div class="sk-page"><canvas class="sk-bg"></canvas><canvas class="sk-fills"></canvas><canvas class="sk-ink"></canvas><canvas class="sk-live" aria-label="${_t("Foglio da disegno")}"></canvas></div></div>`;
   document.body.appendChild(box);
-  const scroller = $(".sk-scroll", box), page = $(".sk-page", box), [bgC, inkC, liveC] = $$("canvas", box);
-  let px = 1, r = 1, raf = 0, rt = 0, pan = null, drawId = null, txt = null;
+  const scroller = $(".sk-scroll", box), page = $(".sk-page", box), [bgC, fillC, inkC, liveC] = $$("canvas", box);
+  let px = 1, r = 1, raf = 0, rt = 0, pan = null, drawId = null, txt = null, tap = null;
   const K = () => px * r, ink = () => inkC.getContext("2d");
+  const colorKey = () => (st.tool === "hl" ? "hl" : st.tool === "fill" ? "fill" : "ink");
+  /* The fill layer takes memory only when there are fills. */
+  const fills = () => {
+    const on = skHasFill(st.items), fw = on ? inkC.width : 1, fh = on ? inkC.height : 1;
+    if (fillC.width !== fw || fillC.height !== fh) { fillC.width = fw; fillC.height = fh; }
+    return on ? fillC.getContext("2d") : null;
+  };
+  const erase = (it) => { skItem(ink(), it, K()); const f = fills(); if (f) skItem(f, it, K()); };
   const touches = new Set();
 
   const drawBg = () => skPaper(bgC.getContext("2d"), st.bg, K(), bgC.width, bgC.height);
-  const drawInk = () => { const c = ink(); c.clearRect(0, 0, inkC.width, inkC.height); st.items.forEach((it) => skItem(c, it, K())); };
+  const drawInk = () => { const c = ink(); c.clearRect(0, 0, inkC.width, inkC.height); const f = fills(); if (f) f.clearRect(0, 0, fillC.width, fillC.height); skLayers(c, f, st.items, K()); };
+  const fillHere = (x, y) => {
+    const it = skFillAt(st.items, x, y, st.H, st.fill, st.size);
+    if (it === "line") { toast(_t("Tocca dentro la forma, non sulla linea.")); return; }
+    if (it === "open") { toast(_t("La forma non è chiusa: chiudi la linea e tocca di nuovo dentro.")); return; }
+    commit(it); drawInk();
+  };
   const drawLive = () => {
     const c = liveC.getContext("2d"); c.clearRect(0, 0, liveC.width, liveC.height);
     if (!st.cur || st.cur.t === "eraser") return;
@@ -3380,14 +3546,14 @@ async function openSketch({ target = "new", img = null } = {}) {
   const setCursor = () => {
     if (st.tool === "text") { liveC.style.cursor = "text"; return; }
     const er = st.tool === "eraser", sty = SK_STYLE[st.tool];
-    const d = Math.max(4, Math.min(28, st.size * px * (er ? 5.5 : sty ? sty.w : 1))), z = Math.ceil(d) + 4, c = z / 2;
-    const fill = er ? "rgba(255,255,255,.75)" : st.tool === "hl" ? st.hl : st.ink;
+    const d = (st.tool === "fill" ? 14 : Math.max(4, Math.min(28, st.size * px * (er ? 5.5 : sty ? sty.w : 1)))), z = Math.ceil(d) + 4, c = z / 2;
+    const fill = er ? "rgba(255,255,255,.75)" : st[colorKey()];
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${z}" height="${z}"><circle cx="${c}" cy="${c}" r="${d / 2}" fill="${fill}"${st.tool === "hl" ? ' fill-opacity=".6"' : ""} stroke="${er ? "#555" : "#fff"}" stroke-width="1"/></svg>`;
     liveC.style.cursor = `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${Math.round(c)} ${Math.round(c)}, default`;
   };
   const grow = (n) => { if (st.H >= SK_MAXH) { toast(_t("Il foglio è già alla misura massima.")); return false; } st.H = Math.min(SK_MAXH, st.H + n); layout(); return true; };
   const renderColors = () => {
-    const hl = st.tool === "hl", list = hl ? SK_HL : SK_INK, cur = (hl ? st.hl : st.ink).toLowerCase(), off = st.tool === "eraser";
+    const ck = colorKey(), list = ck === "hl" ? SK_HL : ck === "fill" ? SK_FILL : SK_INK, cur = st[ck].toLowerCase(), off = st.tool === "eraser";
     const known = list.some(([c]) => c === cur);
     $(".sk-colors", box).innerHTML = list.map(([c, l]) => `<button type="button" class="sk-sw${c === cur ? " on" : ""}" data-c="${c}" style="--c:${c}" title="${l}" aria-label="${l}"${off ? " disabled" : ""}></button>`).join("")
       + `<label class="sk-sw sk-pick${known ? "" : " on"}" style="--c:${cur}" title="${_t("Scegli un altro colore")}"><input type="color" value="${cur}" aria-label="${_t("Scegli un altro colore")}"${off ? " disabled" : ""}></label>`;
@@ -3404,7 +3570,7 @@ async function openSketch({ target = "new", img = null } = {}) {
     $('[data-k="redo"]', box).disabled = !st.redo.length;
     $('[data-k="clear"]', box).disabled = !st.items.length;
     setCursor();
-    lsSet("quaderno.sketch", JSON.stringify({ tool: st.tool, ink: st.ink, hl: st.hl, size: st.size, bg: st.bg, finger: st.finger, fingerSet: st.fingerSet }));
+    lsSet("quaderno.sketch", JSON.stringify({ tool: st.tool, ink: st.ink, hl: st.hl, fill: st.fill, size: st.size, bg: st.bg, finger: st.finger, fingerSet: st.fingerSet }));
   };
   const commit = (it) => { st.undo.push(st.items); if (st.undo.length > 300) st.undo.shift(); st.items = [...st.items, it]; st.redo = []; st.dirty = true; sync(); };
   const undo = () => { finishText(); if (!st.undo.length) return; st.redo.push(st.items); st.items = st.undo.pop(); st.dirty = true; drawInk(); sync(); };
@@ -3445,6 +3611,7 @@ async function openSketch({ target = "new", img = null } = {}) {
     if (e.pointerType === "touch") {
       touches.add(e.pointerId);
       if (touches.size > 1 || st.finger === "scroll") {
+        tap = null;
         if (st.cur && touches.size > 1) dropStroke();
         pan = { id: e.pointerId, x: e.clientX, y: e.clientY, top: scroller.scrollTop, left: scroller.scrollLeft };
         e.preventDefault(); return;
@@ -3457,10 +3624,11 @@ async function openSketch({ target = "new", img = null } = {}) {
     const [x, y] = pt(e);
     const tool = e.pointerType === "pen" && (e.buttons & 32) ? "eraser" : st.tool;
     if (tool === "text") { startText(x, y); return; }
+    if (tool === "fill") { tap = { id: e.pointerId, x, y }; return; }
     drawId = e.pointerId;
     const c = tool === "hl" ? st.hl : st.ink;
     st.cur = SK_FREE.has(tool) ? { t: tool, c, s: st.size, p: [x, y, pres(e)] } : { t: tool, c, s: st.size, a: [x, y, x, y] };
-    if (tool === "eraser") skItem(ink(), { t: "eraser", s: st.size, p: [x, y, 0.5] }, K());
+    if (tool === "eraser") erase({ t: "eraser", s: st.size, p: [x, y, 0.5] });
     frame();
   });
   liveC.addEventListener("pointermove", (e) => {
@@ -3473,7 +3641,7 @@ async function openSketch({ target = "new", img = null } = {}) {
         const [x, y] = pt(ev), lx = p[p.length - 3], ly = p[p.length - 2];
         if (Math.hypot(x - lx, y - ly) < 0.8) continue;
         p.push(x, y, pres(ev));
-        if (st.cur.t === "eraser") skItem(ink(), { t: "eraser", s: st.cur.s, p: [lx, ly, 0.5, x, y, 0.5] }, K());
+        if (st.cur.t === "eraser") erase({ t: "eraser", s: st.cur.s, p: [lx, ly, 0.5, x, y, 0.5] });
       }
       // where the pen is about to be: shown for a frame to cut the lag, replaced by the real points
       st.pred = [];
@@ -3484,6 +3652,11 @@ async function openSketch({ target = "new", img = null } = {}) {
   const up = (e) => {
     touches.delete(e.pointerId);
     if (pan && e.pointerId === pan.id) { pan = null; return; }
+    if (tap && e.pointerId === tap.id) {
+      const t = tap, [x, y] = pt(e); tap = null;
+      if (e.type !== "pointercancel" && Math.hypot(x - t.x, y - t.y) < 12) fillHere(t.x, t.y);
+      return;
+    }
     if (!st.cur || e.pointerId !== drawId) return;
     if (e.type === "pointercancel") { dropStroke(); return; }
     const it = st.cur; st.cur = null; drawId = null; st.pred = [];
@@ -3544,7 +3717,7 @@ async function openSketch({ target = "new", img = null } = {}) {
   $(".sk-tools", box).addEventListener("mousedown", (e) => { if (e.target.closest("button")) e.preventDefault(); });
   box.addEventListener("input", (e) => {
     if (e.target.type !== "color" || !SK_HEX.test(e.target.value)) return;
-    if (st.tool === "hl") st.hl = e.target.value; else st.ink = e.target.value;
+    st[colorKey()] = e.target.value;
     if (txt) { txt.style.color = st.ink; txt.dataset.c = st.ink; }
     sync();
   });
@@ -3553,7 +3726,7 @@ async function openSketch({ target = "new", img = null } = {}) {
     if (!b || b.disabled) return;
     if (b.dataset.t) { finishText(); st.tool = b.dataset.t; sync(); return; }
     if (b.dataset.s) { st.size = +b.dataset.s; if (txt) { const fs = skTextSize(st.size); txt.dataset.s = fs; txt.style.fontSize = fs * px + "px"; fitText(); txt.focus(); } sync(); return; }
-    if (b.dataset.c) { if (st.tool === "hl") st.hl = b.dataset.c; else st.ink = b.dataset.c; if (txt) { txt.style.color = st.ink; txt.dataset.c = st.ink; txt.focus(); } sync(); return; }
+    if (b.dataset.c) { st[colorKey()] = b.dataset.c; if (txt) { txt.style.color = st.ink; txt.dataset.c = st.ink; txt.focus(); } sync(); return; }
     const k = b.dataset.k;
     if (k === "close") close();
     else if (k === "save") save();
