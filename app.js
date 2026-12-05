@@ -3897,7 +3897,7 @@ async function shareNote(how) {
     if (media) { await downloadNoteHtml(n); toast(_t("L'email contiene il testo. Ho scaricato anche la nota come pagina, con immagini e audio: allegala all'email.")); }
     else if (long) toast(_t("La nota è lunga: nell'email c'è l'inizio. Per mandarla tutta, scaricala come pagina e allegala."));
   } else if (how === "copy") {
-    if (hasImages(n.html) && (await copyRich(n, text))) { toast(_t("Testo e immagini copiati: incollali dove vuoi.") + (noteMedia(n.html).some((el) => el.tagName !== "IMG") ? (typeof navigator.share === "function" ? _t(" L'audio non si può copiare: usa Condividi con…") : _t(" L'audio non si può copiare: usa Scarica come pagina.")) : "")); return; }
+    if (hasImages(n.html) && (await copyRich(n, text))) { toast(_t("Testo e immagini copiati: incollali dove vuoi.") + (noteMedia(n.html).some((el) => el.tagName !== "IMG") ? (typeof navigator.share === "function" ? _t(" Allegati e audio non si possono copiare: usa Condividi con…") : _t(" Allegati e audio non si possono copiare: usa Scarica come pagina.")) : "")); return; }
     toast((await copyToClipboard(text)) ? _t("Testo della nota copiato") : _t("Non riesco a copiare qui: seleziona il testo e usa Ctrl+C."));
   } else if (how === "html") {
     if (await downloadNoteHtml(n)) toast(_t("Nota scaricata come pagina: puoi allegarla a un'email o a un messaggio."));
@@ -3923,6 +3923,26 @@ async function shareToSpace() {
   }
   moveNote(ed.id, "sp:" + sp);
 }
+/* Copying a selection that holds pictures: the browser's own copy carries addresses that only work inside
+   Quaderno, so the copied HTML is then replaced with one holding the pictures themselves (data: URLs), which
+   survive pasting into an email, Word or a chat. If that is not possible, the browser's copy stays. */
+edBody.addEventListener("copy", () => {
+  const sel = getSelection();
+  if (!sel || sel.isCollapsed || !sel.rangeCount || !edBody.contains(sel.anchorNode)) return;
+  const div = document.createElement("div");
+  div.appendChild(sel.getRangeAt(0).cloneContents());
+  if (!div.querySelector("img") || typeof ClipboardItem === "undefined" || !navigator.clipboard || !navigator.clipboard.write) return;
+  const text = sel.toString();
+  const html = noteBody(div.innerHTML, async (el) => {
+    if (el.tagName !== "IMG") return null;
+    const b = await fetchEl(el);
+    return b ? "data:" + (b.type || "image/png") + ";base64," + (await blobToB64(b)) : null;
+  }).then((h) => new Blob([h], { type: "text/html" }));
+  try {
+    navigator.clipboard.write([new ClipboardItem({ "text/html": html, "text/plain": new Blob([text], { type: "text/plain" }) })])
+      .then(() => toast(_t("Copiato con le immagini: incollalo dove vuoi.")), () => {});
+  } catch (e) {}
+});
 function shareMenu(anchor) {
   const n = S.items.get(ed.id);
   if (!n) return;
