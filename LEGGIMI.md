@@ -322,6 +322,14 @@ Le **Attività** di Quaderno si possono sincronizzare con **Microsoft To Do**, n
   - In Quaderno scegli: **Togli e tieni le attività** (restano, ma non si aggiornano più) oppure **Togli e cancella da Quaderno quelle di To Do** (spariscono da Quaderno le attività arrivate da To Do; quelle nate in Quaderno restano).
 - Se la sincronizzazione è attiva ma su un dispositivo To Do non è collegato, quel dispositivo lo dice e propone **Collega qui** o **Togli la sincronizzazione**.
 
+## Vista multipla: più note insieme
+
+- Apri una nota e premi il pulsante **Vista multipla** (due finestre sovrapposte) in alto nella nota. Poi tocca altre note nell'elenco: si aprono accanto, **fino a 5**.
+- In alto vedi quante sono aperte (per esempio **3 di 5**). Alla sesta Quaderno avvisa che il limite è raggiunto e il contatore diventa rosso: chiudi una finestra con **×** per aprirne un'altra. Una nota nuova creata con 5 finestre aperte prende il posto di quella attiva.
+- Disposizioni (barra in alto): **Affiancate** (una colonna per nota, la nota attiva un po' più larga), **Cascata** (finestre sovrapposte: trascinale dalla barra del titolo e allargale dall'angolo in basso a destra), **Riduci tutte** / **Ripristina tutte**. Con **–** riduci una sola finestra: le note ridotte stanno nella striscia in basso, un clic le riapre.
+- Si scrive nella finestra attiva (bordo colorato), con tutti gli strumenti. Un clic su un'altra finestra la rende attiva; le modifiche si salvano come sempre.
+- **Esci dalla vista** torna alla nota singola. La vista multipla vale per questo dispositivo e si chiude ricaricando Quaderno. Sul telefono non c'è, perché lo schermo è troppo stretto.
+
 ## Attività collegate a una nota
 
 - Nel menu **⋯** della nota: **Aggiungi attività collegata…** ne crea una nuova; **Importa attività esistente…** collega alla nota una o più attività che hai già.

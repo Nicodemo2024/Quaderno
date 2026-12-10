@@ -846,6 +846,7 @@ function renderAll(fromRemote) {
   else {
     renderList();
     if (fromRemote) syncEditorFromRemote(); else renderEditorMeta();
+    if (MV.on) MV.render();
   }
   updateSync();
 }
@@ -872,7 +873,7 @@ function setFilter(f) {
   if (PAGE_TYPES.has(f.type)) { renderPage(true); pagePane.scrollTop = 0; return; }
   if (!isNarrow()) {
     const vis = visibleNotes();
-    if (!vis.some((n) => n.id === S.activeId)) openNote(vis[0] ? vis[0].id : null);
+    if (!MV.on && !vis.some((n) => n.id === S.activeId)) openNote(vis[0] ? vis[0].id : null);
   } else setView("list");
   noteList.scrollTop = 0;
 }
@@ -893,7 +894,165 @@ function goNote(id) {
 /* ---------- editor ---------- */
 const ed = { id: null, stamp: 0, dirty: false, timer: null };
 
+/* ---------- multi view: up to 5 notes side by side in the editor area ----------
+   The active window holds the real editor (#edWrap is moved into it), with every tool; the other windows show
+   their note and become active with a click. Layouts: "tile" (side by side), "cascade" (overlapping windows to
+   drag and resize); any window can be minimised to the strip at the bottom. This device only, not saved. */
+const MV_MAX = 5;
+const MV = {
+  on: false, ids: [], active: null, layout: "tile", min: new Set(), pos: {}, z: [], wins: new Map(), replace: false, stamps: new Map(),
+  el: (s) => document.getElementById(s),
+  _e: null,
+  get edw() { return this._e || (this._e = document.getElementById("edWrap")); },
+  /* Puts the editor back in its place, so removing a window never takes the editor with it. */
+  park() { const e = this.edw; if (e.parentNode !== $("#editorPane")) $("#editorPane").insertBefore(e, this.el("mvBar")); },
+  start() {
+    if (this.on) return;
+    if (isNarrow()) { toast(_t("La vista multipla serve uno schermo più largo: usala sul PC o sul tablet.")); return; }
+    if (!ed.id) { toast(_t("Apri prima una nota.")); return; }
+    flushEditor();
+    this.on = true; this.ids = [ed.id]; this.active = ed.id; this.min.clear(); this.pos = {}; this.z = [ed.id]; this.stamps.clear();
+    $("#editorPane").classList.add("mv");
+    this.el("mvBar").hidden = false; this.el("mvArea").hidden = false;
+    this.render();
+    toast(_t("Vista multipla: tocca altre note nell'elenco per aprirle qui accanto, fino a 5."));
+  },
+  stop() {
+    if (!this.on) return;
+    flushEditor();
+    const keep = this.active;
+    this.on = false;
+    $("#editorPane").insertBefore(this.edw, this.el("mvBar"));
+    this.wins.forEach((w) => w.remove()); this.wins.clear();
+    $("#editorPane").classList.remove("mv");
+    ["mvBar", "mvArea", "mvDock"].forEach((x) => (this.el(x).hidden = true));
+    this.ids = []; this.min.clear(); this.active = null;
+    ed.id = null; openNote(keep || null);
+  },
+  full() { return this.ids.length >= MV_MAX; },
+  open(id) {
+    const n = S.items.get(id);
+    if (!n || n.kind !== "note") return;
+    if (!this.ids.includes(id)) {
+      if (this.full()) {
+        if (!this.replace || !this.active) { this.limit(); return; }
+        flushEditor();
+        this.ids[this.ids.indexOf(this.active)] = id;
+        toast(_t("Limite di 5 note raggiunto: la nuova nota ha preso il posto di quella attiva."));
+      } else this.ids.push(id);
+    }
+    this.activate(id);
+  },
+  limit() {
+    toast(_t("Puoi vedere al massimo 5 note insieme. Chiudi una finestra (×) per aprirne un'altra."));
+    const c = this.el("mvCount"); c.classList.remove("blink"); void c.offsetWidth; c.classList.add("blink");
+  },
+  activate(id) {
+    if (ed.id && ed.id !== id) flushEditor();
+    this.active = id; this.min.delete(id);
+    this.z = this.z.filter((x) => x !== id).concat(id);
+    S.activeId = ed.id = id;
+    this.render();
+    loadEditor();
+    renderList(); renderSidebar();
+    setView("editor");
+    lsSet("quaderno.last", id);
+  },
+  close(id, gone) {
+    if (id === ed.id) flushEditor();
+    if (!gone) discardIfEmpty(id);
+    this.ids = this.ids.filter((x) => x !== id); this.min.delete(id); delete this.pos[id];
+    const w = this.wins.get(id);
+    if (w) { if (w.contains(this.edw)) $("#editorPane").insertBefore(this.edw, this.el("mvBar")); w.remove(); this.wins.delete(id); }
+    if (!this.ids.length) { this.active = null; ed.id = null; this.stop(); return; }
+    if (this.active === id) { const next = [...this.z].reverse().find((x) => this.ids.includes(x) && !this.min.has(x)) || this.ids[this.ids.length - 1]; this.active = null; ed.id = null; this.activate(next); }
+    else this.render();
+  },
+  minimize(id) {
+    this.min.add(id);
+    if (this.active === id) {
+      const next = [...this.z].reverse().find((x) => this.ids.includes(x) && !this.min.has(x));
+      if (next) { this.activate(next); return; }
+      flushEditor();
+    }
+    this.render();
+  },
+  setLayout(l) {
+    if (l === "min") { flushEditor(); this.ids.forEach((x) => this.min.add(x)); this.render(); return; }
+    if (l === "restore") { this.min.clear(); this.render(); return; }
+    this.layout = l; this.min.clear(); if (l === "cascade") this.pos = {};
+    this.render();
+  },
+  preview(w, n) {
+    const body = w.querySelector(".mv-body");
+    const key = (n.updatedAt || 0) + "|" + (n.paperColor || "") + "|" + (n.paper || "");
+    if (this.stamps.get(n.id || w.dataset.id) === key && body.querySelector(".mv-prev")) return;
+    this.stamps.set(w.dataset.id, key);
+    body.innerHTML = `<div class="mv-prev ed-scroll paperbg"><div class="page"><h1 class="mv-ttl">${esc(n.title || _t("Senza titolo"))}</h1><div class="ed-body">${n.html || ""}</div></div></div>`;
+    applyPaper(body.firstChild, n);
+    hydrate(body, true);
+  },
+  /* Builds or updates the windows. */
+  render() {
+    if (!this.on) return;
+    const live = (id) => { const n = S.items.get(id); return n && n.kind === "note" && (!n.trashed || S.filter.type === "trash"); };
+    const lost = this.ids.filter((id) => !live(id));
+    if (lost.length) { lost.forEach((id) => this.close(id, true)); if (!this.on) return; }
+    const area = this.el("mvArea"), dock = this.el("mvDock");
+    for (const [id, w] of this.wins) if (!this.ids.includes(id)) { if (w.contains(this.edw)) this.park(); w.remove(); this.wins.delete(id); this.stamps.delete(id); }
+    const shown = this.ids.filter((id) => !this.min.has(id));
+    this.ids.forEach((id, i) => {
+      let w = this.wins.get(id);
+      if (!w) {
+        w = document.createElement("section");
+        w.className = "mv-win"; w.dataset.id = id;
+        w.innerHTML = `<header class="mv-head"><span class="mv-t"></span><button type="button" class="mv-b" data-mv="min" title="${_t("Riduci")}" aria-label="${_t("Riduci")}">–</button><button type="button" class="mv-b" data-mv="close" title="${_t("Chiudi questa finestra")}" aria-label="${_t("Chiudi questa finestra")}">×</button></header><div class="mv-body"></div>`;
+        area.appendChild(w); this.wins.set(id, w);
+      }
+      const n = S.items.get(id), act = id === this.active;
+      w.querySelector(".mv-t").textContent = (n.title || _t("Senza titolo"));
+      w.classList.toggle("active", act);
+      w.hidden = this.min.has(id);
+      w.style.order = i;
+      w.setAttribute("aria-label", n.title || _t("Senza titolo"));
+      const body = w.querySelector(".mv-body");
+      if (act && !this.min.has(id)) { if (!body.contains(this.edw)) { body.innerHTML = ""; body.appendChild(this.edw); this.stamps.delete(id); } }
+      else { if (body.contains(this.edw)) { $("#editorPane").insertBefore(this.edw, this.el("mvBar")); } this.preview(w, { ...n, id }); }
+    });
+    // layout
+    area.classList.toggle("tile", this.layout === "tile"); area.classList.toggle("cascade", this.layout === "cascade");
+    if (this.layout === "tile") {
+      // side by side: one column per note, full height; the active one a little wider; scrolls sideways if they do not fit
+      area.style.gridTemplateColumns = this.ids.filter((id) => !this.min.has(id)).map((id) => (id === this.active ? "minmax(300px, 1.6fr)" : "minmax(240px, 1fr)")).join(" ") || "1fr";
+      this.wins.forEach((w) => { w.style.left = w.style.top = w.style.width = w.style.height = w.style.zIndex = ""; });
+    } else {
+      area.style.gridTemplateColumns = "";
+      const W = area.clientWidth || 900, H = area.clientHeight || 600;
+      shown.forEach((id, i) => {
+        const p = this.pos[id] || (this.pos[id] = { x: 16 + i * 34, y: 12 + i * 34, w: Math.max(320, Math.round(W * 0.6)), h: Math.max(240, Math.round(H * 0.7)) });
+        const w = this.wins.get(id);
+        Object.assign(w.style, { left: p.x + "px", top: p.y + "px", width: p.w + "px", height: p.h + "px", zIndex: 1 + this.z.indexOf(id) });
+      });
+    }
+    // bar and dock
+    const cnt = this.el("mvCount");
+    cnt.textContent = `${this.ids.length} ${_t("di")} ${MV_MAX}`;
+    cnt.classList.toggle("full", this.full());
+    cnt.title = this.full() ? _t("Limite raggiunto: chiudi una finestra per aprire un'altra nota.") : _t("Puoi aprire ancora") + " " + (MV_MAX - this.ids.length);
+    this.el("mvBar").querySelectorAll("[data-lay]").forEach((b) => b.classList.toggle("on", b.dataset.lay === this.layout));
+    const allMin = this.ids.every((x) => this.min.has(x));
+    const mb = this.el("mvBar").querySelector('[data-lay="min"]');
+    mb.textContent = allMin ? _t("Ripristina tutte") : _t("Riduci tutte"); mb.dataset.act = allMin ? "restore" : "min";
+    const mins = this.ids.filter((x) => this.min.has(x));
+    dock.hidden = !mins.length;
+    dock.innerHTML = mins.map((id) => { const n = S.items.get(id); return `<button type="button" class="mv-chip" data-open="${esc(id)}" title="${_t("Riapri")}">${ic("i-notes", "ic sm")}<span>${esc((n && n.title) || _t("Senza titolo"))}</span></button>`; }).join("");
+    area.classList.toggle("empty", !shown.length);
+  },
+};
+
+
 function openNote(id) {
+  if (MV.on) { if (id) MV.open(id); return; }
   if (ed.id && ed.id !== id) { flushEditor(); discardIfEmpty(ed.id); }
   S.activeId = id; ed.id = id;
   loadEditor();
@@ -943,6 +1102,9 @@ function renderEditorMeta() {
   hb.title = n.home ? _t("In evidenza nella Home: tocca per togliere") : _t("Metti in evidenza nella Home");
   hb.setAttribute("aria-label", hb.title);
   hb.disabled = locked;
+  const mvb = $("#btnMulti");
+  mvb.hidden = isNarrow(); mvb.classList.toggle("is-on", MV.on); mvb.setAttribute("aria-pressed", MV.on ? "true" : "false");
+  mvb.title = MV.on ? _t("Esci dalla vista multipla") : _t("Vista multipla: più note insieme, fino a 5");
   $("#btnTrash").hidden = !!n.trashed; $("#btnTrash").disabled = S.readOnly;
   $("#trashBanner").hidden = !n.trashed;
   $("#btnRestore").disabled = S.readOnly; $("#btnPurge").disabled = S.readOnly;
@@ -1047,7 +1209,7 @@ function newNote(extra = {}) {
   S.query = ""; $("#search").value = "";
   closeDrawer();
   showView();
-  openNote(id);
+  MV.replace = true; openNote(id); MV.replace = false;
   if (!data.title) edTitle.focus(); else { edBody.focus(); restoreRange(null); }
   return id;
 }
@@ -1060,7 +1222,7 @@ function duplicateNote() {
   const copy = { ...src, title: (src.title || _t("Senza titolo")) + " (copia)", tags: [...(src.tags || [])], pinned: false, home: null, reminder: null, reminderDone: false, createdAt: now, updatedAt: now };
   if (copy.spaceId) copy.createdBy = S.me;
   Store.put(id, copy);
-  showView(); openNote(id);
+  showView(); MV.replace = true; openNote(id); MV.replace = false;
   toast(_t("Nota duplicata"));
 }
 
@@ -5602,7 +5764,7 @@ $("#listActions").addEventListener("click", async (e) => {
 
 $("#search").addEventListener("input", (e) => {
   S.query = e.target.value; renderList();
-  if (!isNarrow()) { const vis = visibleNotes(); if (vis.length && !vis.some((n) => n.id === S.activeId)) openNote(vis[0].id); }
+  if (!isNarrow() && !MV.on) { const vis = visibleNotes(); if (vis.length && !vis.some((n) => n.id === S.activeId)) openNote(vis[0].id); }
 });
 $("#sort").addEventListener("change", (e) => { S.sort = e.target.value; renderList(); });
 
@@ -5698,6 +5860,7 @@ $("#btnTrash").onclick = () => {
   const id = ed.id; if (!id) return;
   patchNote(id, { trashed: true, trashedAt: Date.now() }, false);
   toast(_t("Nota spostata nel cestino"));
+  if (MV.on) { MV.close(id, true); return; }
   if (S.filter.type !== "trash") {
     const vis = visibleNotes();
     if (isNarrow()) { ed.id = null; S.activeId = null; loadEditor(); setView("list"); renderList(); }
@@ -5714,7 +5877,9 @@ $("#btnPurge").onclick = async () => {
   const n = S.items.get(ed.id); if (!n) return;
   const ok = await ask({ title: _t("Eliminare la nota per sempre?"), text: `“${n.title || _t("Senza titolo")}${_t("” verrà cancellata definitivamente. Non potrai recuperarla.")}`, ok: _t("Elimina"), danger: true });
   if (!ok) return;
+  const gone = ed.id;
   Store.remove(ed.id);
+  if (MV.on) { MV.close(gone, true); toast(_t("Nota eliminata")); return; }
   ed.id = null; S.activeId = null; loadEditor();
   const vis = visibleNotes();
   if (!isNarrow() && vis[0]) openNote(vis[0].id); else { setView("list"); renderAll(); }
@@ -5800,6 +5965,49 @@ if ("serviceWorker" in navigator && /^(https:|http:\/\/localhost)/.test(location
   navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
   navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.openNote && S.ready) goNote(e.data.openNote); });
 }
+/* multi view controls */
+$("#btnMulti").onclick = () => (MV.on ? MV.stop() : MV.start());
+$("#mvBar").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-lay],[data-mvx]");
+  if (!b) return;
+  if (b.dataset.mvx === "exit") MV.stop();
+  else if (b.dataset.lay === "min") MV.setLayout(b.dataset.act || "min");
+  else MV.setLayout(b.dataset.lay);
+});
+$("#mvDock").addEventListener("click", (e) => { const b = e.target.closest("[data-open]"); if (b) MV.activate(b.dataset.open); });
+$("#mvArea").addEventListener("click", (e) => {
+  const w = e.target.closest(".mv-win");
+  if (!w) return;
+  const b = e.target.closest("[data-mv]");
+  if (b) { e.stopPropagation(); if (b.dataset.mv === "close") MV.close(w.dataset.id); else MV.minimize(w.dataset.id); return; }
+  if (w.dataset.id !== MV.active) MV.activate(w.dataset.id);
+});
+/* cascade: drag a window by its title bar; resizing (bottom-right corner) is remembered when released */
+$("#mvArea").addEventListener("pointerdown", (e) => {
+  const w = e.target.closest(".mv-win");
+  if (!w || MV.layout !== "cascade") return;
+  const id = w.dataset.id;
+  MV.z = MV.z.filter((x) => x !== id).concat(id); w.style.zIndex = 1 + MV.z.indexOf(id) + 50;
+  const head = e.target.closest(".mv-head");
+  if (!head || e.target.closest("[data-mv]")) return;
+  e.preventDefault();
+  const area = $("#mvArea"), sx = e.clientX, sy = e.clientY, p = MV.pos[id] || { x: w.offsetLeft, y: w.offsetTop };
+  const move = (ev) => {
+    p.x = Math.max(0, Math.min(area.clientWidth - 120, p.x + ev.clientX - (move.lx ?? sx)));
+    p.y = Math.max(0, Math.min(area.clientHeight - 40, p.y + ev.clientY - (move.ly ?? sy)));
+    move.lx = ev.clientX; move.ly = ev.clientY;
+    w.style.left = p.x + "px"; w.style.top = p.y + "px";
+  };
+  const upd = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", upd); MV.pos[id] = { ...p, w: w.offsetWidth, h: w.offsetHeight }; };
+  addEventListener("pointermove", move); addEventListener("pointerup", upd);
+});
+$("#mvArea").addEventListener("pointerup", (e) => {
+  const w = e.target.closest(".mv-win");
+  if (w && MV.layout === "cascade" && MV.pos[w.dataset.id]) Object.assign(MV.pos[w.dataset.id], { w: w.offsetWidth, h: w.offsetHeight });
+});
+edTitle.addEventListener("input", () => { if (MV.on) { const w = MV.wins.get(ed.id); if (w) w.querySelector(".mv-t").textContent = edTitle.value || _t("Senza titolo"); } });
+addEventListener("resize", () => { if (MV.on && isNarrow()) MV.stop(); else if (MV.on) MV.render(); });
+
 const startNote = new URLSearchParams(location.search).get("nota");
 Store.init().then(() => {
   if (startNote && S.items.get(startNote)) goNote(startNote);
