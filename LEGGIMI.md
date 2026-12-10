@@ -322,6 +322,12 @@ Le **Attività** di Quaderno si possono sincronizzare con **Microsoft To Do**, n
   - In Quaderno scegli: **Togli e tieni le attività** (restano, ma non si aggiornano più) oppure **Togli e cancella da Quaderno quelle di To Do** (spariscono da Quaderno le attività arrivate da To Do; quelle nate in Quaderno restano).
 - Se la sincronizzazione è attiva ma su un dispositivo To Do non è collegato, quel dispositivo lo dice e propone **Collega qui** o **Togli la sincronizzazione**.
 
+## Larghezza dell'elenco delle note
+
+- Tra l'elenco delle note e la nota c'è una maniglia (⋮): trascinala a sinistra per stringere l'elenco e dare più spazio alla nota o alla vista multipla, a destra per allargarlo (da 200 a 640 pixel).
+- Trascinandola tutta a sinistra l'elenco si chiude; trascinala di nuovo a destra per riaprirlo. Doppio clic sulla maniglia: misura normale.
+- Funziona anche con la tastiera (frecce sinistra e destra) e vale per questo dispositivo, anche dopo aver chiuso Quaderno. Sul telefono non c'è.
+
 ## Vista multipla: più note insieme
 
 - Apri una nota e premi il pulsante **Vista multipla** (due finestre sovrapposte) in alto nella nota. Poi tocca altre note nell'elenco: si aprono accanto, **fino a 5**.

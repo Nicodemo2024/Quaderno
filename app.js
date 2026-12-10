@@ -5965,6 +5965,56 @@ if ("serviceWorker" in navigator && /^(https:|http:\/\/localhost)/.test(location
   navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
   navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.openNote && S.ready) goNote(e.data.openNote); });
 }
+/* ---------- width of the note list: drag the divider; very narrow closes it, double click goes back to normal ----------
+   Saved per device (localStorage "quaderno.listw"; 0 = closed). */
+const LISTW_MIN = 200, LISTW_MAX = 640;
+const listDefault = () => (isDrawer() ? 320 : 340);
+function setListW(w, save) {
+  const closed = w === 0;
+  app.classList.toggle("list-closed", closed);
+  if (w == null) app.style.removeProperty("--listw"); else app.style.setProperty("--listw", w + "px");
+  const rz = $("#listResizer");
+  rz.setAttribute("aria-valuenow", String(w == null ? listDefault() : w));
+  rz.title = closed ? _t("Elenco delle note chiuso: trascina verso destra (o doppio clic) per riaprirlo.") : _t("Trascina per allargare o stringere l'elenco delle note. Doppio clic: misura normale.");
+  if (save) lsSet("quaderno.listw", w == null ? "" : String(w));
+  if (MV.on) MV.render();
+}
+(() => {
+  const v = lsGet("quaderno.listw");
+  if (v !== null && v !== "" && isFinite(+v)) setListW(Math.min(LISTW_MAX, Math.max(0, +v)), false);
+  const rz = $("#listResizer");
+  rz.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || isNarrow()) return;
+    e.preventDefault();
+    const list = $("#listPane"), start = e.clientX, w0 = app.classList.contains("list-closed") ? 0 : list.getBoundingClientRect().width;
+    rz.classList.add("drag"); app.classList.add("list-dragging");
+    try { rz.setPointerCapture(e.pointerId); } catch (er) {}
+    let w = w0;
+    const move = (ev) => {
+      const want = w0 + ev.clientX - start;
+      w = want < LISTW_MIN * 0.6 ? 0 : Math.round(Math.min(LISTW_MAX, Math.max(LISTW_MIN, want)));
+      setListW(w, false);
+    };
+    const end = () => {
+      rz.removeEventListener("pointermove", move); rz.removeEventListener("pointerup", end); rz.removeEventListener("pointercancel", end);
+      rz.classList.remove("drag"); app.classList.remove("list-dragging");
+      setListW(w, true);
+      if (w === 0 && w0 !== 0) toast(_t("Elenco delle note chiuso: trascina il bordo a sinistra della nota per riaprirlo."));
+    };
+    rz.addEventListener("pointermove", move); rz.addEventListener("pointerup", end); rz.addEventListener("pointercancel", end);
+  });
+  rz.addEventListener("dblclick", () => setListW(null, true));
+  rz.addEventListener("keydown", (e) => {
+    if (!/^(ArrowLeft|ArrowRight|Home)$/.test(e.key)) return;
+    e.preventDefault();
+    if (e.key === "Home") { setListW(null, true); return; }
+    const cur = app.classList.contains("list-closed") ? 0 : $("#listPane").getBoundingClientRect().width;
+    let w = cur + (e.key === "ArrowRight" ? 30 : -30);
+    w = w < LISTW_MIN ? (e.key === "ArrowRight" ? LISTW_MIN : 0) : Math.min(LISTW_MAX, w);
+    setListW(Math.round(w), true);
+  });
+})();
+
 /* multi view controls */
 $("#btnMulti").onclick = () => (MV.on ? MV.stop() : MV.start());
 $("#mvBar").addEventListener("click", (e) => {

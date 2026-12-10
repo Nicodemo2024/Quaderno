@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=20261210">
+<link rel="stylesheet" href="app.css?v=20261210b">
 <!-- With a PIN, nothing of the notes is drawn until it is typed: the lock is on before the page appears. -->
 <script>try { if (localStorage.getItem("quaderno.pinon") === "1") document.documentElement.classList.add("pin-locked"); } catch (e) {}</script>
 </head>
@@ -148,6 +148,7 @@
   </section>
 
   <main class="editor" id="editorPane">
+    <div class="list-resizer" id="listResizer" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Larghezza dell'elenco delle note" title="Trascina per allargare o stringere l'elenco delle note. Doppio clic: misura normale."><span class="grip">⋮</span></div>
     <div class="ed-empty" id="edEmpty">
       <div class="inner">
         <svg class="ic big"><use href="#i-notes"/></svg>
@@ -254,9 +255,9 @@
 <input type="file" id="enexInput" accept=".enex,application/enex+xml,application/xml,text/xml" multiple hidden>
 <input type="file" id="backupInput" accept=".json,application/json" hidden>
 
-<script src="i18n.js?v=20261210"></script>
-<script src="config.js?v=20261210"></script>
-<script src="cloud.js?v=20261210"></script>
-<script src="app.js?v=20261210"></script>
+<script src="i18n.js?v=20261210b"></script>
+<script src="config.js?v=20261210b"></script>
+<script src="cloud.js?v=20261210b"></script>
+<script src="app.js?v=20261210b"></script>
 </body>
 </html>
