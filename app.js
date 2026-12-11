@@ -4150,7 +4150,7 @@ const TOOLS = [
   ["undo", _t("Annulla (Ctrl+Z)"), "i-undo"], ["redo", _t("Ripeti (Ctrl+Y)"), "i-redo"], "|",
   ["sketch", _t("Scrittura a mano: pennino o dito"), "i-pen", "hot qn-pen"], ["voice", _t("Nota vocale: registra con il microfono"), "i-mic", "hot qn-mic"], "|",
   ["p", _t("Testo normale"), "T"], ["h1", _t("Titolo"), "H1"], ["h2", _t("Sottotitolo"), "H2"], "|",
-  ["bold", _t("Grassetto (Ctrl+B)"), "B", "t-b"], ["italic", _t("Corsivo (Ctrl+I)"), "I", "t-i"], ["underline", _t("Sottolineato (Ctrl+U)"), "U", "t-u"], ["strike", _t("Barrato"), "S", "t-s"], ["mark", _t("Evidenzia"), "i-hl"], ["color", _t("Colore del testo"), "i-palette"], "|",
+  ["bold", _t("Grassetto (Ctrl+B)"), "B", "t-b"], ["italic", _t("Corsivo (Ctrl+I)"), "I", "t-i"], ["underline", _t("Sottolineato (Ctrl+U)"), "U", "t-u"], ["strike", _t("Barrato"), "S", "t-s"], ["color", _t("Colore del testo"), "i-palette", "t-color"], ["mark", _t("Evidenzia"), "i-hl"], "|",
   ["ul", _t("Elenco puntato"), "i-ul"], ["ol", _t("Elenco numerato"), "i-ol"], ["check", _t("Lista di controllo (Ctrl+Shift+C)"), "i-check"], ["outdent", _t("Riduci rientro (Maiusc+Tab)"), "i-outdent"], ["indent", _t("Aumenta rientro (Tab)"), "i-indent"], "|",
   ["quote", _t("Citazione"), "i-quote"], ["code", _t("Blocco di codice"), "i-code"], ["table", _t("Tabella"), "i-table"], ["link", _t("Link (Ctrl+K nel testo)"), "i-link"], ["notelink", _t("Collega un'altra nota"), "i-notelink"], ["hr", _t("Linea divisoria"), "i-hr"], ["secret", _t("Password cifrata (Wallet)"), "i-lock"], ["image", _t("Immagine"), "i-image"], ["attach", _t("Allega file"), "i-clip"], "|",
   ["clear", _t("Rimuovi formattazione"), "i-clear"],
@@ -4193,11 +4193,12 @@ function toggleBlock(tag) {
 }
 
 function placeCaret(el, atStart) { const r = document.createRange(); r.selectNodeContents(el); r.collapse(!!atStart); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
-const COLORS = [["c-red", _t("Rosso")], ["c-orange", _t("Arancione")], ["c-green", _t("Verde")], ["c-blue", _t("Blu")], ["c-purple", _t("Viola")], ["c-gray", _t("Grigio")]];
-const COLOR_RE = /^c-(red|orange|green|blue|purple|gray)$/;
+const COLORS = [["c-red", _t("Rosso")], ["c-orange", _t("Arancione")], ["c-yellow", _t("Giallo")], ["c-green", _t("Verde")], ["c-teal", _t("Verde acqua")], ["c-blue", _t("Blu")], ["c-purple", _t("Viola")], ["c-pink", _t("Rosa")], ["c-brown", _t("Marrone")], ["c-gray", _t("Grigio")]];
+const COLOR_RE = /^c-(red|orange|yellow|green|teal|blue|purple|pink|brown|gray)$/;
 function colorMenu(btn) {
   const range = saveRange();
   const apply = (c) => {
+    if (c) { lsSet("quaderno.lastcolor", c); }
     restoreRange(range);
     const old = closestSel('span[class^="c-"]');
     if (range && range.collapsed) { if (old) { if (c) old.className = c; else old.replaceWith(...old.childNodes); } else toast(_t("Seleziona prima del testo da colorare.")); scheduleSave(); return; }
@@ -4544,7 +4545,110 @@ function updateToolbarState() {
     notelink: !!closestSel("a[data-note]"), color: !!closestSel('span[class^="c-"]'), table: !!closestSel("table"),
   };
   document.querySelectorAll("#toolbar [data-cmd]").forEach((b) => b.classList.toggle("on", !!on[b.dataset.cmd]));
+  paintColorBtns();
 }
+function paintColorBtns() {
+  const cur = selInBody() && closestSel('span[class^="c-"]'), c = cur ? cur.className : lsGet("quaderno.lastcolor") || "c-red";
+  document.querySelectorAll(".t-color").forEach((b) => { b.style.setProperty("--cb", COLOR_RE.test(c) ? `var(--${c})` : "var(--c-red)"); });
+}
+
+/* ---------- floating menu over a selection ----------
+   Whenever text is selected, a small bar appears just above it: copy, cut, paste and the quick styles, so they are
+   at hand even when the formatting toolbar is far away, cut off in a narrow window or hidden by the phone keyboard.
+   On touch screens it goes below the selection, so it does not cover the phone's own copy/paste bubble. */
+const SELBAR = [
+  ["copy", _t("Copia (Ctrl+C)"), "i-copy"], ["cut", _t("Taglia, per spostare il testo (Ctrl+X)"), "i-cut"], ["paste", _t("Incolla al posto della selezione (Ctrl+V)"), "i-paste"], "|",
+  ["bold", _t("Grassetto (Ctrl+B)"), "B", "t-b"], ["italic", _t("Corsivo (Ctrl+I)"), "I", "t-i"], ["underline", _t("Sottolineato (Ctrl+U)"), "U", "t-u"], ["strike", _t("Barrato"), "S", "t-s"], "|",
+  ["color", _t("Colore del testo"), "i-palette", "t-color"], ["mark", _t("Evidenzia"), "i-hl"], ["clear", _t("Rimuovi formattazione"), "i-clear"],
+];
+const selBar = document.createElement("div");
+selBar.className = "sel-bar"; selBar.id = "selBar"; selBar.hidden = true;
+selBar.setAttribute("role", "toolbar"); selBar.setAttribute("aria-label", _t("Menu rapido della selezione"));
+selBar.innerHTML = SELBAR.map((t) => t === "|" ? '<span class="sep"></span>' :
+  `<button type="button" data-sb="${t[0]}" title="${t[1]}" aria-label="${t[1]}"${t[3] ? ` class="${t[3]}"` : ""}>${t[2].startsWith("i-") ? ic(t[2]) : t[2]}</button>`).join("");
+document.body.appendChild(selBar);
+const SB_EDIT = new Set(["cut", "paste", "bold", "italic", "underline", "strike", "mark", "color", "clear"]);
+let sbDrag = false, sbTimer = 0, sbClip = 0, sbKeep = null;   // sbKeep: what Copy/Cut took, for when the browser won't read the clipboard   // sbClip: until when a click in the text offers just "Paste" (after Copy or Cut)
+function sbViewport() { const v = window.visualViewport; return v ? { top: v.offsetTop, bottom: v.offsetTop + v.height, left: v.offsetLeft, right: v.offsetLeft + v.width } : { top: 0, bottom: innerHeight, left: 0, right: innerWidth }; }
+function hideSelBar() { selBar.hidden = true; }
+function placeSelBar() {
+  const r = selInBody(), sk = document.querySelector(".sk:not([hidden])");
+  const editable = edBody.isContentEditable && !S.readOnly;
+  const pasteOnly = !!r && r.collapsed && editable && Date.now() < sbClip;
+  if (!r || (r.collapsed ? !pasteOnly : !r.toString().trim() && !r.cloneContents().querySelector("img")) || sbDrag || sk || !ed.id) { hideSelBar(); return; }
+  const vp = sbViewport();
+  const rects = [...r.getClientRects()].filter((x) => x.width || x.height);
+  if (!rects.length && r.collapsed) {   // a bare caret: measure the character next to it, or the line it sits in
+    const n = r.startContainer, o = r.startOffset, cr = document.createRange();
+    if (n.nodeType === 3 && n.length) { if (o > 0) cr.setStart(n, o - 1), cr.setEnd(n, o); else cr.setStart(n, 0), cr.setEnd(n, 1); const q = cr.getBoundingClientRect(); rects.push(new DOMRect(o > 0 ? q.right : q.left, q.top, 1, q.height)); }
+    else { const el = n.nodeType === 1 ? (n.childNodes[o] && n.childNodes[o].nodeType === 1 ? n.childNodes[o] : n) : n.parentElement; const q = el.getBoundingClientRect(); rects.push(new DOMRect(q.left + 8, q.top, 1, Math.min(q.height, 28) || 20)); }
+  }
+  const box = rects.length ? rects : [r.getBoundingClientRect()];
+  const first = box[0], last = box[box.length - 1];
+  const sc = $("#edScroll").getBoundingClientRect();
+  const top = Math.max(first.top, sc.top, vp.top), bottom = Math.min(last.bottom, sc.bottom, vp.bottom);
+  if (!sc.width || !sc.height || !rects.length || top >= bottom) { hideSelBar(); return; }   // note closed, or the selection is scrolled out of sight
+  selBar.querySelectorAll("[data-sb]").forEach((b) => { b.hidden = pasteOnly ? b.dataset.sb !== "paste" : !editable && SB_EDIT.has(b.dataset.sb); });
+  selBar.querySelectorAll(".sep").forEach((s) => { s.hidden = !editable || pasteOnly; });
+  const q = (c) => { try { return document.queryCommandState(c); } catch (e) { return false; } };
+  const on = { bold: q("bold"), italic: q("italic"), underline: q("underline"), strike: q("strikeThrough"), mark: !!closestSel("mark"), color: !!closestSel('span[class^="c-"]') };
+  selBar.querySelectorAll("[data-sb]").forEach((b) => b.classList.toggle("on", !!on[b.dataset.sb])); paintColorBtns();
+  selBar.hidden = false;
+  const w = selBar.offsetWidth, h = selBar.offsetHeight, touch = matchMedia("(pointer: coarse)").matches;
+  let y = touch ? bottom + 14 : top - h - 10;
+  if (!touch && y < Math.max(vp.top, sc.top) + 4) y = bottom + 10;
+  if (touch && y + h > vp.bottom - 4) y = top - h - 14;
+  y = Math.max(vp.top + 4, Math.min(y, vp.bottom - h - 4));
+  const mid = touch ? (last.left + last.right) / 2 : (first.left + (rects.length > 1 ? first.right : last.right)) / 2;
+  const lo = Math.max(vp.left + 6, w + 12 <= sc.width ? sc.left + 6 : 0), hi = Math.min(vp.right, w + 12 <= sc.width ? sc.right : Infinity) - w - 6;   // stay over the note when it fits
+  const x = Math.max(lo, Math.min(mid - w / 2, hi));
+  selBar.style.left = x + "px"; selBar.style.top = y + "px";
+}
+function queueSelBar(ms = 160) { clearTimeout(sbTimer); sbTimer = setTimeout(placeSelBar, ms); }
+async function pasteFromClipboard() {
+  const range = saveRange();
+  let html = "", txt = "";
+  try {
+    if (navigator.clipboard && navigator.clipboard.read) {
+      for (const it of await navigator.clipboard.read()) {
+        if (!html && it.types.includes("text/html")) html = await (await it.getType("text/html")).text();
+        if (!txt && it.types.includes("text/plain")) txt = await (await it.getType("text/plain")).text();
+      }
+    } else txt = await navigator.clipboard.readText();
+  } catch (e) {
+    if (!sbKeep) { restoreRange(range); toast(_t("Il browser non lascia incollare da qui: usa Ctrl+V (o tieni premuto e scegli Incolla).")); return; }
+    html = sbKeep.html; txt = sbKeep.text;
+  }
+  restoreRange(range);
+  if (html) { exec("insertHTML", sanitize(html)); hydrate(edBody, false); }
+  else if (txt) exec("insertText", txt);
+  else { toast(_t("Non c'è niente da incollare: copia o taglia prima del testo.")); return; }
+  sbClip = 0; scheduleSave(); hideSelBar();
+}
+selBar.addEventListener("mousedown", (e) => e.preventDefault());
+selBar.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-sb]");
+  if (!b) return;
+  const c = b.dataset.sb;
+  if (c === "copy" || c === "cut") { const r = selInBody(); if (r) { const d = document.createElement("div"); d.appendChild(r.cloneContents()); sbKeep = { html: d.innerHTML, text: r.toString() }; } }
+  if (c === "copy") { const ok = document.execCommand("copy"); if (ok) sbClip = Date.now() + 120000; toast(ok ? _t("Copiato: fai clic dove vuoi e premi Incolla.") : _t("Il browser non lascia copiare da qui: usa Ctrl+C.")); hideSelBar(); return; }
+  if (S.readOnly || !edBody.isContentEditable) return;
+  if (c === "cut") {
+    const ok = document.execCommand("cut");
+    if (ok) { sbClip = Date.now() + 120000; scheduleSave(); toast(_t("Tagliato: fai clic dove vuoi spostarlo e premi Incolla.")); } else toast(_t("Il browser non lascia tagliare da qui: usa Ctrl+X."));
+    hideSelBar(); return;
+  }
+  if (c === "paste") { await pasteFromClipboard(); return; }
+  await runCmd(c, b);
+  if (c !== "color") queueSelBar(0);
+});
+edBody.addEventListener("pointerdown", (e) => { if (e.button === 0 && e.pointerType === "mouse") { sbDrag = true; hideSelBar(); } });
+document.addEventListener("pointerup", () => { if (sbDrag) { sbDrag = false; queueSelBar(60); } });
+document.addEventListener("selectionchange", () => { if (selBar.hidden) queueSelBar(); else queueSelBar(30); });
+document.addEventListener("scroll", () => { if (!selBar.hidden || selInBody()) queueSelBar(40); }, true);
+addEventListener("resize", () => queueSelBar(80));
+if (window.visualViewport) { visualViewport.addEventListener("resize", () => queueSelBar(80)); visualViewport.addEventListener("scroll", () => queueSelBar(40)); }
+edBody.addEventListener("keydown", (e) => { if (e.key === "Escape" && !selBar.hidden) { e.stopPropagation(); hideSelBar(); } });
 
 /* ---------- attachments ---------- */
 const uploadErr = (e, f) => e && e.code === "quota_exceeded" ? _t("Spazio esaurito su questo dispositivo: libera spazio e riprova.") : `${_t("Non riesco ad allegare “")}${f.name}”.`;
@@ -5035,7 +5139,7 @@ h1.t{font:700 30px/1.2 "Segoe UI",system-ui,sans-serif;margin:0 0 8px}.m{font:13
 .tag{background:#eceff4;border-radius:99px;padding:1px 9px}img{max-width:100%;height:auto;border-radius:8px;display:block;margin:.6em 0}a{color:#2f54d4}
 a.att{display:inline-block;border:1px solid #e2e6ed;border-radius:8px;padding:3px 10px;font:14px "Segoe UI",system-ui,sans-serif;color:#1a1f29;text-decoration:none}a.att::before{content:"\\1F4CE  "}
 blockquote{border-left:3px solid #2f54d4;margin:.8em 0;padding-left:1em;color:#646d7e;font-style:italic}pre{background:#f4f6f9;padding:12px 14px;border-radius:8px;white-space:pre-wrap;font:14px/1.55 Consolas,monospace}
-.c-red{color:#c53030}.c-orange{color:#c05621}.c-green{color:#2f855a}.c-blue{color:#2b6cb0}.c-purple{color:#6b46c1}.c-gray{color:#718096}
+.c-red{color:#c53030}.c-orange{color:#c05621}.c-yellow{color:#a17a00}.c-green{color:#2f855a}.c-teal{color:#1f7a7a}.c-blue{color:#2b6cb0}.c-purple{color:#6b46c1}.c-pink{color:#c2337a}.c-brown{color:#8a5a2b}.c-gray{color:#718096}
 mark{background:#fff0a3}hr{border:0;border-top:1px solid #e2e6ed;margin:1.4em 0}td,th{border:1px solid #e2e6ed;padding:4px 8px}table{border-collapse:collapse}
 ul[data-type=checklist]{list-style:none;padding-left:.2em}ul[data-type=checklist]>li::before{content:"\\2610  "}ul[data-type=checklist]>li[data-checked=true]::before{content:"\\2611  "}ul[data-type=checklist]>li[data-checked=true]{text-decoration:line-through;color:#646d7e}
 @media(prefers-color-scheme:dark){body{background:#12151b;color:#e6e9ef}.tag{background:#232835}pre{background:#181c24}mark{background:#5e5316}a{color:#84a0ff}a.att{color:#e6e9ef;border-color:#272c37}}

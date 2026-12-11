@@ -1358,5 +1358,16 @@ window.QUADERNO_EN = {
 "” verrà cancellata definitivamente. Non potrai recuperarla.": "” will be deleted permanently. You won't be able to recover it.",
 "” è troppo grande: il limite è 100 MB.": "” is too big: the limit is 100 MB.",
 "”: trascina o usa le frecce": "”: drag or use the arrow keys",
+"Copia (Ctrl+C)": "Copy (Ctrl+C)",
+"Taglia, per spostare il testo (Ctrl+X)": "Cut, to move the text (Ctrl+X)",
+"Incolla al posto della selezione (Ctrl+V)": "Paste over the selection (Ctrl+V)",
+"Menu rapido della selezione": "Quick menu for the selection",
+"Il browser non lascia incollare da qui: usa Ctrl+V (o tieni premuto e scegli Incolla).": "The browser doesn't allow pasting from here: use Ctrl+V (or press and hold, then choose Paste).",
+"Non c'è niente da incollare: copia o taglia prima del testo.": "There's nothing to paste: copy or cut some text first.",
+"Copiato: fai clic dove vuoi e premi Incolla.": "Copied: click where you want it and press Paste.",
+"Il browser non lascia copiare da qui: usa Ctrl+C.": "The browser doesn't allow copying from here: use Ctrl+C.",
+"Tagliato: fai clic dove vuoi spostarlo e premi Incolla.": "Cut: click where you want to move it and press Paste.",
+"Il browser non lascia tagliare da qui: usa Ctrl+X.": "The browser doesn't allow cutting from here: use Ctrl+X.",
+"Verde acqua": "Teal",
 "🔔 Promemoria: ": "🔔 Reminder: "
 };

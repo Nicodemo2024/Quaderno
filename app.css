@@ -16,6 +16,7 @@
   --danger-soft: #fbe9e9;
   --star: #d69b00;
   --c-red: #c53030; --c-orange: #c05621; --c-green: #2f855a; --c-blue: #2b6cb0; --c-purple: #6b46c1; --c-gray: #718096;
+  --c-yellow: #a17a00; --c-teal: #1f7a7a; --c-pink: #c2337a; --c-brown: #8a5a2b;
   --side: #1a2130;
   --side-fg: #d8dde7;
   --side-muted: #8b94a7;
@@ -37,7 +38,7 @@
     --bg: #12151b; --surface: #181c24; --fg: #e6e9ef; --muted: #959eaf; --line: #272c37; --chip: #232835;
     --accent: #84a0ff; --accent-soft: #1f2747; --accent-fg: #0d1015; --mark: #5e5316;
     --danger: #ff8080; --danger-soft: #3a1d20; --star: #f0c24a;
-    --c-red: #fc8181; --c-orange: #f6ad55; --c-green: #68d391; --c-blue: #63b3ed; --c-purple: #b794f4; --c-gray: #a0aec0;
+    --c-red: #fc8181; --c-orange: #f6ad55; --c-green: #68d391; --c-blue: #63b3ed; --c-purple: #b794f4; --c-gray: #a0aec0; --c-yellow: #f6e05e; --c-teal: #4fd1c5; --c-pink: #f687b3; --c-brown: #d6a66f;
     --side: #0d1016; --side-fg: #cfd5e0; --side-muted: #7c859a; --side-hover: #191e28; --side-active: #222b40;
     --shadow: 0 10px 30px rgba(0, 0, 0, .5);
     --pp-yellow: #2b2714; --pp-green: #172a1d; --pp-blue: #15233a; --pp-pink: #301b25; --pp-purple: #241d39; --pp-orange: #2f2316; --pp-gray: #22262e;
@@ -52,7 +53,7 @@
   --bg: #12151b; --surface: #181c24; --fg: #e6e9ef; --muted: #959eaf; --line: #272c37; --chip: #232835;
   --accent: #84a0ff; --accent-soft: #1f2747; --accent-fg: #0d1015; --mark: #5e5316;
   --danger: #ff8080; --danger-soft: #3a1d20; --star: #f0c24a;
-    --c-red: #fc8181; --c-orange: #f6ad55; --c-green: #68d391; --c-blue: #63b3ed; --c-purple: #b794f4; --c-gray: #a0aec0;
+    --c-red: #fc8181; --c-orange: #f6ad55; --c-green: #68d391; --c-blue: #63b3ed; --c-purple: #b794f4; --c-gray: #a0aec0; --c-yellow: #f6e05e; --c-teal: #4fd1c5; --c-pink: #f687b3; --c-brown: #d6a66f;
   --side: #0d1016; --side-fg: #cfd5e0; --side-muted: #7c859a; --side-hover: #191e28; --side-active: #222b40;
   --shadow: 0 10px 30px rgba(0, 0, 0, .5);
   --pp-yellow: #2b2714; --pp-green: #172a1d; --pp-blue: #15233a; --pp-pink: #301b25; --pp-purple: #241d39; --pp-orange: #2f2316; --pp-gray: #22262e;
@@ -318,6 +319,7 @@ kbd { font-family: var(--f-mono); font-size: 11.5px; background: var(--chip); bo
 .ed-body table { border-collapse: collapse; margin: .6em 0; display: block; overflow-x: auto; max-width: 100%; }
 .ed-body td, .ed-body th { border: 1px solid var(--line); padding: 4px 8px; }
 .c-red { color: var(--c-red); } .c-orange { color: var(--c-orange); } .c-green { color: var(--c-green); } .c-blue { color: var(--c-blue); } .c-purple { color: var(--c-purple); } .c-gray { color: var(--c-gray); }
+.c-yellow { color: var(--c-yellow); } .c-teal { color: var(--c-teal); } .c-pink { color: var(--c-pink); } .c-brown { color: var(--c-brown); }
 .ed-body a[data-note] { text-decoration: none; border-bottom: 1px dashed currentColor; cursor: pointer; }
 .ed-body a[data-note]::before { content: "↪ "; font-size: .85em; }
 .ed-body td:focus-within, .ed-body th:focus-within { outline: 2px solid var(--accent-soft); }
@@ -975,3 +977,27 @@ img[data-od]:not([src]) { min-height: 60px; min-width: 60px; background: var(--c
 .app.paged .list-resizer, .app.list-dragging * { user-select: none; }
 .app.list-dragging { cursor: col-resize; }
 @media (max-width: 680px) { .list-resizer { display: none; } }
+
+/* floating menu over a selection */
+.sel-bar { position: fixed; z-index: 44; display: flex; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 12px); align-items: center; gap: 1px; padding: 4px; background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 11px; box-shadow: var(--shadow), 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent); animation: selbar-in .12s ease-out; }
+.sel-bar[hidden] { display: none; }
+.sel-bar button { border: 0; background: none; height: 34px; min-width: 34px; padding: 0 7px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); font-weight: 600; font-size: 14px; flex: none; }
+.sel-bar button[hidden] { display: none; }
+.sel-bar button:hover, .sel-bar button:focus-visible { background: var(--chip); color: var(--fg); }
+.sel-bar button.on { background: var(--accent-soft); color: var(--accent); }
+.sel-bar .sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; flex: none; }
+.sel-bar .sep[hidden] { display: none; }
+.sel-bar .t-b { font-weight: 700; }
+.sel-bar .t-i { font-style: italic; font-family: var(--f-page); font-size: 17px; font-weight: 400; }
+.sel-bar .t-u { text-decoration: underline; }
+.sel-bar .t-s { text-decoration: line-through; }
+@keyframes selbar-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .sel-bar { animation: none; } }
+@media (pointer: coarse) { .sel-bar button { height: 40px; min-width: 38px; padding: 0 5px; } }
+@media print { .sel-bar { display: none !important; } }
+/* the text-colour button: an A with a bar in the current colour, so it is easy to find */
+.toolbar button.t-color, .sel-bar button.t-color { position: relative; color: var(--fg); }
+.toolbar button.t-color::after, .sel-bar button.t-color::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 4px; height: 4px; border-radius: 2px; background: var(--cb, var(--c-red)); }
+.toolbar button.t-color .ic, .sel-bar button.t-color .ic { margin-top: -4px; stroke-width: 2.2; }
+/* on a wide screen the toolbar wraps on two rows instead of hiding the last tools */
+@media (min-width: 701px) { .toolbar { flex-wrap: wrap; row-gap: 2px; overflow-x: visible; } }

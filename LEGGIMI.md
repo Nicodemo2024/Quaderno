@@ -322,6 +322,18 @@ Le **Attività** di Quaderno si possono sincronizzare con **Microsoft To Do**, n
   - In Quaderno scegli: **Togli e tieni le attività** (restano, ma non si aggiornano più) oppure **Togli e cancella da Quaderno quelle di To Do** (spariscono da Quaderno le attività arrivate da To Do; quelle nate in Quaderno restano).
 - Se la sincronizzazione è attiva ma su un dispositivo To Do non è collegato, quel dispositivo lo dice e propone **Collega qui** o **Togli la sincronizzazione**.
 
+## Menu flottante sulla selezione
+
+Quando selezioni del testo in una nota, sopra la selezione compare un piccolo menu. Sul telefono compare sotto, per non coprire il menu Copia/Incolla del telefono. Serve quando la barra degli stili è lontana o nascosta, per esempio nelle note lunghe:
+
+- **Copia** e **Taglia**. Dopo averli usati, fai clic nel punto in cui vuoi mettere il testo: compare il solo pulsante **Incolla**. Così sposti un pezzo di testo senza risalire alla barra.
+- **Incolla** sostituisce il testo selezionato con quello copiato.
+- **Grassetto, Corsivo, Sottolineato e Barrato.**
+- **Colore del testo**: è la **A** con la barretta colorata, che mostra il colore del testo selezionato o l'ultimo usato. I colori sono dieci: rosso, arancione, giallo, verde, verde acqua, blu, viola, rosa, marrone e grigio.
+- **Evidenzia** e **Rimuovi formattazione.**
+
+Il menu si chiude con Esc o facendo clic altrove. Sullo schermo del PC la barra degli stili ora va a capo invece di nascondere gli ultimi strumenti. La **A** del colore si trova subito dopo B, I, U e S.
+
 ## Larghezza dell'elenco delle note
 
 - Tra l'elenco delle note e la nota c'è una maniglia (⋮): trascinala a sinistra per stringere l'elenco e dare più spazio alla nota o alla vista multipla, a destra per allargarlo (da 200 a 640 pixel).

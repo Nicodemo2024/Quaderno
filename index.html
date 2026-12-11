@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=20261210b">
+<link rel="stylesheet" href="app.css?v=20261211a">
 <!-- With a PIN, nothing of the notes is drawn until it is typed: the lock is on before the page appears. -->
 <script>try { if (localStorage.getItem("quaderno.pinon") === "1") document.documentElement.classList.add("pin-locked"); } catch (e) {}</script>
 </head>
@@ -55,6 +55,8 @@
   <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
   <symbol id="i-hide" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 6.2A9.6 9.6 0 0 1 12 6c5 0 8.5 4.5 9 6-.3.8-1.2 2.3-2.7 3.6M6.4 7.9C4.6 9.2 3.4 11 3 12c.5 1.5 4 6 9 6 1.5 0 2.8-.4 4-1"/><path d="M9.9 10a3 3 0 0 0 4.1 4.1"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
+  <symbol id="i-cut" viewBox="0 0 24 24"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M8.2 14.8 19 4M15.8 14.8 5 4"/></symbol>
+  <symbol id="i-paste" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2zM9 11h6M9 15h4"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></symbol>
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
@@ -255,9 +257,9 @@
 <input type="file" id="enexInput" accept=".enex,application/enex+xml,application/xml,text/xml" multiple hidden>
 <input type="file" id="backupInput" accept=".json,application/json" hidden>
 
-<script src="i18n.js?v=20261210b"></script>
-<script src="config.js?v=20261210b"></script>
-<script src="cloud.js?v=20261210b"></script>
-<script src="app.js?v=20261210b"></script>
+<script src="i18n.js?v=20261211a"></script>
+<script src="config.js?v=20261211a"></script>
+<script src="cloud.js?v=20261211a"></script>
+<script src="app.js?v=20261211a"></script>
 </body>
 </html>
