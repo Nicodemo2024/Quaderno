@@ -1001,3 +1001,39 @@ img[data-od]:not([src]) { min-height: 60px; min-width: 60px; background: var(--c
 .toolbar button.t-color .ic, .sel-bar button.t-color .ic { margin-top: -4px; stroke-width: 2.2; }
 /* on a wide screen the toolbar wraps on two rows instead of hiding the last tools */
 @media (min-width: 701px) { .toolbar { flex-wrap: wrap; row-gap: 2px; overflow-x: visible; } }
+
+/* ---------- post-it in the web version ---------- */
+.pi-layer { position: fixed; inset: 0; z-index: 43; pointer-events: none; }
+.pi { position: absolute; pointer-events: auto; display: flex; flex-direction: column; min-width: 180px; min-height: 120px; max-width: 90vw; max-height: 85vh; resize: both; overflow: hidden;
+  background: var(--pi-paper, #fff4a3); color: #3b3520; border-radius: 4px 4px 14px 4px; box-shadow: 0 10px 24px rgba(40, 30, 0, .28), 0 1px 0 rgba(255, 255, 255, .6) inset; font-family: var(--f-ui); }
+.pi[hidden] { display: none; }
+.pi.min { min-height: 0; height: auto !important; resize: horizontal; }
+.pi.min .pi-body, .pi.min .pi-foot { display: none; }
+.pi.moving { opacity: .92; box-shadow: 0 16px 34px rgba(40, 30, 0, .35); }
+.pi-top { display: flex; align-items: center; gap: 2px; padding: 6px 6px 5px 12px; background: var(--pi-bar, #fce77d); border-bottom: 1px solid rgba(0, 0, 0, .08); cursor: grab; touch-action: none; user-select: none; }
+.pi.moving .pi-top { cursor: grabbing; }
+.pi-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.pi-top button { border: 0; background: none; color: #5c5230; width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; font-size: 14px; flex: none; }
+.pi-top button .ic { width: 15px; height: 15px; }
+.pi-top button:hover, .pi-top button:focus-visible { background: rgba(0, 0, 0, .09); color: #2a2412; }
+.pi-body { flex: 1; overflow: auto; padding: 8px 12px; font-size: 13.5px; line-height: 1.4; }
+.pi-body p { margin: 0 0 3px; }
+.pi-h { font-weight: 700; font-size: 14.5px; margin-top: 4px !important; }
+.pi-b { font-weight: 700; }
+.pi-li::before { content: "•  "; }
+.pi-todo.done { color: #8a8160; text-decoration: line-through; }
+.pi-gap { height: 8px; }
+.pi-empty { color: #8a8160; font-style: italic; }
+.pi-foot { display: flex; justify-content: flex-end; padding: 4px 18px 8px 10px; }
+.pi-go { border: 0; background: #3b3520; color: #fffbe6; border-radius: 7px; padding: 4px 14px; font-weight: 600; font-size: 13px; }
+.pi-go:hover { background: #221d0f; }
+@media print { .pi-layer { display: none !important; } }
+.pc-yellow { color: #f2d64b; } .pc-pink { color: #f3a0b6; } .pc-green { color: #9fd67c; } .pc-blue { color: #8cc4f5; } .pc-orange { color: #f7b462; } .pc-purple { color: #bfa5f3; } .pc-white { color: #e2e2dc; }
+.pop .sw.pc-white { box-shadow: inset 0 0 0 1px #b9b9b0; }
+/* the yellow post-it button next to Home */
+#btnPostit .ic { stroke: #9a7400; }
+#btnPostit .ic .pi-paper { fill: #ffe066; }
+#btnPostit:hover { background: color-mix(in srgb, #ffe066 30%, transparent); }
+#btnPostit.is-on { background: #ffe066; }
+#btnPostit.is-on .ic { stroke: #5c4500; }
+#btnPostit.is-on .ic .pi-paper { fill: #fff6c2; }

@@ -243,6 +243,7 @@ const Store = {
       await idb.set("meta", "linked", true);
     }
     onReady();
+    if (PostIt.later) { PostIt.later = false; PostIt.reconcile(); }   // the notes opened after the welcome screen
     if (mode === "cloud") {
       this.sync();
       this.loopTimer = setInterval(() => this.sync(), 60000);
@@ -265,6 +266,7 @@ const Store = {
     this.upq = (await idb.get("meta", "upq")) || [];
   },
   async wipeLocal() {
+    await PostIt.clearAll();                               // the notes leave this device: their post-its too
     await idb.wipe();
     this.recs = new Map(); S.items = new Map(); this.pending = new Set(); this.upq = [];
     Files.forget();
@@ -279,6 +281,7 @@ const Store = {
     this.recs.set(id, rec); this.pending.add(id);
     idb.set("items", id, rec).catch(() => toast(_t("Non riesco a salvare su questo dispositivo: lo spazio del browser è pieno o bloccato.")));
     OD.onPut(id, clean, prev);
+    PostIt.onPut(id, clean);
     this.schedulePush();
   },
   remove(id) {
@@ -292,6 +295,7 @@ const Store = {
       this.recs.set(id, rec); this.pending.add(id); idb.set("items", id, rec).catch(() => {});
     }
     if (prev && prev.kind === "note") OD.schedule(id);
+    PostIt.onRemove(id);
     this.schedulePush();
   },
   schedulePush() {
@@ -397,7 +401,7 @@ const Store = {
     for (const it of list) { const m = /^([\w.~-]{1,200})\.json$/.exec(it.name || ""); if (m && it.file) remote.set(m[1], it); }
     let changed = 0;
     for (const [id, rec] of [...this.recs]) {
-      if (rec.eTag && !rec.dirty && !remote.has(id)) { this.recs.delete(id); S.items.delete(id); await idb.del("items", id); changed++; }
+      if (rec.eTag && !rec.dirty && !remote.has(id)) { this.recs.delete(id); S.items.delete(id); await idb.del("items", id); PostIt.onRemove(id); changed++; }
     }
     const want = [];
     for (const [id, it] of remote) { const rec = this.recs.get(id); if (!rec || (!rec.dirty && rec.eTag !== it.eTag)) want.push([id, it]); }
@@ -419,6 +423,7 @@ const Store = {
     const rec = { data, eTag: eTag || null, dirty: false, deleted: false, ver: (old.ver || 0) + 1 };
     this.recs.set(id, rec); S.items.set(id, data);
     idb.set("items", id, rec).catch(() => {});
+    PostIt.onPut(id, data);                                // changed on another device: the post-it follows
   },
 };
 
@@ -1102,6 +1107,7 @@ function renderEditorMeta() {
   hb.title = n.home ? _t("In evidenza nella Home: tocca per togliere") : _t("Metti in evidenza nella Home");
   hb.setAttribute("aria-label", hb.title);
   hb.disabled = locked;
+  paintPostitBtn();
   const mvb = $("#btnMulti");
   mvb.hidden = isNarrow(); mvb.classList.toggle("is-on", MV.on); mvb.setAttribute("aria-pressed", MV.on ? "true" : "false");
   mvb.title = MV.on ? _t("Esci dalla vista multipla") : _t("Vista multipla: più note insieme, fino a 5");
@@ -2026,6 +2032,8 @@ function noteMenu(anchor) {
     { label: _t("Duplica nota"), icon: "i-copy", disabled: locked, action: duplicateNote },
     { label: n.pinned ? _t("Togli dalle scorciatoie") : _t("Aggiungi alle scorciatoie"), icon: "i-star", disabled: locked, action: () => patchNote(ed.id, { pinned: !n.pinned }, false) },
     { label: n.home ? _t("Togli dall'evidenza in Home") : _t("Metti in evidenza nella Home"), icon: "i-home", disabled: locked, action: () => toggleHome(ed.id) },
+    PostIt.avail ? { label: PostIt.ids.has(ed.id) ? _t("Togli dal desktop") : _t("Metti sul desktop"), icon: "i-paper", disabled: !!n.trashed, action: () => PostIt.toggle(ed.id) }
+      : !WebPostIt.phone && { label: WebPostIt.has(ed.id) ? _t("Togli il post-it") : _t("Metti come post-it"), icon: "i-paper", disabled: !!n.trashed, action: () => WebPostIt.toggle(ed.id) },
     "-",
     { label: n.reminder && !n.reminderDone ? _t("Modifica promemoria…") : _t("Imposta promemoria…"), icon: "i-bell", disabled: locked, action: () => setReminder(ed.id) },
     Store.sample && { label: _t("Assistente…"), icon: "i-spark", disabled: locked, action: () => aiMenu($("#btnNoteMore")) },
@@ -2039,6 +2047,377 @@ function noteMenu(anchor) {
     OD.on && { label: _t("Apri la copia leggibile in OneDrive"), icon: "i-cloud", action: () => OD.open(ed.id) },
   ], { alignRight: true });
 }
+
+/* ---------- post-it on the Windows desktop (only inside Quaderno.exe) ----------
+   The page sends Quaderno.exe a simplified copy of the note (title and lines of text), which it shows as an
+   always-on-top sticky note. "Apri" on the post-it reaches the page through GET /postit/open. */
+function postitLines(html) {
+  const t = document.createElement("template");
+  t.innerHTML = String(html || "");
+  const out = [];
+  const clean = (s) => String(s || "").replace(/\s+/g, " ").trim().slice(0, 300);
+  const push = (k, x, extra) => {
+    if (out.length >= 80) return;
+    if (k === "p" && !x) { const last = out[out.length - 1]; if (out.length && !(last.k === "p" && last.x === "")) out.push({ k: "p", x: "" }); return; }
+    out.push({ k, x, ...(extra || {}) });
+  };
+  const textOf = (el) => {
+    const c = el.cloneNode(true);
+    c.querySelectorAll("ul,ol,img,svg,script,style").forEach((e) => e.remove());
+    c.querySelectorAll("br").forEach((b) => b.replaceWith(" "));
+    c.querySelectorAll("td,th").forEach((e) => e.append(" "));
+    return clean(c.textContent);
+  };
+  const BLOCK = "p,div,ul,ol,h1,h2,h3,h4,h5,h6,pre,table,blockquote,hr,figure,section";
+  /* a paragraph: its lines (split at <br>); bold when all its text is bold */
+  const para = (el) => {
+    const c = el.cloneNode(true);
+    c.querySelectorAll("br").forEach((b) => b.replaceWith("\n"));
+    c.querySelectorAll("img,svg,script,style").forEach((e) => e.remove());
+    const lines = c.textContent.split("\n");
+    if (lines.length > 1) { lines.forEach((l) => push("p", clean(l))); return; }
+    const x = clean(lines[0]);
+    const strong = [...el.querySelectorAll("b,strong")].filter((b) => !b.parentElement.closest("b,strong")).map((b) => b.textContent).join(" ");
+    push("p", x, x && clean(strong) === x ? { b: true } : null);
+  };
+  const walk = (parent) => {
+    let run = null;                                       // text and inline elements outside any paragraph
+    const flush = () => { if (run) { para(run); run = null; } };
+    for (const node of [...parent.childNodes]) {
+      const el = node.nodeType === 1 ? node : null;
+      if (!el || !el.matches(BLOCK)) {
+        if (node.nodeType !== 1 && node.nodeType !== 3) continue;
+        if (!run) run = document.createElement("div");
+        run.appendChild(node.cloneNode(true));
+        continue;
+      }
+      flush();
+      const tag = el.tagName;
+      if (tag === "HR") push("p", "");
+      else if (/^H[1-6]$/.test(tag)) push("h", textOf(el));
+      else if (tag === "UL" || tag === "OL") {
+        const check = el.getAttribute("data-type") === "checklist";
+        for (const li of el.children) {
+          if (li.tagName !== "LI") continue;
+          if (check) push("todo", textOf(li), { done: li.getAttribute("data-checked") === "true" });
+          else push("li", textOf(li));
+          for (const sub of li.children) if (sub.tagName === "UL" || sub.tagName === "OL") walk({ childNodes: [sub] });
+        }
+      } else if (tag === "PRE") el.textContent.split("\n").forEach((l) => push("p", clean(l)));
+      else if (tag === "TABLE") el.querySelectorAll("tr").forEach((tr) => push("p", textOf(tr)));
+      else if (el.querySelector(BLOCK)) walk(el);
+      else para(el);
+    }
+    flush();
+  };
+  walk(t.content);
+  while (out.length && out[out.length - 1].k === "p" && !out[out.length - 1].x) out.pop();
+  return out;
+}
+
+const PostIt = {
+  avail: location.origin === "http://localhost:47213",
+  ids: new Set(), timers: new Map(), polling: false,
+  async call(method, path, body, keepalive) {
+    const headers = { "X-Quaderno": "1" };
+    if (body) headers["Content-Type"] = "application/json";
+    const r = await fetch("/postit" + path, { method, headers, body: body ? JSON.stringify(body) : undefined, cache: "no-store", keepalive: !!keepalive });
+    if (!r.ok) throw Object.assign(new Error("postit " + r.status), { status: r.status });
+    return r.status === 204 ? null : r.json();
+  },
+  /* re-send of a post-it already on the desktop: Quaderno.exe answers 404 if it was closed meanwhile (✕) */
+  update(id, keepalive) {
+    return this.call("POST", "", { ...this.payload(id), update: true }, keepalive).catch((e) => { if (e.status === 404) this.ids.delete(id); });
+  },
+  /* the notes leave this device (sign out, account change, notes erased): every post-it goes */
+  async clearAll() {
+    if (!this.avail) { WebPostIt.clearAll(); return; }
+    let ids = [...this.ids];
+    try { const j = await this.call("GET", "/list"); ids = (j && j.ids) || ids; } catch (e) {}
+    await Promise.all(ids.map((id) => this.call("DELETE", "/" + encodeURIComponent(id), null, true).catch(() => {})));
+    this.ids = new Set();
+  },
+  /* at start: a post-it whose note is gone or trashed is removed, the others get the latest text */
+  reconcile() {
+    if (!this.avail) { WebPostIt.render(); return; }
+    for (const id of [...this.ids]) {
+      const n = S.items.get(id);
+      if (!n || n.kind !== "note" || n.trashed) this.drop(id); else this.update(id);
+    }
+  },
+  /* the page is closing: what is still waiting goes now */
+  flush() {
+    for (const [id, t] of this.timers) { clearTimeout(t); this.update(id, true); }
+    this.timers.clear();
+  },
+  payload(id) {
+    const n = S.items.get(id) || {};
+    return { id, title: String(n.title || _t("Senza titolo")).slice(0, 300), label: _t("Apri").slice(0, 40), lines: postitLines(n.html) };
+  },
+  async refresh() {
+    if (!this.avail) return;
+    try { const j = await this.call("GET", "/list"); this.ids = new Set((j && j.ids) || []); }
+    catch (e) { if (e.status === 404 || e.status === 501) this.avail = false; }   // the web version served on the exe's address (for a test), not Quaderno.exe
+  },
+  async toggle(id) {
+    if (!this.avail) return;
+    try {
+      if (this.ids.has(id)) { await this.call("DELETE", "/" + encodeURIComponent(id)); this.ids.delete(id); toast(_t("Post-it tolto dal desktop")); }
+      else { flushEditor(); await this.call("POST", "", this.payload(id)); this.ids.add(id); toast(_t("Nota messa sul desktop")); }
+    } catch (e) { toast(_t("Non riesco a parlare con Quaderno.exe: chiudilo e riaprilo.")); }
+    paintPostitBtn();
+  },
+  /* a note on the desktop was saved here or arrived from another device: send it again, a moment later */
+  onPut(id, data) {
+    if (!this.avail) { WebPostIt.onPut(id, data); return; }
+    if ( !this.ids.has(id) || !data || data.kind !== "note") return;
+    clearTimeout(this.timers.get(id));
+    this.timers.set(id, setTimeout(() => {
+      this.timers.delete(id);
+      const n = S.items.get(id);
+      if (!n || n.trashed) this.drop(id);
+      else this.update(id);
+    }, 1500));
+  },
+  onRemove(id) { if (!this.avail) WebPostIt.onRemove(id); else if (this.ids.has(id)) this.drop(id); },
+  drop(id) { this.ids.delete(id); clearTimeout(this.timers.get(id)); this.call("DELETE", "/" + encodeURIComponent(id)).catch(() => {}); },
+  /* "Apri" on a post-it: Quaderno.exe keeps the note's id until the page asks for it */
+  async poll() {
+    if (this.polling || !S.ready) return;
+    this.polling = true;
+    try { const j = await this.call("GET", "/open"); if (j && j.id) goNote(j.id); } catch (e) {} finally { this.polling = false; }
+  },
+  start() {
+    if (!this.avail) { WebPostIt.start(); return; }
+    this.refresh().then(() => {
+      if (!this.avail) { WebPostIt.start(); return; }
+      if (S.ready) this.reconcile(); else this.later = true;
+    });
+    addEventListener("focus", () => this.refresh());
+    addEventListener("pagehide", () => this.flush());
+    setInterval(() => this.poll(), 2000);
+  },
+};
+window.QuadernoPostIt = { lines: postitLines, get avail() { return PostIt.avail; } };
+/* ---------- post-it in the web version (browser on PC, phone) ----------
+   Quaderno.exe draws post-its on the Windows desktop; a web page cannot. So, outside the exe:
+   - on a PC: yellow post-its float over Quaderno (drag by the top bar, resize from the corner, shrink to the title),
+     and one at a time can go "in primo piano" — a small Picture-in-Picture window that stays above every window
+     (Edge and Chrome), while Quaderno stays open;
+   - on a phone: no post-its at all (the user's choice, 2026-12-13): the button and the menu item are hidden.
+   The list, positions and sizes stay on this device (localStorage "quaderno.postits"), like the exe's post-its. */
+/* the post-it colours, the same as in Quaderno.exe: key, name, paper, top bar */
+const PI_COLORS = [["yellow", _t("Giallo"), "#fff4a3", "#fce77d"], ["pink", _t("Rosa"), "#ffd3de", "#f8b4c6"], ["green", _t("Verde"), "#d4f2c0", "#b7e39c"], ["blue", _t("Azzurro"), "#cde8ff", "#a9d4fa"], ["orange", _t("Arancione"), "#ffddb0", "#fbc685"], ["purple", _t("Lilla"), "#e6d9ff", "#d0bcf8"], ["white", _t("Bianco"), "#fafaf7", "#e8e8e2"]];
+const piColor = (k) => PI_COLORS.find((c) => c[0] === k) || PI_COLORS[0];
+/* the yellow post-it button next to Home: one click puts the note on the desktop (exe) or makes it a post-it (web) */
+function paintPostitBtn() {
+  const b = $("#btnPostit"), n = ed.id && S.items.get(ed.id);
+  if (!b || !n) return;
+  const on = PostIt.avail ? PostIt.ids.has(ed.id) : WebPostIt.has(ed.id);
+  b.classList.toggle("is-on", on);
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+  b.title = PostIt.avail ? (on ? _t("Togli dal desktop") : _t("Metti sul desktop")) : (on ? _t("Togli il post-it") : _t("Metti come post-it"));
+  b.setAttribute("aria-label", b.title);
+  b.disabled = !!n.trashed;
+  b.hidden = !PostIt.avail && WebPostIt.phone;            // no post-its on a phone
+}
+const WebPostIt = {
+  KEY: "quaderno.postits",
+  st: { ids: [], pos: {} }, timers: new Map(), pip: null, pipId: null, started: false, z: 1,
+  load() { try { const j = JSON.parse(lsGet(this.KEY) || "null"); if (j && Array.isArray(j.ids)) this.st = { ids: j.ids.filter((x) => typeof x === "string").slice(0, 30), pos: j.pos && typeof j.pos === "object" ? j.pos : {} }; } catch (e) {} },
+  save() { lsSet(this.KEY, JSON.stringify(this.st)); },
+  has(id) { return this.st.ids.includes(id); },
+  get phone() { return isNarrow() || matchMedia("(pointer: coarse) and (max-height: 500px)").matches; },
+  get pipOk() { return "documentPictureInPicture" in window && !this.phone; },
+  note(id) { const n = S.items.get(id); return n && n.kind === "note" && !n.trashed ? n : null; },
+  /* the note's text as the exe's post-it shows it: title, paragraphs, lists, check boxes */
+  linesHtml(n) {
+    return postitLines(n.html).map((l) => {
+      if (l.k === "h") return `<p class="pi-h">${esc(l.x)}</p>`;
+      if (l.k === "li") return `<p class="pi-li">${esc(l.x)}</p>`;
+      if (l.k === "todo") return `<p class="pi-todo${l.done ? " done" : ""}"><span aria-hidden="true">${l.done ? "☑" : "☐"}</span> ${esc(l.x)}</p>`;
+      return l.x ? `<p${l.b ? ' class="pi-b"' : ""}>${esc(l.x)}</p>` : '<p class="pi-gap"></p>';
+    }).join("") || `<p class="pi-empty">${esc(_t("Nota vuota"))}</p>`;
+  },
+  start() {
+    if (this.started) return;
+    this.started = true;
+    this.load();
+    const layer = document.createElement("div");
+    layer.id = "postitLayer"; layer.className = "pi-layer";
+    document.body.appendChild(layer);
+    layer.addEventListener("click", (e) => this.click(e));
+    layer.addEventListener("pointerdown", (e) => this.drag(e));
+    const ctx = (e) => { const el = e.target.closest("[data-pi]"); if (!el) return; e.preventDefault(); this.colorMenu(el.dataset.pi, { x: e.clientX, y: e.clientY }); };
+    layer.addEventListener("contextmenu", ctx);
+    this.ro = new ResizeObserver((ents) => {
+      for (const en of ents) {
+        const el = en.target, id = el.dataset.pi, p = this.st.pos[id];
+        if (!p || p.min || el.hidden) continue;
+        const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
+        if (w && h && (w !== p.w || h !== p.h)) { p.w = w; p.h = h; clearTimeout(this.rsT); this.rsT = setTimeout(() => this.save(), 300); }
+      }
+    });
+    let mode = this.phone;
+    addEventListener("resize", () => { if (this.phone !== mode) { mode = this.phone; this.render(); } else this.clampAll(); });
+    if (S.ready) this.render(); else PostIt.later = true;
+  },
+  toggle(id) {
+    if (this.phone) return;                                // no post-its on a phone
+    if (this.has(id)) { this.remove(id); toast(_t("Post-it tolto")); return; }
+    if (this.st.ids.length >= 30) { toast(_t("Puoi tenere al massimo 30 post-it.")); return; }
+    flushEditor();
+    this.st.ids.push(id);
+    if (!this.st.pos[id]) {
+      const k = this.st.ids.length - 1, w = 260, h = 280;
+      this.st.pos[id] = { x: Math.max(8, innerWidth - w - 28 - (k % 6) * 26), y: 70 + (k % 6) * 30, w, h };
+    }
+    this.save(); this.render();
+    toast(_t("Post-it aggiunto: lo trovi sopra le note. Trascinalo dove vuoi."));
+  },
+  remove(id) {
+    this.st.ids = this.st.ids.filter((x) => x !== id);
+    delete this.st.pos[id];
+    if (this.pipId === id) this.closePip();
+    this.save(); this.render();
+  },
+  clearAll() { this.st = { ids: [], pos: {} }; this.save(); this.closePip(); if (this.started) this.render(); },
+  onPut(id, data) {
+    if (!this.has(id)) return;
+    clearTimeout(this.timers.get(id));
+    this.timers.set(id, setTimeout(() => { this.timers.delete(id); if (!this.note(id)) this.remove(id); else this.render(id); }, 600));
+  },
+  onRemove(id) { if (this.has(id)) this.remove(id); },
+  /* everything, or just one post-it after its note changed */
+  render(only) {
+    if (!this.started) return;
+    paintPostitBtn();
+    const gone = this.st.ids.filter((id) => S.ready && !this.note(id));
+    if (gone.length) { gone.forEach((id) => { delete this.st.pos[id]; }); this.st.ids = this.st.ids.filter((id) => !gone.includes(id)); this.save(); }
+    const layer = $("#postitLayer");
+    if (this.phone) {                                      // a phone shows no post-its; they come back on a PC-sized screen
+      [...layer.children].forEach((el) => this.ro.unobserve(el));
+      layer.innerHTML = "";
+      if (this.pip) this.closePip();
+      return;
+    }
+    const ids = only ? [only] : this.st.ids;
+    if (!only) [...layer.children].forEach((el) => { if (!this.has(el.dataset.pi)) { this.ro.unobserve(el); el.remove(); } });
+    for (const id of ids) {
+      const n = this.note(id); if (!n) continue;
+      let el = layer.querySelector(`[data-pi="${CSS.escape(id)}"]`);
+      if (!el) {
+        el = document.createElement("section");
+        el.className = "pi"; el.dataset.pi = id; el.setAttribute("aria-label", _t("Post-it"));
+        el.innerHTML = `<header class="pi-top" title="${esc(_t("Trascina per spostare"))}"><b class="pi-title"></b>`
+          + (this.pipOk ? `<button type="button" data-pip="${esc(id)}" title="${esc(_t("Tieni in primo piano su tutte le finestre"))}" aria-label="${esc(_t("Tieni in primo piano su tutte le finestre"))}"><svg class="ic"><use href="#i-windows"/></svg></button>` : "")
+          + `<button type="button" data-pim="${esc(id)}" class="pi-minb"></button>`
+          + `<button type="button" data-pix="${esc(id)}" title="${esc(_t("Togli il post-it"))}" aria-label="${esc(_t("Togli il post-it"))}">✕</button></header>`
+          + `<div class="pi-body"></div><footer class="pi-foot"><button type="button" class="pi-go" data-pio="${esc(id)}">${esc(_t("Apri"))}</button></footer>`;
+        layer.appendChild(el);
+        this.ro.observe(el);
+      }
+      const p = this.st.pos[id] || (this.st.pos[id] = { x: 40, y: 80, w: 260, h: 280 });
+      el.querySelector(".pi-title").textContent = n.title || _t("Senza titolo");
+      el.querySelector(".pi-body").innerHTML = this.linesHtml(n);
+      el.classList.toggle("min", !!p.min);
+      const col = piColor(p.c); el.style.setProperty("--pi-paper", col[2]); el.style.setProperty("--pi-bar", col[3]);
+      const mb = el.querySelector(".pi-minb"), ml = p.min ? _t("Allarga") : _t("Riduci");
+      mb.textContent = p.min ? "▢" : "–"; mb.title = ml; mb.setAttribute("aria-label", ml);
+      el.hidden = this.pipId === id;
+      el.style.left = p.x + "px"; el.style.top = p.y + "px";
+      el.style.width = p.w + "px"; el.style.height = p.min ? "" : p.h + "px";
+      this.clamp(el, p);
+      if (this.pipId === id) this.fillPip();
+    }
+  },
+  /* right click (press and hold on a phone): the colours, then open / remove */
+  colorMenu(id, at) {
+    const p = this.st.pos[id] || (this.st.pos[id] = { x: 40, y: 80, w: 260, h: 280 });
+    const cur = piColor(p.c)[0];
+    openMenu(at, [
+      { head: _t("Colore del post-it") },
+      ...PI_COLORS.map(([k, label]) => ({ label: label, swatch: "pc-" + k, k: k === cur ? "✓" : "", action: () => { p.c = k; this.save(); this.render(); } })),
+      "-",
+      { label: _t("Apri la nota"), icon: "i-fwd", action: () => goNote(id) },
+      { label: _t("Togli il post-it"), icon: "i-trash", action: () => { this.remove(id); toast(_t("Post-it tolto")); } },
+    ]);
+  },
+  clamp(el, p) {
+    const w = el.offsetWidth || p.w, h = el.offsetHeight || 40;
+    const x = Math.max(4 - w + 90, Math.min(p.x, innerWidth - 90)), y = Math.max(4, Math.min(p.y, innerHeight - 36));
+    if (x !== p.x || y !== p.y) { p.x = x; p.y = y; el.style.left = x + "px"; el.style.top = y + "px"; }
+  },
+  clampAll() { $$("#postitLayer .pi").forEach((el) => { const p = this.st.pos[el.dataset.pi]; if (p) this.clamp(el, p); }); },
+  click(e) {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const d = b.dataset;
+    if (d.pio) { goNote(d.pio); return; }
+    if (d.pix) { this.remove(d.pix); toast(_t("Post-it tolto")); return; }
+    if (d.pim) { const p = this.st.pos[d.pim]; if (p) { p.min = !p.min; this.save(); this.render(d.pim); } return; }
+    if (d.pip) this.openPip(d.pip);
+  },
+  /* drag by the top bar; the post-it comes to the front */
+  drag(e) {
+    const el = e.target.closest(".pi");
+    if (el) el.style.zIndex = ++this.z;               // bring it to the front (moving the node would swallow the click)
+    const top = e.target.closest(".pi-top");
+    if (!top || e.target.closest("button") || e.button !== 0) return;
+    const id = el.dataset.pi, p = this.st.pos[id];
+    if (!p) return;
+    e.preventDefault();
+    const sx = e.clientX - p.x, sy = e.clientY - p.y;
+    top.setPointerCapture(e.pointerId);
+    el.classList.add("moving");
+    const mv = (ev) => { p.x = Math.round(ev.clientX - sx); p.y = Math.round(ev.clientY - sy); el.style.left = p.x + "px"; el.style.top = p.y + "px"; };
+    const up = () => { top.removeEventListener("pointermove", mv); top.removeEventListener("pointerup", up); top.removeEventListener("pointercancel", up); el.classList.remove("moving"); this.clamp(el, p); this.save(); };
+    top.addEventListener("pointermove", mv); top.addEventListener("pointerup", up); top.addEventListener("pointercancel", up);
+  },
+  /* one post-it at a time in a small window that stays above every window (Document Picture-in-Picture) */
+  async openPip(id) {
+    if (!this.pipOk) { toast(_t("Il tuo browser non ha la finestra in primo piano: usa Edge o Chrome sul PC.")); return; }
+    const p = this.st.pos[id] || { w: 260, h: 280 };
+    try {
+      if (this.pip) this.closePip();
+      const w = await documentPictureInPicture.requestWindow({ width: Math.max(220, p.w), height: Math.max(200, p.h) });
+      this.pip = w; this.pipId = id;
+      const doc = w.document;
+      doc.title = _t("Post-it");
+      const st = doc.createElement("style");
+      st.textContent = PIP_CSS;
+      doc.head.appendChild(st);
+      doc.body.innerHTML = `<main class="pp"><header><b class="pp-title"></b><button type="button" class="pp-x" title="${esc(_t("Rimetti sopra le note"))}" aria-label="${esc(_t("Rimetti sopra le note"))}">✕</button></header><div class="pp-body"></div><footer><button type="button" class="pp-go">${esc(_t("Apri"))}</button></footer></main>`;
+      doc.querySelector(".pp-x").onclick = () => w.close();
+      doc.querySelector(".pp-go").onclick = () => { try { window.focus(); } catch (e) {} goNote(this.pipId); };
+      w.addEventListener("pagehide", () => { if (this.pip === w) { this.pip = null; this.pipId = null; this.render(); } });
+      this.fillPip();
+      this.render();
+    } catch (e) { toast(_t("Non riesco ad aprire la finestra in primo piano.")); }
+  },
+  fillPip() {
+    if (!this.pip) return;
+    const n = this.note(this.pipId), doc = this.pip.document;
+    if (!n) { this.closePip(); return; }
+    doc.querySelector(".pp-title").textContent = n.title || _t("Senza titolo");
+    const col = piColor((this.st.pos[this.pipId] || {}).c);
+    doc.documentElement.style.setProperty("--pi-paper", col[2]); doc.documentElement.style.setProperty("--pi-bar", col[3]);
+    doc.querySelector(".pp-body").innerHTML = this.linesHtml(n);
+  },
+  closePip() { const w = this.pip; this.pip = null; this.pipId = null; if (w) try { w.close(); } catch (e) {} },
+};
+const PIP_CSS = `html,body{margin:0;height:100%;background:var(--pi-paper,#fff4a3);color:#3b3520;font:14px/1.4 "Segoe UI",system-ui,sans-serif}
+.pp{display:flex;flex-direction:column;height:100%}
+.pp header{display:flex;align-items:center;gap:6px;padding:8px 8px 6px 12px;background:var(--pi-bar,#fce77d);border-bottom:1px solid rgba(0,0,0,.08)}
+.pp-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px}
+.pp button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;border-radius:6px}
+.pp-x{width:26px;height:26px}.pp-x:hover{background:rgba(0,0,0,.08)}
+.pp-body{flex:1;overflow:auto;padding:8px 12px}
+.pp-body p{margin:0 0 3px}.pi-h{font-weight:700;font-size:15px;margin-top:4px!important}.pi-b{font-weight:700}
+.pi-li::before{content:"•  "}.pi-todo.done{color:#8a8160;text-decoration:line-through}.pi-gap{height:8px}.pi-empty{color:#8a8160;font-style:italic}
+.pp footer{padding:6px 10px 10px;text-align:right}
+.pp-go{background:#3b3520!important;color:#fffbe6!important;padding:5px 14px;font-weight:600}`;
+
 
 /* ---------- search palette ---------- */
 const pal = { items: [], sel: 0 };
@@ -5947,6 +6326,7 @@ document.addEventListener("selectionchange", updateToolbarState);
 
 $("#edNotebook").addEventListener("change", (e) => moveNote(ed.id, e.target.value));
 $("#btnHome").onclick = () => { if (ed.id) toggleHome(ed.id); };
+$("#btnPostit").onclick = () => { if (!ed.id) return; if (PostIt.avail) PostIt.toggle(ed.id); else WebPostIt.toggle(ed.id); };
 $("#btnStar").onclick = () => { const n = S.items.get(ed.id); if (n) patchNote(ed.id, { pinned: !n.pinned }, false); };
 $("#btnNoteMore").onclick = (e) => noteMenu(e.currentTarget);
 $("#btnPaper").onclick = (e) => paperMenu(e.currentTarget);
@@ -6164,6 +6544,7 @@ addEventListener("resize", () => { if (MV.on && isNarrow()) MV.stop(); else if (
 
 const startNote = new URLSearchParams(location.search).get("nota");
 Store.init().then(() => {
+  PostIt.start();
   if (startNote && S.items.get(startNote)) goNote(startNote);
   if (lsGet("quaderno.todoPending")) { lsSet("quaderno.todoPending", ""); setTimeout(todoConnect, 800); }
   else TODO.soon(3000);

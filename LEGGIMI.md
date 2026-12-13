@@ -435,6 +435,31 @@ La versione si legge da sola dal codice `?v=` di `app.js` in `index.html`: basta
 - Il PIN tiene lontani i curiosi da un PC o telefono lasciato sbloccato. Le note sul dispositivo non sono cifrate: la protezione vera restano l'account Microsoft con la verifica in due passaggi e il blocco schermo del dispositivo.
 - Le notifiche dei promemoria continuano a mostrare il titolo della nota.
 
+## Post-it sul desktop (Quaderno.exe)
+
+- Il modo più veloce: il **tastino giallo a forma di post-it**, in alto accanto alla casetta della Home. Un clic mette la nota sul desktop, un altro la toglie. Quando è giallo pieno, la nota è già un post-it. Lo stesso tastino c'è anche nella versione web per PC (sul telefono no).
+- In una nota, menu **⋯ › Metti sul desktop**: la nota compare sul desktop come un foglietto giallo, **sempre davanti a tutte le finestre**. **Togli dal desktop**, oppure la **✕** sul post-it, lo toglie; la nota resta in Quaderno.
+- Il post-it mostra titolo e testo: titoli, elenchi, caselle ☐/☑ e righe in grassetto. Immagini e allegati no. Se il testo è lungo, finisce con "…".
+- **Colore**: fai clic con il tasto destro sul post-it e scegli giallo, rosa, verde, azzurro, arancione, lilla o bianco. Il colore resta anche dopo il riavvio. Dallo stesso menu puoi anche aprire la nota o togliere il post-it.
+- Si sposta trascinando la fascia in alto e si ridimensiona dall'angolo in basso a destra; ricorda dove l'hai messo.
+- **Apri ↗**, o un doppio clic sul testo, apre la nota in Quaderno. Se Quaderno è bloccato, prima chiede il PIN.
+- Il post-it **non usa il PIN**: chi guarda lo schermo legge quello che c'è scritto.
+- Resta anche con Quaderno chiuso e dopo il riavvio del PC: finché c'è almeno un post-it, Windows lo avvia all'accesso (voce "Quaderno post-it" nelle app di avvio).
+- Si aggiorna quando modifichi la nota, e anche quando arriva una modifica da un altro dispositivo mentre Quaderno è aperto su questo PC. Se cestini la nota, il post-it sparisce.
+- I post-it girano da una copia del programma, `%LOCALAPPDATA%\Quaderno\Quaderno-postit.exe`, così il `Quaderno.exe` in OneDrive non resta bloccato e si può aggiornare. Quando apri un Quaderno.exe più nuovo, la copia si aggiorna da sola.
+- Se esci da Quaderno o cancelli le note da questo dispositivo, anche i post-it spariscono.
+- Il testo dei post-it resta solo su questo PC, nella cartella `%LOCALAPPDATA%\Quaderno\postit`.
+
+## Post-it nella versione web (solo PC)
+
+Nel browser del PC, il tastino giallo accanto alla Home oppure il menu **⋯ › Metti come post-it**. Quaderno capisce da solo se è su un PC o su un telefono:
+
+- **Sul PC**: il post-it compare come foglietto colorato sopra le note. Lo sposti trascinando la barra in alto, lo ingrandisci dall'angolo in basso a destra, e con **–** lo riduci al solo titolo. **Apri** apre la nota.
+- **In primo piano** (Edge e Chrome sul PC): il pulsante con le finestrelle mette il post-it in una piccola finestra che resta davanti a tutte le altre, anche fuori dal browser. Una alla volta; la **✕** della finestrella lo rimette sopra le note. A differenza dell'exe, si chiude quando chiudi la scheda di Quaderno.
+- **Sul telefono** (Android e iPhone) i post-it non ci sono: il tastino giallo e la voce del menu non compaiono. I post-it messi dal PC restano e ricompaiono quando torni sul PC.
+- **Colore**: tasto destro sul post-it e scegli tra gli stessi colori dell'exe.
+- Elenco, posizione, misura e colore restano su questo dispositivo, come nell'exe. Il testo si aggiorna quando la nota cambia. Se la cestini, il post-it sparisce.
+
 ## Buono a sapersi
 
 - **Notifiche dei promemoria**: sul PC arrivano mentre la finestra di Quaderno è aperta. Su iPhone solo con l'app aggiunta alla schermata Home. In ogni caso compaiono anche dentro l'app.
@@ -453,6 +478,6 @@ In `Quaderno-app`:
 - `manifest.webmanifest` e `icons/` — installazione come app
 
 In `exe`:
-- `Quaderno.cs` — il programma per Windows: offre l'app su `http://localhost:47213/` e la apre in una finestra di Edge
+- `Quaderno.cs` — il programma per Windows: offre l'app su `http://localhost:47213/`, la apre in una finestra di Edge e mostra i post-it sul desktop
 - `build.ps1` — costruisce `dist\Quaderno.exe` con dentro i file di `Quaderno-app`
-- `test-server.ps1`, `test-launch.ps1` — prove automatiche dell'exe
+- `test-server.ps1`, `test-launch.ps1`, `test-postit-server.ps1`, `test-postit-window.ps1` — prove automatiche dell'exe

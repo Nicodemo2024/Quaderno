@@ -14,6 +14,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== self.location.origin) return;
+  if (/^\/postit(\/|$)/.test(u.pathname)) return;           // Quaderno.exe's post-it answers: never kept
   const key = u.origin + u.pathname;                       // saved without ?v=… or ?nota=…
   const req = e.request.mode === "navigate" ? e.request : new Request(e.request, { cache: "no-cache" });
   // Network first, so a new version arrives at once; the saved copy when offline.
