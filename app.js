@@ -2331,13 +2331,21 @@ const WebPostIt = {
       if (this.pipId === id) this.fillPip();
     }
   },
-  /* right click (press and hold on a phone): the colours, then open / remove */
+  /* on: the post-it goes in the always-on-top window (one at a time); off: back over the notes */
+  setOnTop(id, on) {
+    if (on) { this.openPip(id); return; }
+    if (this.pipId === id) { this.closePip(); this.render(); }
+  },
+  setColor(id, k) { const p = this.st.pos[id]; if (p) { p.c = k; this.save(); this.render(); } },
+  /* right click: the colours, always on top or not, then open / remove */
   colorMenu(id, at) {
     const p = this.st.pos[id] || (this.st.pos[id] = { x: 40, y: 80, w: 260, h: 280 });
     const cur = piColor(p.c)[0];
     openMenu(at, [
       { head: _t("Colore del post-it") },
-      ...PI_COLORS.map(([k, label]) => ({ label: label, swatch: "pc-" + k, k: k === cur ? "✓" : "", action: () => { p.c = k; this.save(); this.render(); } })),
+      ...PI_COLORS.map(([k, label]) => ({ label: label, swatch: "pc-" + k, k: k === cur ? "✓" : "", action: () => this.setColor(id, k) })),
+      "-",
+      { label: _t("Sempre in primo piano"), icon: "i-windows", k: this.pipId === id ? "✓" : "", action: () => this.setOnTop(id, this.pipId !== id) },
       "-",
       { label: _t("Apri la nota"), icon: "i-fwd", action: () => goNote(id) },
       { label: _t("Togli il post-it"), icon: "i-trash", action: () => { this.remove(id); toast(_t("Post-it tolto")); } },
@@ -2390,6 +2398,9 @@ const WebPostIt = {
       doc.body.innerHTML = `<main class="pp"><header><b class="pp-title"></b><button type="button" class="pp-x" title="${esc(_t("Rimetti sopra le note"))}" aria-label="${esc(_t("Rimetti sopra le note"))}">✕</button></header><div class="pp-body"></div><footer><button type="button" class="pp-go">${esc(_t("Apri"))}</button></footer></main>`;
       doc.querySelector(".pp-x").onclick = () => w.close();
       doc.querySelector(".pp-go").onclick = () => { try { window.focus(); } catch (e) {} goNote(this.pipId); };
+      doc.addEventListener("contextmenu", (e) => { e.preventDefault(); this.pipMenu(e.clientX, e.clientY); });
+      doc.addEventListener("click", (e) => { const m = doc.querySelector(".pp-menu"); if (m && !m.contains(e.target)) m.remove(); });
+      doc.addEventListener("keydown", (e) => { const m = doc.querySelector(".pp-menu"); if (m && e.key === "Escape") m.remove(); });
       w.addEventListener("pagehide", () => { if (this.pip === w) { this.pip = null; this.pipId = null; this.render(); } });
       this.fillPip();
       this.render();
@@ -2404,6 +2415,27 @@ const WebPostIt = {
     doc.documentElement.style.setProperty("--pi-paper", col[2]); doc.documentElement.style.setProperty("--pi-bar", col[3]);
     doc.querySelector(".pp-body").innerHTML = this.linesHtml(n);
   },
+  /* the same menu inside the always-on-top window, which is a page of its own */
+  pipMenu(x, y) {
+    const w = this.pip, id = this.pipId;
+    if (!w) return;
+    const doc = w.document, cur = piColor((this.st.pos[id] || {}).c)[0];
+    const old = doc.querySelector(".pp-menu"); if (old) old.remove();
+    const m = doc.createElement("div");
+    m.className = "pp-menu";
+    m.innerHTML = `<div class="pp-cols">${PI_COLORS.map(([k, label, paper, bar]) => `<button type="button" data-c="${k}" class="${k === cur ? "on" : ""}" title="${esc(label)}" aria-label="${esc(label)}" style="background:${paper};border-color:${bar}"></button>`).join("")}</div>`
+      + `<button type="button" data-a="top">✓ ${esc(_t("Sempre in primo piano"))}</button><button type="button" data-a="del">${esc(_t("Togli il post-it"))}</button>`;
+    doc.body.appendChild(m);
+    m.style.left = Math.max(4, Math.min(x, w.innerWidth - m.offsetWidth - 4)) + "px";
+    m.style.top = Math.max(4, Math.min(y, w.innerHeight - m.offsetHeight - 4)) + "px";
+    m.onclick = (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      m.remove();
+      if (b.dataset.c) this.setColor(id, b.dataset.c);
+      else if (b.dataset.a === "top") this.setOnTop(id, false);
+      else this.remove(id);
+    };
+  },
   closePip() { const w = this.pip; this.pip = null; this.pipId = null; if (w) try { w.close(); } catch (e) {} },
 };
 const PIP_CSS = `html,body{margin:0;height:100%;background:var(--pi-paper,#fff4a3);color:#3b3520;font:14px/1.4 "Segoe UI",system-ui,sans-serif}
@@ -2416,7 +2448,10 @@ const PIP_CSS = `html,body{margin:0;height:100%;background:var(--pi-paper,#fff4a
 .pp-body p{margin:0 0 3px}.pi-h{font-weight:700;font-size:15px;margin-top:4px!important}.pi-b{font-weight:700}
 .pi-li::before{content:"•  "}.pi-todo.done{color:#8a8160;text-decoration:line-through}.pi-gap{height:8px}.pi-empty{color:#8a8160;font-style:italic}
 .pp footer{padding:6px 10px 10px;text-align:right}
-.pp-go{background:#3b3520!important;color:#fffbe6!important;padding:5px 14px;font-weight:600}`;
+.pp-go{background:#3b3520!important;color:#fffbe6!important;padding:5px 14px;font-weight:600}
+.pp-menu{position:fixed;z-index:9;background:#fff;color:#2a2412;border:1px solid #cfc9b4;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.28);padding:5px;display:flex;flex-direction:column}
+.pp-menu>button{border:0;background:none;color:inherit;font:inherit;border-radius:5px;cursor:pointer;text-align:left;padding:6px 10px;font-size:13px}.pp-menu>button:hover{background:#f0eee6}
+.pp-cols{display:flex;gap:4px;padding:5px}.pp-cols button{border-radius:5px;cursor:pointer;width:20px;height:20px;padding:0;border:2px solid}.pp-cols button.on{outline:2px solid #3b3520;outline-offset:1px}`;
 
 
 /* ---------- search palette ---------- */

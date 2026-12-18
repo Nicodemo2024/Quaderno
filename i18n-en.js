@@ -1389,5 +1389,6 @@ window.QUADERNO_EN = {
 "Non riesco ad aprire la finestra in primo piano.": "I can't open the always-on-top window.",
 "Colore del post-it": "Post-it colour",
 "Apri la nota": "Open the note",
+"Sempre in primo piano": "Always on top",
 "🔔 Promemoria: ": "🔔 Reminder: "
 };
