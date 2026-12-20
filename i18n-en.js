@@ -1404,5 +1404,6 @@ window.QUADERNO_EN = {
 "Cambia lo stesso": "Switch anyway",
 "Profilo non cambiato: sei ancora in ": "Profile not changed: you are still in ",
 "Ora sei nel profilo ": "You are now in the profile ",
+"Trascina per cambiare la misura": "Drag to change the size",
 "🔔 Promemoria: ": "🔔 Reminder: "
 };

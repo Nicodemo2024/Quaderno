@@ -2368,7 +2368,7 @@ const WebPostIt = {
           + (this.pipOk ? `<button type="button" data-pip="${esc(id)}" title="${esc(_t("Tieni in primo piano su tutte le finestre"))}" aria-label="${esc(_t("Tieni in primo piano su tutte le finestre"))}"><svg class="ic"><use href="#i-windows"/></svg></button>` : "")
           + `<button type="button" data-pim="${esc(id)}" class="pi-minb"></button>`
           + `<button type="button" data-pix="${esc(id)}" title="${esc(_t("Togli il post-it"))}" aria-label="${esc(_t("Togli il post-it"))}">✕</button></header>`
-          + `<div class="pi-body"></div><footer class="pi-foot"><button type="button" class="pi-go" data-pio="${esc(id)}">${esc(_t("Apri"))}</button></footer>`;
+          + `<div class="pi-body"></div><footer class="pi-foot"><button type="button" class="pi-go" data-pio="${esc(id)}">${esc(_t("Apri"))}</button></footer><div class="pi-curl" title="${esc(_t("Trascina per cambiare la misura"))}"></div>`;
         layer.appendChild(el);
         this.ro.observe(el);
       }
@@ -2425,6 +2425,8 @@ const WebPostIt = {
   drag(e) {
     const el = e.target.closest(".pi");
     if (el) el.style.zIndex = ++this.z;               // bring it to the front (moving the node would swallow the click)
+    const curl = e.target.closest(".pi-curl");
+    if (curl && e.button === 0) { this.resize(e, el, curl); return; }
     const top = e.target.closest(".pi-top");
     if (!top || e.target.closest("button") || e.button !== 0) return;
     const id = el.dataset.pi, p = this.st.pos[id];
@@ -2436,6 +2438,15 @@ const WebPostIt = {
     const mv = (ev) => { p.x = Math.round(ev.clientX - sx); p.y = Math.round(ev.clientY - sy); el.style.left = p.x + "px"; el.style.top = p.y + "px"; };
     const up = () => { top.removeEventListener("pointermove", mv); top.removeEventListener("pointerup", up); top.removeEventListener("pointercancel", up); el.classList.remove("moving"); this.clamp(el, p); this.save(); };
     top.addEventListener("pointermove", mv); top.addEventListener("pointerup", up); top.addEventListener("pointercancel", up);
+  },
+  /* drag the curled corner: the size (limits in the CSS) is kept by the ResizeObserver in start() */
+  resize(e, el, curl) {
+    e.preventDefault();
+    const dw = el.offsetWidth - e.clientX, dh = el.offsetHeight - e.clientY;
+    curl.setPointerCapture(e.pointerId);
+    const mv = (ev) => { el.style.width = Math.max(180, ev.clientX + dw) + "px"; el.style.height = Math.max(120, ev.clientY + dh) + "px"; };
+    const up = () => { curl.removeEventListener("pointermove", mv); curl.removeEventListener("pointerup", up); curl.removeEventListener("pointercancel", up); };
+    curl.addEventListener("pointermove", mv); curl.addEventListener("pointerup", up); curl.addEventListener("pointercancel", up);
   },
   /* one post-it at a time in a small window that stays above every window (Document Picture-in-Picture) */
   async openPip(id) {

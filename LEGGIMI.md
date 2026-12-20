@@ -451,7 +451,7 @@ La versione si legge da sola dal codice `?v=` di `app.js` in `index.html`: basta
 - Il post-it mostra titolo e testo: titoli, elenchi, caselle ☐/☑ e righe in grassetto. Immagini e allegati no. Se il testo è lungo, finisce con "…".
 - **Colore**: fai clic con il tasto destro sul post-it e scegli giallo, rosa, verde, azzurro, arancione, lilla o bianco. Il colore resta anche dopo il riavvio. Dallo stesso menu puoi anche aprire la nota o togliere il post-it.
 - **Sempre in primo piano**: nello stesso menu del tasto destro. Con la spunta il post-it sta davanti a tutte le finestre; senza, le altre finestre possono coprirlo. Vale per quel solo post-it e resta anche dopo il riavvio.
-- Si sposta trascinando la fascia in alto e si ridimensiona dall'angolo in basso a destra; ricorda dove l'hai messo.
+- Si sposta trascinando la fascia in alto e si ridimensiona dall'angolo in basso a destra, quello arrotolato come una piega di carta; ricorda dove l'hai messo.
 - **Apri ↗**, o un doppio clic sul testo, apre la nota in Quaderno. Se Quaderno è bloccato, prima chiede il PIN.
 - Il post-it **non usa il PIN**: chi guarda lo schermo legge quello che c'è scritto.
 - Resta anche con Quaderno chiuso e dopo il riavvio del PC: finché c'è almeno un post-it, Windows lo avvia all'accesso (voce "Quaderno post-it" nelle app di avvio).
@@ -464,7 +464,7 @@ La versione si legge da sola dal codice `?v=` di `app.js` in `index.html`: basta
 
 Nel browser del PC, il tastino giallo accanto alla Home oppure il menu **⋯ › Metti come post-it**. Quaderno capisce da solo se è su un PC o su un telefono:
 
-- **Sul PC**: il post-it compare come foglietto colorato sopra le note. Lo sposti trascinando la barra in alto, lo ingrandisci dall'angolo in basso a destra, e con **–** lo riduci al solo titolo. **Apri** apre la nota.
+- **Sul PC**: il post-it compare come foglietto colorato sopra le note. Lo sposti trascinando la barra in alto, lo ingrandisci dall'angolo arrotolato in basso a destra, e con **–** lo riduci al solo titolo. **Apri** apre la nota.
 - **In primo piano** (Edge e Chrome sul PC): il pulsante con le finestrelle mette il post-it in una piccola finestra che resta davanti a tutte le altre, anche fuori dal browser. Una alla volta; la **✕** della finestrella lo rimette sopra le note. A differenza dell'exe, si chiude quando chiudi la scheda di Quaderno.
 - **Sul telefono** (Android e iPhone) i post-it non ci sono: il tastino giallo e la voce del menu non compaiono. I post-it messi dal PC restano e ricompaiono quando torni sul PC.
 - **Colore**: tasto destro sul post-it e scegli tra gli stessi colori dell'exe.
