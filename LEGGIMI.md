@@ -103,6 +103,15 @@ Apri l'indirizzo di GitHub (`https://TUONOME.github.io/quaderno/`), accedi con M
 
 Quando hai finito usa **menu del tuo nome › Esci**: la copia delle note su quel computer viene cancellata.
 
+### Cambiare profilo
+
+Per passare a un altro account Microsoft usa **menu del tuo nome › Cambia profilo…**:
+
+- Quaderno salva su OneDrive le ultime modifiche, poi apre la pagina di Microsoft: scegli un account dall'elenco oppure **Usa un altro account**.
+- Appena entri nel nuovo profilo, quello di prima viene scollegato: da quel dispositivo spariscono la copia delle sue note, i post-it, il blocco con PIN e gli accessi a calendario, To Do e Google. Le sue note restano nel suo OneDrive.
+- Se torni indietro senza accedere, resti nel profilo di prima.
+- Si usa un profilo alla volta. Sulla pagina di Microsoft l'account di prima può restare nell'elenco: su un computer non tuo usa **Esci**.
+
 ## Portare le note
 
 - **Da Evernote**:

@@ -231,7 +231,7 @@ const Store = {
       const acc = Cloud.Auth.account || {};
       S.me = acc.id || "me"; S.myName = acc.name || acc.username || "";
       const prev = await idb.get("meta", "account");
-      if (prev && prev !== S.me) await this.wipeLocal();          // someone else's copy on this device
+      if (prev && prev !== S.me) { await this.wipeLocal(); forgetProfile(); }   // someone else's copy on this device
       await idb.set("meta", "account", S.me);
       lsSet("quaderno.mode", "cloud");
     } else { S.me = "local"; S.myName = ""; }
@@ -243,6 +243,7 @@ const Store = {
       await idb.set("meta", "linked", true);
     }
     onReady();
+    if (mode === "cloud") switchDone();
     if (PostIt.later) { PostIt.later = false; PostIt.reconcile(); }   // the notes opened after the welcome screen
     if (mode === "cloud") {
       this.sync();
@@ -332,7 +333,7 @@ const Store = {
     if (code === "reauth") {
       let tried = false;
       try { tried = sessionStorage.getItem("quaderno.silent") === "1"; sessionStorage.setItem("quaderno.silent", "1"); } catch (er) { tried = true; }
-      if (!tried && !ed.dirty && $("#modal").hidden) {      // quietly renew the Microsoft sign-in (usually comes straight back)
+      if (!tried && !this.leaving && !ed.dirty && $("#modal").hidden) {      // quietly renew the Microsoft sign-in (usually comes straight back)
         flushEditor();
         Cloud.Auth.signIn({ silent: true, hint: (Cloud.Auth.account || {}).username || "" }).catch(() => {});
         return;
@@ -512,6 +513,60 @@ function showWelcome(msg) {
 }
 function hideWelcome() { $("#welcome").hidden = true; }
 
+/* What belongs to the previous profile besides the notes: last note, PIN lock, the calendar, To Do and Google sign-ins. */
+function forgetProfile() {
+  ["quaderno.last", "quaderno.pinon", "quaderno.pinfail", "quaderno.calmode", "quaderno.todoPending", "quaderno.todoAsked", "quaderno.gcal"].forEach((k) => lsSet(k, ""));
+  Cloud.CalAuth.signOut(); Cloud.TodoAuth.signOut(); Cloud.GAuth.signOut();
+}
+/* "Cambia profilo…": saves what is waiting, then Microsoft's page lets the user pick another account.
+   Nothing is deleted here: Store.start() erases the previous profile only once the new one has really signed in,
+   so whoever changes their mind on Microsoft's page comes back to their own notes. */
+async function switchProfile() {
+  flushEditor();
+  const who = (Cloud.Auth.account || {}).username || S.myName || _t("Il tuo account Microsoft");
+  if (!(await ask({ title: _t("Cambiare profilo?"), text: _t("Ora sei in: ") + who + _t("\n\nSi apre la pagina di Microsoft: scegli un altro account, oppure «Usa un altro account». Appena entri nel nuovo profilo, quello di adesso viene scollegato e la copia delle sue note viene cancellata da questo dispositivo, insieme agli accessi a calendario, To Do e Google. Le note restano nel suo OneDrive.\n\nSe torni indietro senza accedere, resti in questo profilo."), ok: _t("Scegli il profilo") }))) return;
+  if (navigator.onLine === false) { toast(_t("Sei offline: per cambiare profilo serve la connessione.")); return; }
+  const waiting = () => Store.pending.size + Store.upq.length;
+  Store.leaving = true;                                      // no quiet re-login while leaving
+  try {
+    if (waiting() && !Store.needAuth) {
+      toast(_t("Salvo le ultime modifiche su OneDrive…"));
+      for (const end = Date.now() + 30000; waiting() && !Store.needAuth && Date.now() < end;) {
+        if (Store.syncing) { await new Promise((r) => setTimeout(r, 200)); continue; }
+        const n = waiting();
+        await Store.sync({ pushOnly: true });
+        if (waiting() >= n) break;                           // not getting through: let the user decide
+      }
+    }
+    if (waiting()) {
+      const n = waiting();
+      const ok = await ask({ title: _t("Modifiche non salvate su OneDrive"), text: `${n === 1 ? _t("1 modifica non è ancora arrivata su OneDrive e andrebbe persa.") : n + _t(" modifiche non sono ancora arrivate su OneDrive e andrebbero perse.")} ${_t("Se entri in un altro profilo adesso, non si può recuperare.")}`, ok: _t("Cambia lo stesso"), danger: true });
+      if (!ok) return;
+    }
+    WALLET.forget();
+    try { sessionStorage.setItem("quaderno.switch", S.me); } catch (e) {}
+    await Cloud.Auth.signIn();
+  } catch (e) { try { sessionStorage.removeItem("quaderno.switch"); } catch (er) {} toast(_t("Non riesco ad aprire la pagina di Microsoft adesso.")); }
+  finally { Store.leaving = false; }
+}
+/* Back from Microsoft's page: says which profile is open now. */
+function switchDone() {
+  let from = null;
+  try { from = sessionStorage.getItem("quaderno.switch"); sessionStorage.removeItem("quaderno.switch"); } catch (e) {}
+  if (!from) return;
+  const who = (Cloud.Auth.account || {}).username || S.myName;
+  toast((from === S.me ? _t("Profilo non cambiato: sei ancora in ") : _t("Ora sei nel profilo ")) + who);
+}
+/* Another tab changed profile or signed out: this one must not keep writing the old notes. */
+addEventListener("storage", (e) => {
+  if (Store.mode !== "cloud" || (e.key !== "quaderno.auth" && e.key !== null)) return;
+  let id = ""; try { id = ((JSON.parse(lsGet("quaderno.auth") || "null") || {}).account || {}).id || ""; } catch (er) {}
+  if (id === S.me) return;
+  clearTimeout(ed.timer); clearTimeout(Store.pushTimer); ed.dirty = false;
+  Store.mode = "loading";
+  location.reload();
+});
+
 async function signOut() {
   flushEditor();
   WALLET.forget();
@@ -525,8 +580,7 @@ async function signOut() {
   });
   if (!ok) return;
   await Store.wipeLocal();
-  lsSet("quaderno.mode", ""); lsSet("quaderno.last", ""); lsSet("quaderno.pinon", ""); lsSet("quaderno.pinfail", "");
-  Cloud.CalAuth.signOut(); lsSet("quaderno.calmode", "");
+  lsSet("quaderno.mode", ""); forgetProfile();
   if (local) { location.reload(); return; }
   Cloud.Auth.save(null);
   location.assign(Cloud.Auth.signOutUrl());
@@ -1946,6 +2000,7 @@ function acctMenu(anchor) {
     { label: _t("Sicurezza"), icon: "i-lock", k: _t("PIN · Wallet ›"), action: () => securityMenu(anchor) },
     { label: _t("Avanzate"), icon: "i-tools", k: _t("backup · import · export"), action: () => advancedMenu(anchor) },
     "-",
+    cloud && { label: _t("Cambia profilo…"), icon: "i-refresh", action: switchProfile },
     { label: cloud ? _t("Esci (cancella la copia da questo dispositivo)") : _t("Cancella le note da questo dispositivo"), icon: "i-back", danger: !cloud, action: signOut },
   ]);
 }
