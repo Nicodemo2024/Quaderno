@@ -353,6 +353,8 @@ Su una riga sola: **annulla** e **ripeti**, **penna** e **microfono**, **grasset
 
 Un menu si colora quando, nel punto dove sei, è attivo uno dei suoi stili, e dentro il menu quello stile ha la spunta. Le scorciatoie da tastiera restano le stesse.
 
+Sul telefono la barra entra tutta in una riga: per fare spazio, **sottolineato** ed **evidenzia** stanno nel menu **T ▾**.
+
 ## Larghezza dell'elenco delle note
 
 - Tra l'elenco delle note e la nota c'è una maniglia (⋮): trascinala a sinistra per stringere l'elenco e dare più spazio alla nota o alla vista multipla, a destra per allargarlo (da 200 a 640 pixel).

@@ -1412,5 +1412,6 @@ window.QUADERNO_EN = {
 "Riduci rientro": "Decrease indent",
 "Aumenta rientro": "Increase indent",
 "Link": "Link",
+"Sottolineato": "Underline",
 "🔔 Promemoria: ": "🔔 Reminder: "
 };

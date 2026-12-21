@@ -269,6 +269,14 @@ kbd { font-family: var(--f-mono); font-size: 11.5px; background: var(--chip); bo
 .toolbar button.tb-grp { display: flex; gap: 2px; padding: 0 5px 0 8px; }
 .toolbar .tb-face { font-weight: 700; font-size: 13.5px; min-width: 18px; text-align: center; }
 .toolbar .tb-chev { font-size: 9px; opacity: .7; }
+/* on a phone the whole bar fits on one row: tighter buttons; Sottolineato and Evidenzia move into the T menu */
+@media (max-width: 680px) {
+  .toolbar { gap: 0; padding: 5px 2px; }
+  .toolbar button { min-width: 30px; padding: 0 4px; }
+  .toolbar button.tb-grp { padding: 0 3px 0 5px; }
+  .toolbar .sep { margin: 0 1px; }
+  .toolbar button.tb-wide { display: none; }
+}
 .toolbar .sep { width: 1px; height: 20px; background: var(--line); margin: 0 5px; flex: none; }
 .toolbar .t-b { font-weight: 700; }
 .toolbar .t-i { font-style: italic; font-family: var(--f-page); font-size: 16px; font-weight: 400; }
