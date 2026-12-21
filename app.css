@@ -123,6 +123,11 @@ button:disabled { cursor: default; }
 .nav-kids .nav-item { padding: 6px 8px; font-size: 14.5px; }
 .nav-kids .nav-item .ic { width: 16px; height: 16px; }
 .nav-kids .nav-kids { padding-left: 16px; }
+/* the notebooks of a stack slide down under it when it is opened */
+@media (prefers-reduced-motion: no-preference) {
+  .nav-kids.slide { animation: kids-slide .22s ease-out; transform-origin: top; overflow: hidden; }
+  @keyframes kids-slide { from { opacity: 0; max-height: 0; transform: translateY(-6px); } to { opacity: 1; max-height: 600px; transform: none; } }
+}
 .nav-empty { padding: 4px 8px 6px; color: var(--side-muted); font-size: 13.5px; line-height: 1.4; }
 .side-info { flex: none; margin: 0 -4px; width: calc(100% + 8px); }
 .side-info .n { font-size: 11.5px; }

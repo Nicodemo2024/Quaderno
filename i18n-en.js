@@ -1413,5 +1413,7 @@ window.QUADERNO_EN = {
 "Aumenta rientro": "Increase indent",
 "Link": "Link",
 "Sottolineato": "Underline",
+"clic per chiudere": "click to close",
+"clic per vedere i taccuini": "click to see the notebooks",
 "🔔 Promemoria: ": "🔔 Reminder: "
 };

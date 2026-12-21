@@ -750,6 +750,7 @@ const openDefault = () => false;
 lsSet("quaderno.open", "");
 function openMap() { try { return JSON.parse(lsGet("quaderno.open") || "{}") || {}; } catch (e) { return {}; } }
 function isOpen(k) { const o = openMap(); return k in o ? !!o[k] : openDefault(k); }
+let slideStack = "";                                    // the stack just opened by a click: its notebooks slide down once
 function toggleOpen(k) { const o = openMap(); o[k] = !isOpen(k); lsSet("quaderno.open", JSON.stringify(o)); renderSidebar(); if (app.classList.contains("paged")) renderPage(true); }
 
 function sectionActive(key) { const t = S.filter.type; return key === "shortcuts" ? t === "starred" : t === key; }
@@ -786,9 +787,9 @@ function kidsHtml(key) {
     const stacks = [...new Set(nbs.map((n) => n.stack).filter(Boolean))].sort((a, b) => a.localeCompare(b, "it"));
     let h = "";
     for (const st of stacks) {
-      const op = isOpen("stack:" + st);
-      h += `<div class="nav-row"><button class="caret" type="button" data-toggle="stack:${esc(st)}" aria-expanded="${op}" aria-label="${op ? _t("Comprimi") : _t("Espandi")} ${_t("la pila")} ${esc(st)}">${ic("i-caret")}</button><button class="nav-item" type="button" data-stack="${esc(st)}" title="${_t("Pila:")} ${esc(st)}">${ic("i-stack")}<span class="lbl">${esc(st)}</span></button></div>`;
-      if (op) h += `<div class="nav-kids">${nbs.filter((n) => n.stack === st).map(nbBtn).join("")}</div>`;
+      const op = isOpen("stack:" + st), inSt = nbs.filter((n) => n.stack === st);
+      h += `<div class="nav-row"><button class="caret" type="button" data-toggle="stack:${esc(st)}" aria-expanded="${op}" aria-label="${op ? _t("Comprimi") : _t("Espandi")} ${_t("la pila")} ${esc(st)}">${ic("i-caret")}</button><button class="nav-item" type="button" data-stack="${esc(st)}" aria-expanded="${op}" title="${_t("Pila:")} ${esc(st)} — ${op ? _t("clic per chiudere") : _t("clic per vedere i taccuini")}">${ic("i-stack")}<span class="lbl">${esc(st)}</span><span class="n">${inSt.length}</span></button></div>`;
+      if (op) h += `<div class="nav-kids${slideStack === st ? " slide" : ""}">${inSt.map(nbBtn).join("")}</div>`;
     }
     return h + nbs.filter((n) => !n.stack).map(nbBtn).join("");
   }
@@ -6203,7 +6204,13 @@ $("#nav").addEventListener("click", (e) => {
   if (b.dataset.add === "nb") { addNotebook(); return; }
   if (b.dataset.add === "space") { addSpace(); return; }
   if (b.id === "btnMoreNav") { openMoreMenu(b); return; }
-  if (b.dataset.stack) { setFilter({ type: "notebooks" }); return; }
+  if (b.dataset.stack) {                                // a stack opens and closes in place; with the narrow rail menu there is no room, so the Taccuini page opens
+    if (app.classList.contains("rail")) { setFilter({ type: "notebooks" }); return; }
+    const st = b.dataset.stack;
+    slideStack = isOpen("stack:" + st) ? "" : st; toggleOpen("stack:" + st); slideStack = "";
+    return;
+  }
+  if (b.dataset.toggle && b.dataset.toggle.startsWith("stack:") && !isOpen(b.dataset.toggle)) { slideStack = b.dataset.toggle.slice(6); toggleOpen(b.dataset.toggle); slideStack = ""; return; }
   handleAction(b);
 });
 $("#nav").addEventListener("contextmenu", (e) => {
