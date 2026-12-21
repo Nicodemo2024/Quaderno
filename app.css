@@ -107,11 +107,9 @@ button:disabled { cursor: default; }
 .nav-item .n { font-size: 13px; color: var(--side-muted); font-variant-numeric: tabular-nums; }
 .nav-item .ic { color: var(--side-muted); }
 .nav-item.active .ic { color: var(--accent); }
-/* Home stands out: green and a little larger, the same in every palette, light or dark */
-.side .nav-item[data-sec="home"] { background: #1c7c44; color: #fff; font-size: 17px; font-weight: 600; padding-top: 9px; padding-bottom: 9px; margin: 2px 0 5px; }
-.side .nav-item[data-sec="home"]:hover { background: #17693a; }
-.side .nav-item[data-sec="home"].active { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }
-.side .nav-item[data-sec="home"] .ic { color: #fff; width: 21px; height: 21px; }
+/* Home: an entry like the others, only its house is a little larger and in full contrast (same row height) */
+.side .nav-item[data-sec="home"] .ic { color: var(--side-fg); width: 22px; height: 22px; margin: -2px -2px; stroke-width: 2.3; }
+.side .nav-item[data-sec="home"]:hover .ic, .side .nav-item[data-sec="home"].active .ic { color: #fff; }
 .caret, .nav-add { border: 0; background: none; color: var(--side-muted); width: 22px; height: 26px; border-radius: 6px; display: grid; place-items: center; flex: none; padding: 0; }
 .caret:hover, .nav-add:hover { background: var(--side-hover); color: var(--side-fg); }
 .caret .ic { width: 13px; height: 13px; }
