@@ -426,7 +426,7 @@ La versione si legge da sola dal codice `?v=` di `app.js` in `index.html`: basta
 
 ## Blocco con PIN e apertura
 
-- Quaderno si apre **sempre sulla Home**.
+- Quaderno si apre **sempre sulla Home**. Nel menu a sinistra la voce **Home** è verde e un po' più grande delle altre; quando sei nella Home ha un bordo chiaro.
 - **menu del tuo nome › Sicurezza › Imposta un PIN…** attiva il blocco.
   - Il PIN ha da 4 a 8 cifre e va scritto due volte.
   - Vale su tutti i tuoi dispositivi: PC, sito e telefono.
