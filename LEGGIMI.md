@@ -343,15 +343,41 @@ Quando selezioni del testo in una nota, sopra la selezione compare un piccolo me
 
 Il menu si chiude con Esc o facendo clic altrove. Sullo schermo del PC la barra degli stili ora va a capo invece di nascondere gli ultimi strumenti. La **A** del colore si trova subito dopo B, I, U e S.
 
+## Calendario
+
+- **A sinistra** il mese piccolo (un tocco su un giorno lo apre) e l'elenco dei calendari: **Eventi**, **Attività** e **Promemoria** di Quaderno, poi quelli collegati di Outlook e Google, ognuno con il suo colore. Un tocco su un calendario lo **nasconde** (compare l'occhio barrato), un altro tocco lo rimostra.
+- Sotto ogni account collegato: quando è stato aggiornato, **Aggiorna**, **Scegli i calendari…** e **Account…**. In fondo, **Collega calendario** per aggiungere Outlook o Google.
+- **A destra** la vista, che scegli dal tasto in alto: **Giorno** e **Settimana** (le ore della giornata, con la linea rossa dell'ora attuale; un tocco su un'ora vuota crea un evento a quell'ora), **Mese** (con il numero della settimana) e **Programma** (l'elenco del mese, giorno per giorno).
+- **Oggi** e le frecce spostano di un giorno, una settimana o un mese, secondo la vista.
+
+## Pagina Taccuini
+
+- In alto: **Nuovo taccuino**, il tasto per **ordinare** (titolo A-Z o Z-A, aggiornati o creati di recente) e **Trova taccuini…**, che filtra l'elenco mentre scrivi.
+- L'elenco è una tabella con **Titolo** (un tocco sull'intestazione inverte l'ordine), **Creato** e **Aggiornato**; accanto al nome il numero di note.
+- La **freccetta** di un taccuino mostra lì sotto le sue note più recenti; quella di una **pila** mostra i suoi taccuini. Il nome apre il taccuino, **⋯** le sue azioni.
+
 ## Barra degli strumenti delle note
 
 Su una riga sola: **annulla** e **ripeti**, **penna** e **microfono**, **grassetto**, **corsivo**, **sottolineato**, **colore** ed **evidenziatore** sono sempre a vista. Il resto è in tre menu a tendina:
 
 - **T ▾ Testo**: testo normale, titolo (H1), sottotitolo (H2), citazione, blocco di codice, barrato, rimuovi formattazione. La lettera mostra lo stile del punto dove sei.
 - **Elenchi ▾**: puntato, numerato, lista di controllo, riduci e aumenta il rientro.
-- **+ ▾ Inserisci**: tabella, link, collega un'altra nota, linea divisoria, password cifrata, immagine, allegato.
+- **+ ▾ Inserisci**: tabella (sul telefono), sommario, link, collega un'altra nota, linea divisoria, password cifrata, immagine, allegato.
+
+Sul PC il tasto **Tabella** è sempre a vista nella barra: scegli quante colonne e righe, poi la tabella compare dove sei. Se il cursore è già in una tabella, lo stesso tasto aggiunge o toglie righe e colonne.
 
 Un menu si colora quando, nel punto dove sei, è attivo uno dei suoi stili, e dentro il menu quello stile ha la spunta. Le scorciatoie da tastiera restano le stesse.
+
+### Sommario
+
+**+ ▾ Inserisci › Sommario delle sezioni** aggiunge un riquadro con l'elenco dei titoli della nota (Titolo, Sottotitolo). Si aggiorna da solo mentre scrivi; un tocco su una voce porta a quel titolo.
+Tocca la parola **Sommario** per scegliere:
+
+- come elencare le sezioni: **numeri** (1, 1.1, 1.2…), **punti** o **interruttori** (i sottotitoli restano chiusi e si aprono con un tocco sulla freccetta);
+- il **colore di sfondo** e il **colore del testo** del riquadro;
+- **Elimina il sommario**.
+
+Il testo delle note è un po' più grande e c'è più spazio tra paragrafi, titoli ed elenchi, così le note lunghe si leggono meglio.
 
 Sul telefono la barra entra tutta in una riga: per fare spazio, **sottolineato** ed **evidenzia** stanno nel menu **T ▾**.
 

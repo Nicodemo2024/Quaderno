@@ -66,6 +66,7 @@ function parsed(id, html) {
   if (c && c.html === html) return c;
   const t = document.createElement("template");
   t.innerHTML = html || "";
+  t.content.querySelectorAll("div.toc").forEach((x) => x.remove());
   const atts = [];
   t.content.querySelectorAll("img, a[data-asset], a[data-od]").forEach((el) => {
     const od = el.dataset.od || "";
@@ -751,6 +752,31 @@ lsSet("quaderno.open", "");
 function openMap() { try { return JSON.parse(lsGet("quaderno.open") || "{}") || {}; } catch (e) { return {}; } }
 function isOpen(k) { const o = openMap(); return k in o ? !!o[k] : openDefault(k); }
 let slideStack = "";                                    // the stack just opened by a click: its notebooks slide down once
+/* A stack works like a menu: it is rolled up, a click unrolls its notebooks one after another, and it rolls
+   up again when a notebook is chosen. Only one stack is open at a time. */
+const rollMs = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 180);
+const stackKids = (st) => [...document.querySelectorAll("#nav [data-stack-kids]")].find((k) => k.dataset.stackKids === st);
+function rollUp(st) {
+  const k = stackKids(st);
+  if (!k || !rollMs()) return Promise.resolve();
+  k.style.maxHeight = k.scrollHeight + "px"; void k.offsetHeight;
+  k.classList.add("rolling"); k.style.maxHeight = "0px";
+  return new Promise((r) => setTimeout(r, rollMs()));
+}
+function keepStacks(st) {                               // closes every stack, then opens st (if given), without drawing
+  const o = openMap();
+  Object.keys(o).forEach((k) => { if (k.startsWith("stack:")) o[k] = false; });
+  if (st) o["stack:" + st] = true;
+  lsSet("quaderno.open", JSON.stringify(o));
+}
+async function setStackOpen(st, on) {
+  if (!on) await rollUp(st);
+  keepStacks(on ? st : "");
+  slideStack = on ? st : ""; renderSidebar(); slideStack = "";
+  if (app.classList.contains("paged")) renderPage(true);
+  const k = on && rollMs() && stackKids(st);
+  if (k && k.animate) k.animate([{ maxHeight: "0px" }, { maxHeight: k.scrollHeight + "px" }], { duration: 240, easing: "ease-out" });
+}
 function toggleOpen(k) { const o = openMap(); o[k] = !isOpen(k); lsSet("quaderno.open", JSON.stringify(o)); renderSidebar(); if (app.classList.contains("paged")) renderPage(true); }
 
 function sectionActive(key) { const t = S.filter.type; return key === "shortcuts" ? t === "starred" : t === key; }
@@ -788,8 +814,8 @@ function kidsHtml(key) {
     let h = "";
     for (const st of stacks) {
       const op = isOpen("stack:" + st), inSt = nbs.filter((n) => n.stack === st);
-      h += `<div class="nav-row"><button class="caret" type="button" data-toggle="stack:${esc(st)}" aria-expanded="${op}" aria-label="${op ? _t("Comprimi") : _t("Espandi")} ${_t("la pila")} ${esc(st)}">${ic("i-caret")}</button><button class="nav-item" type="button" data-stack="${esc(st)}" aria-expanded="${op}" title="${_t("Pila:")} ${esc(st)} — ${op ? _t("clic per chiudere") : _t("clic per vedere i taccuini")}">${ic("i-stack")}<span class="lbl">${esc(st)}</span><span class="n">${inSt.length}</span></button></div>`;
-      if (op) h += `<div class="nav-kids${slideStack === st ? " slide" : ""}">${inSt.map(nbBtn).join("")}</div>`;
+      h += `<div class="nav-row"><button class="caret" type="button" data-toggle="stack:${esc(st)}" aria-expanded="${op}" aria-label="${op ? _t("Comprimi") : _t("Espandi")} ${_t("la pila")} ${esc(st)}">${ic("i-caret")}</button><button class="nav-item${f.type === "notebook" && inSt.some((n) => n.id === f.id) ? " active" : ""}" type="button" data-stack="${esc(st)}" aria-expanded="${op}" title="${_t("Pila:")} ${esc(st)} — ${op ? _t("clic per chiudere") : _t("clic per vedere i taccuini")}">${ic("i-stack")}<span class="lbl">${esc(st)}</span><span class="n">${inSt.length}</span></button></div>`;
+      if (op) h += `<div class="nav-kids stack-kids${slideStack === st ? " slide" : ""}" data-stack-kids="${esc(st)}">${inSt.map((n, i) => nbBtn(n).replace("<button ", `<button style="--i:${i}" `)).join("")}</div>`;
     }
     return h + nbs.filter((n) => !n.stack).map(nbBtn).join("");
   }
@@ -1134,7 +1160,7 @@ function loadEditor() {
   if (!n) { ed.id = null; S.activeId = null; return; }
   edTitle.value = n.title || "";
   edBody.innerHTML = n.html || "";
-  hydrate(edBody, false);
+  hydrate(edBody, false); refreshToc();
   ed.stamp = n.updatedAt || 0; ed.dirty = false;
   $("#edScroll").scrollTop = 0;
   renderEditorMeta();
@@ -1678,9 +1704,9 @@ function addEvent({ title, date, time = "", noteId = "" }) {
   Store.put(newId(_t("e")), { kind: "event", title: title.slice(0, 300), date, time, noteId, createdAt: now, updatedAt: now });
   renderAll(true);
 }
-async function newEvent(date = todayStr(), noteId = "") {
+async function newEvent(date = todayStr(), noteId = "", time = "") {
   if (S.readOnly) return;
-  const r = await dialog({ title: _t("Nuovo evento"), fields: [{ name: "title", label: _t("Titolo"), value: "" }, { name: "date", label: _t("Giorno"), type: "date", value: date }, { name: "time", label: _t("Ora (facoltativa)"), type: "time", value: "" }, { name: "noteId", label: _t("Nota collegata"), type: "select", value: noteId, options: noteOptions() }], ok: _t("Aggiungi") });
+  const r = await dialog({ title: _t("Nuovo evento"), fields: [{ name: "title", label: _t("Titolo"), value: "" }, { name: "date", label: _t("Giorno"), type: "date", value: date }, { name: "time", label: _t("Ora (facoltativa)"), type: "time", value: time }, { name: "noteId", label: _t("Nota collegata"), type: "select", value: noteId, options: noteOptions() }], ok: _t("Aggiungi") });
   if (!r) return;
   const v = r.values;
   if (!v.title.trim() || !v.date) { toast(_t("Servono titolo e giorno.")); return; }
@@ -2739,33 +2765,171 @@ function pageTasks() {
   return h;
 }
 
-function pageCalendar() {
-  if (!S.cal) { const d = new Date(); S.cal = { y: d.getFullYear(), m: d.getMonth() }; }
-  const { y, m } = S.cal, first = new Date(y, m, 1), offset = (first.getDay() + 6) % 7, t0 = todayStr();
-  const byDay = new Map();
-  const push = (k, x) => { if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(x); };
-  events().forEach((e) => e.date && push(e.date, { k: "ev", ...e }));
-  tasks().forEach((t) => t.due && push(t.due, { k: "task", ...t }));
-  activeReminders().forEach((n) => { const d = new Date(n.reminder); push(ymd(d), { k: "rem", id: n.id, time: hm(d), title: n.title || _t("Senza titolo") }); });
-  const gStart = ymd(new Date(y, m, 1 - offset)), gEnd = ymd(new Date(y, m, 1 - offset + 42));
-  extEnsure(gStart, gEnd);
-  extCal(gStart, gEnd).forEach((e) => { for (let k = e.date < gStart ? gStart : e.date, n = 0; k <= (e.endDate || e.date) && k < gEnd && n < 42; k = addDays(k, 1), n++) push(k, { k: "ol", id: e.id, time: e.allDay ? "" : e.time, title: e.title, color: e.color, cal: e.cal }); });
-  let cells = [_t("lun"), _t("mar"), _t("mer"), _t("gio"), _t("ven"), _t("sab"), _t("dom")].map((d) => `<div class="dow">${d}</div>`).join("");
+/* ---------- calendar ----------
+   Laid out like a desktop calendar: on the left a small month and the list of calendars (Quaderno's own and the
+   linked Outlook / Google ones), each with its colour and an eye to hide it; on the right the chosen view:
+   Giorno and Settimana (a grid of hours), Mese, Programma. Linking, sign-in and refresh of the linked
+   calendars are the same as before (the same data-pg actions). */
+const CAL_Q = { ev: "#2f9e5b", task: "#8a52d6", rem: "#d69e2e" };
+const CAL_VIEWS = [["day", _t("Giorno")], ["week", _t("Settimana")], ["month", _t("Mese")], ["agenda", _t("Programma")]];
+const CX_H = 48;                                        // pixels for one hour in the Giorno / Settimana grid
+const DOW = () => [_t("lun"), _t("mar"), _t("mer"), _t("gio"), _t("ven"), _t("sab"), _t("dom")];
+const calHidden = () => new Set(Array.isArray(P().calHide) ? P().calHide : []);
+const mins = (t) => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ""); return m ? +m[1] * 60 + +m[2] : null; };
+const weekStart = (k) => { const d = parseYmd(k); return ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7)); };
+function isoWeek(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), wd = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - wd);
+  return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
+}
+function calState() {
+  if (!S.cal || !S.cal.sel) { const d = new Date(); S.cal = { y: d.getFullYear(), m: d.getMonth(), sel: todayStr(), view: lsGet("quaderno.calview") || "month", st: null }; }
+  if (!CAL_VIEWS.some((v) => v[0] === S.cal.view)) S.cal.view = "month";
+  return S.cal;
+}
+/* what to show between from (included) and to (excluded), by day; hidden calendars are left out */
+function calItems(from, to) {
+  const hid = calHidden(), byDay = new Map();
+  const push = (k, x) => { if (k < from || k >= to) return; if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(x); };
+  if (!hid.has("q:ev")) events().forEach((e) => e.date && push(e.date, { k: "ev", id: e.id, time: e.time || "", title: e.title || _t("Evento"), color: CAL_Q.ev, cal: _t("Eventi") }));
+  if (!hid.has("q:task")) tasks().forEach((t) => t.due && push(t.due, { k: "task", id: t.id, time: "", title: t.title || _t("Attività"), done: t.done, color: CAL_Q.task, cal: _t("Attività") }));
+  if (!hid.has("q:rem")) activeReminders().forEach((n) => { const d = new Date(n.reminder); push(ymd(d), { k: "rem", id: n.id, time: hm(d), title: n.title || _t("Senza titolo"), color: CAL_Q.rem, cal: _t("Promemoria") }); });
+  extEnsure(from, to);
+  const ext = (list, pre, sel, shift) => list.forEach((e) => {
+    const c = sel && (sel.find((s) => s.id === e.calId) || sel.find((s) => s.name === e.cal));
+    if (hid.has(pre + (c ? c.id : "default"))) return;
+    const color = OL_HEX.test(e.color || "") ? e.color : OL_COLORS[shift % OL_COLORS.length], last = e.endDate || e.date;
+    for (let k = e.date < from ? from : e.date, n = 0; k <= last && k < to && n < 42; k = addDays(k, 1), n++)
+      push(k, { k: "ol", id: e.id, time: e.allDay || k !== e.date ? "" : e.time || "", end: !e.allDay && last === k && k === e.date ? e.endTime || "" : "", title: e.title || "", color, cal: e.cal || "" });
+  });
+  ext(OL.inRange(from, to), "ol:", calSel(), 0);
+  ext(GG.inRange(from, to), "g:", gSel(), 3);
+  byDay.forEach((l) => l.sort((a, b) => (a.time || "").localeCompare(b.time || "")));
+  return byDay;
+}
+const calAttr = (x) => x.k === "ev" ? `data-ev="${esc(x.id)}"` : x.k === "ol" ? `data-ol="${esc(x.id)}"` : x.k === "rem" ? `data-note="${esc(x.id)}"` : `data-task-edit="${esc(x.id)}"`;
+const calTip = (x) => esc((x.cal ? x.cal + " · " : "") + (x.time ? x.time + (x.end ? "–" + x.end : "") + " " : "") + x.title);
+const calMark = (x) => (x.k === "task" ? "☐ " : x.k === "rem" ? "🔔 " : "");
+function calChip(x) {
+  return `<button class="cx-ev${x.time ? "" : " ad"}${x.done ? " done" : ""}" type="button" ${calAttr(x)} style="--c:${x.color}" title="${calTip(x)}">${x.time ? `<i></i><b>${esc(x.time)}</b> ` : ""}${calMark(x)}${esc(x.title)}</button>`;
+}
+function calMini(c) {
+  const first = new Date(c.y, c.m, 1), start = ymd(new Date(c.y, c.m, 1 - (first.getDay() + 6) % 7)), t0 = todayStr();
+  const wk = c.view === "week" ? weekStart(c.sel) : "", one = c.view === "day";
+  let h = `<div class="cx-mini"><div class="cx-mini-h"><b>${esc(cap(fMonth.format(first)))}</b><button class="icon-btn" type="button" data-cal="mprev" aria-label="${_t("Mese precedente")}">${ic("i-back")}</button><button class="icon-btn" type="button" data-cal="mnext" aria-label="${_t("Mese successivo")}">${ic("i-fwd")}</button></div><div class="cx-mini-g">${DOW().map((d) => `<span class="wd">${d}</span>`).join("")}`;
   for (let i = 0; i < 42; i++) {
-    const d = new Date(y, m, 1 - offset + i), k = ymd(d);
-    const items = (byDay.get(k) || []).sort((a, b) => (a.k !== "task" ? a.time || "00" : "99").localeCompare(b.k !== "task" ? b.time || "00" : "99"));
-    cells += `<div class="day${d.getMonth() !== m ? " out" : ""}${k === t0 ? " today" : ""}" data-day="${k}" tabindex="0" role="button" aria-label="${esc(fLong.format(d))}${items.length ? ", " + items.length + (items.length === 1 ? _t(" elemento") : _t(" elementi")) : ""}${S.readOnly ? "" : _t(". Premi per aggiungere un evento")}"><span class="num">${d.getDate()}</span>${items.slice(0, 3).map((x) => x.k === "rem"
-      ? `<button class="ev rem" type="button" data-note="${esc(x.id)}" title="${_t("Promemoria")} ${esc(x.time)}: ${esc(x.title)}">🔔 ${esc(x.time)} ${esc(x.title)}</button>`
-      : x.k === "ol"
-      ? `<button class="ev ol" type="button" data-ol="${esc(x.id)}"${OL_HEX.test(x.color || "") ? ` style="--olc:${x.color}"` : ""} title="${esc(x.cal || _t("Outlook"))}${x.time ? " " + esc(x.time) : ""}: ${esc(x.title)}">${x.time ? esc(x.time) + " " : ""}${esc(x.title)}</button>`
-      : x.k === "ev"
-      ? `<button class="ev" type="button" data-ev="${esc(x.id)}" title="${esc((x.time ? x.time + " " : "") + (x.title || ""))}">${x.time ? esc(x.time) + " " : ""}${esc(x.title || _t("Evento"))}</button>`
-      : `<button class="ev task${x.done ? " done" : ""}" type="button" data-task-edit="${esc(x.id)}" title="${_t("Attività:")} ${esc(x.title || "")}">☐ ${esc(x.title || _t("Attività"))}</button>`).join("")}${items.length > 3 ? `<span class="more-ev">+${items.length - 3} ${_t("altri")}</span>` : ""}</div>`;
+    const k = addDays(start, i), d = parseYmd(k), cls = [d.getMonth() !== c.m && "out", k === t0 && "today", ((one && k === c.sel) || (wk && k >= wk && k < addDays(wk, 7))) && "sel"].filter(Boolean).join(" ");
+    h += `<button type="button"${cls ? ` class="${cls}"` : ""} data-cal-pick="${k}" aria-label="${esc(fLong.format(d))}">${d.getDate()}</button>`;
   }
-  const days = new Date(y, m + 1, 0).getDate();
-  const ag = agenda(ymd(first), days);
-  const acts = `<div class="cal-nav"><button class="btn" type="button" data-cal="today">${_t("Oggi")}</button><button class="icon-btn" type="button" data-cal="prev" aria-label="${_t("Mese precedente")}">${ic("i-back")}</button><button class="icon-btn" type="button" data-cal="next" aria-label="${_t("Mese successivo")}">${ic("i-fwd")}</button>${S.readOnly ? "" : `<button class="btn primary" type="button" data-pg="new-event">${ic("i-plus", "ic sm")}${_t("Evento")}</button>`}</div>`;
-  return pgHead(cap(fMonth.format(first)), acts, _t("Calendario")) + olNote() + ggNote() + `<div class="cal">${cells}</div><section class="w"><header><h2>${_t("In questo mese")}</h2></header><div class="rows">${ag.length ? ag.map(agendaRow).join("") : `<div class="empty-s">${_t("Nessun evento o attività con scadenza in questo mese.")}</div>`}</div></section>`;
+  return h + `</div></div>`;
+}
+function calStatus(src, p) {
+  const when = src.at ? _t("Aggiornato ") + relDate(src.at) : _t("In caricamento…");
+  const extra = src.state === "offline" ? _t(" (sei offline: mostro l'ultima copia)") : src.state === "error" ? _t(" (l'ultimo aggiornamento non è riuscito)") : "";
+  const failed = src.failed && src.failed.length ? ` ${_t("Non riesco a leggere:")} ${esc(src.failed.join(", "))}.` : "";
+  return `<p class="cx-st">${esc(when)}${extra}.${failed}</p><div class="cx-acts"><button class="link-btn" type="button" data-pg="${p}-refresh">${ic("i-refresh", "ic sm")}${_t("Aggiorna")}</button><button class="link-btn" type="button" data-pg="${p}-cals">${_t("Scegli i calendari…")}</button><button class="link-btn" type="button" data-pg="${p}-account">${_t("Account…")}</button></div>`;
+}
+function calList() {
+  const hid = calHidden(), link = [];
+  const row = (key, color, name) => `<button class="cx-cal${hid.has(key) ? " off" : ""}" type="button" data-cal-hide="${esc(key)}" aria-pressed="${!hid.has(key)}" title="${hid.has(key) ? _t("Mostra nel calendario") : _t("Nascondi dal calendario")}"><i style="--c:${color}"></i><span>${esc(name)}</span>${ic("i-hide", "ic sm")}</button>`;
+  let h = `<div class="cx-cals"><h3>${_t("Calendario Quaderno")}</h3>${row("q:ev", CAL_Q.ev, _t("Eventi"))}${row("q:task", CAL_Q.task, _t("Attività"))}${row("q:rem", CAL_Q.rem, _t("Promemoria"))}`;
+  if (Cloud.Auth.configured) {
+    if (!calLinked()) link.push(`<button class="link-btn" type="button" data-pg="ol-account">${ic("i-plus", "ic sm")}${_t("Outlook (account Microsoft)")}</button>`);
+    else {
+      const who = calWho() || _t("Outlook"), sel = calSel();
+      h += `<h3 title="${esc(who)}">${esc(who)}</h3>` + (sel ? sel.map((c, i) => row("ol:" + c.id, OL_HEX.test(c.color || "") ? c.color : OL_COLORS[i % OL_COLORS.length], c.name)).join("") : row("ol:default", OL_COLORS[0], _t("Calendario")));
+      h += OL.state === "consent" || OL.state === "reauth"
+        ? `<p class="cx-st">${_t("Serve un nuovo accesso a Microsoft per leggere il calendario.")}</p><button class="btn primary cx-btn" type="button" data-pg="ol-connect">${ic("i-cal", "ic sm")}${_t("Collega il calendario")}</button>`
+        : calStatus(OL, "ol");
+    }
+  }
+  if (Cloud.GAuth.configured) {
+    if (!GG.on) link.push(`<button class="link-btn" type="button" data-pg="g-account">${ic("i-plus", "ic sm")}${_t("Google Calendar")}</button>`);
+    else {
+      const who = (Cloud.GAuth.account || {}).username || _t("Google Calendar"), sel = gSel();
+      h += `<h3 title="${esc(who)}">${esc(who)}</h3>` + (sel ? sel.map((c, i) => row("g:" + c.id, OL_HEX.test(c.color || "") ? c.color : OL_COLORS[(i + 3) % OL_COLORS.length], c.name || _t("Google"))).join("") : row("g:default", OL_COLORS[3], _t("Google Calendar")));
+      h += GG.state === "reauth" || GG.state === "consent"
+        ? `<p class="cx-st">${_t("Google chiede di rinnovare l'accesso (succede circa ogni ora).")}</p><button class="btn primary cx-btn" type="button" data-pg="g-connect">${ic("i-cal", "ic sm")}${_t("Aggiorna Google Calendar")}</button>`
+        : calStatus(GG, "g");
+    }
+  }
+  if (link.length) h += `<h3>${_t("Collega calendario")}</h3><div class="cx-link">${link.join("")}</div>`;
+  return h + `</div>`;
+}
+function calMonth(c) {
+  const first = new Date(c.y, c.m, 1), start = ymd(new Date(c.y, c.m, 1 - (first.getDay() + 6) % 7)), t0 = todayStr(), by = calItems(start, addDays(start, 42));
+  let h = `<div class="cx-month"><div class="cx-wk-h"></div>${DOW().map((d) => `<div class="cx-dow">${d}</div>`).join("")}`;
+  for (let w = 0; w < 6; w++) {
+    h += `<div class="cx-wk"><span>${_t("Settimana")}</span>${isoWeek(parseYmd(addDays(start, w * 7)))}</div>`;
+    for (let i = 0; i < 7; i++) {
+      const k = addDays(start, w * 7 + i), d = parseYmd(k), items = by.get(k) || [];
+      h += `<div class="cx-day${d.getMonth() !== c.m ? " out" : ""}${k === t0 ? " today" : ""}" data-day="${k}" tabindex="0" role="button" aria-label="${esc(fLong.format(d))}${items.length ? ", " + items.length + (items.length === 1 ? _t(" elemento") : _t(" elementi")) : ""}${S.readOnly ? "" : _t(". Premi per aggiungere un evento")}"><span class="num">${d.getDate()}</span>${items.slice(0, 3).map(calChip).join("")}${items.length > 3 ? `<button class="cx-more" type="button" data-cal-pick="${k}" data-cal-to="day">+ ${items.length - 3} ${_t("altri")}</button>` : ""}</div>`;
+    }
+  }
+  return h + `</div>`;
+}
+function calGrid(c, n) {
+  const from = n === 1 ? c.sel : weekStart(c.sel), by = calItems(from, addDays(from, n)), t0 = todayStr();
+  const days = Array.from({ length: n }, (_, i) => addDays(from, i)), now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
+  const head = `<div class="cx-g-h"><div></div>${days.map((k) => { const d = parseYmd(k); return `<button class="cx-g-d${k === t0 ? " today" : ""}" type="button" data-cal-pick="${k}" data-cal-to="day"><span>${DOW()[(d.getDay() + 6) % 7]}</span> <b>${d.getDate()}</b></button>`; }).join("")}</div>`;
+  const all = `<div class="cx-g-all"><div class="cx-gut">${_t("tutto il giorno")}</div>${days.map((k) => `<div class="cx-g-ac" data-day="${k}">${(by.get(k) || []).filter((x) => !x.time).map(calChip).join("")}</div>`).join("")}</div>`;
+  const cols = days.map((k) => {
+    const list = (by.get(k) || []).filter((x) => x.time).map((x) => { const s = mins(x.time), e0 = mins(x.end); return { x, s, e: Math.min(1440, e0 != null && e0 > s ? e0 : s + (x.k === "rem" ? 30 : 60)) }; });
+    const lanes = [];
+    list.forEach((it) => { let l = lanes.findIndex((e) => e <= it.s); if (l < 0) { l = lanes.length; lanes.push(0); } lanes[l] = it.e; it.l = l; });
+    const nl = Math.max(1, lanes.length);
+    return `<div class="cx-g-col${k === t0 ? " today" : ""}" data-day="${k}">${list.map(({ x, s, e, l }) => `<button class="cx-blk${x.done ? " done" : ""}" type="button" ${calAttr(x)} style="--c:${x.color};top:${s / 60 * CX_H}px;height:${Math.max(20, (e - s) / 60 * CX_H - 2)}px;left:${l / nl * 100}%;width:calc(${100 / nl}% - 4px)" title="${calTip(x)}"><b>${calMark(x)}${esc(x.title)}</b><small>${esc(x.time)}${x.end ? "–" + esc(x.end) : ""}</small></button>`).join("")}${k === t0 ? `<div class="cx-now" style="top:${nowMin / 60 * CX_H}px"></div>` : ""}</div>`;
+  }).join("");
+  const hours = Array.from({ length: 24 }, (_, h) => `<div class="cx-hr"><span>${h ? String(h).padStart(2, "0") + ":00" : ""}</span></div>`).join("");
+  return `<div class="cx-grid" style="--n:${n}">${head}${all}<div class="cx-scroll"><div class="cx-g-body" style="height:${24 * CX_H}px"><div class="cx-hours">${hours}</div><div></div>${cols}</div></div></div>`;
+}
+function calAgenda(c) {
+  const from = ymd(new Date(c.y, c.m, 1)), by = calItems(from, ymd(new Date(c.y, c.m + 1, 1))), t0 = todayStr(), keys = [...by.keys()].sort();
+  if (!keys.length) return `<div class="empty-s">${_t("Nessun evento o attività con scadenza in questo mese.")}</div>`;
+  return `<div class="cx-agenda">${keys.map((k) => `<div class="cx-ag-d${k === t0 ? " today" : ""}"><button class="cx-ag-n" type="button" data-cal-pick="${k}" data-cal-to="day"><b>${parseYmd(k).getDate()}</b><span>${esc(cap(fLong.format(parseYmd(k))))}</span></button><div class="cx-ag-l">${by.get(k).map((x) => `<button class="cx-ag-i${x.done ? " done" : ""}" type="button" ${calAttr(x)} style="--c:${x.color}"><i></i><span class="t">${x.time ? esc(x.time) + (x.end ? "–" + esc(x.end) : "") : _t("tutto il giorno")}</span><span class="grow">${calMark(x)}${esc(x.title)}</span><small>${esc(x.cal)}</small></button>`).join("")}</div></div>`).join("")}</div>`;
+}
+function pageCalendar() {
+  const c = calState();
+  const ttl = c.view === "day" ? cap(fLong.format(parseYmd(c.sel))) : cap(fMonth.format(c.view === "week" ? parseYmd(weekStart(c.sel)) : new Date(c.y, c.m, 1)));
+  const acts = `<div class="cal-nav">${S.readOnly ? "" : `<button class="btn" type="button" data-pg="new-event">${ic("i-cal", "ic sm cx-ic-ev")}${_t("Nuovo evento")}</button>`}<button class="btn cx-view" type="button" data-cal-views aria-haspopup="menu">${esc(CAL_VIEWS.find((v) => v[0] === c.view)[1])}${ic("i-caret", "ic sm")}</button></div>`;
+  const body = c.view === "month" ? calMonth(c) : c.view === "agenda" ? calAgenda(c) : calGrid(c, c.view === "day" ? 1 : 7);
+  setTimeout(calScroll, 0);
+  return pgHead(_t("Calendario"), acts) + `<div class="cx"><aside class="cx-side">${calMini(c)}${calList()}</aside><div class="cx-main"><div class="cx-bar"><h2>${esc(ttl)}</h2><button class="btn" type="button" data-cal="today">${_t("Oggi")}</button><button class="icon-btn" type="button" data-cal="prev" aria-label="${_t("Indietro")}">${ic("i-back")}</button><button class="icon-btn" type="button" data-cal="next" aria-label="${_t("Avanti")}">${ic("i-fwd")}</button></div>${body}</div></div>`;
+}
+/* the hours grid opens at 7:00 (or an hour before now), then keeps where the user scrolled to */
+function calScroll() {
+  const g = document.querySelector(".cx-scroll"), c = S.cal;
+  if (!g || g.dataset.on || !c) return;
+  g.dataset.on = "1";
+  g.scrollTop = c.st != null ? c.st : Math.min(Math.max(7, new Date().getHours() - 1), 16) * CX_H;
+  g.addEventListener("scroll", () => { c.st = g.scrollTop; }, { passive: true });
+}
+function calNav(a) {
+  const c = calState(), setSel = (k) => { c.sel = k; const d = parseYmd(k); c.y = d.getFullYear(); c.m = d.getMonth(); };
+  if (a === "today") setSel(todayStr());
+  else if (a === "mprev" || a === "mnext") { const n = new Date(c.y, c.m + (a === "mnext" ? 1 : -1), 1); c.y = n.getFullYear(); c.m = n.getMonth(); }
+  else {
+    const s = a === "next" ? 1 : -1;
+    if (c.view === "week") setSel(addDays(c.sel, 7 * s));
+    else if (c.view === "day") setSel(addDays(c.sel, s));
+    else { const n = new Date(c.y, c.m + s, 1); c.y = n.getFullYear(); c.m = n.getMonth(); c.sel = ymd(n); }
+  }
+  renderPage(true);
+}
+function calAction(b) {
+  const d = b.dataset, c = calState();
+  if (d.cal) { calNav(d.cal); return true; }
+  if (d.calPick) { c.sel = d.calPick; const x = parseYmd(d.calPick); c.y = x.getFullYear(); c.m = x.getMonth(); if (d.calTo) { c.view = d.calTo; lsSet("quaderno.calview", c.view); } renderPage(true); return true; }
+  if (b.hasAttribute("data-cal-views")) {
+    openMenu(b, CAL_VIEWS.map(([v, l]) => ({ label: l, k: c.view === v ? "✓" : "", action: () => { c.view = v; lsSet("quaderno.calview", v); renderPage(true); } })), { alignRight: true });
+    return true;
+  }
+  if (d.calHide) {
+    const h = calHidden();
+    if (h.has(d.calHide)) h.delete(d.calHide); else h.add(d.calHide);
+    setPrefs({ calHide: [...h] }); renderPage(true); return true;
+  }
+  return false;
 }
 
 function pageFiles() {
@@ -2778,16 +2942,71 @@ function pageFiles() {
   return pgHead(_t("File (sezione)"), seg + up, list.length === 1 ? _t("1 allegato") : list.length + _t(" allegati")) + (shown.length ? `<div class="files">${cards}</div>` : `<p class="pg-note">${list.length ? _t("Nessun file di questo tipo.") : _t("Nessun file. Allega immagini e documenti alle note con 📎 nella barra degli strumenti, oppure usa Carica file.")}</p>`);
 }
 
+/* Taccuini page, laid out like a desktop notes app: search, sort and a table in a rounded box; the arrow of a
+   notebook shows its latest notes in place, the arrow of a stack its notebooks. */
+const NB_SORTS = [["name", _t("Titolo (A-Z)")], ["-name", _t("Titolo (Z-A)")], ["updated", _t("Aggiornati di recente")], ["created", _t("Creati di recente")]];
+const nbOpen = new Set();                                 // rows opened with their arrow, until Quaderno is closed
 function pageNotebooks() {
-  const nbs = notebooks(), live = liveNotes(), ro = S.readOnly;
+  const nbs = notebooks(), live = liveNotes(), ro = S.readOnly, sort = NB_SORTS.some((s) => s[0] === lsGet("quaderno.nbsort")) ? lsGet("quaderno.nbsort") : "name";
   const inNb = (id) => live.filter((n) => n.notebookId === id && !n.spaceId);
-  const row = (nb) => { const ns = inNb(nb.id), last = ns.reduce((m, n) => Math.max(m, n.updatedAt || 0), 0); return `<tr><td><button class="nm" type="button" data-nb="${esc(nb.id)}">${ic("i-book", "ic sm")}<span>${esc(nb.name || _t("Senza nome"))}</span>${isShortcut("notebook", nb.id) ? ic("i-star", "ic sm star") : ""}</button></td><td class="num">${ns.length}</td><td class="num hide-s">${last ? esc(relDate(last)) : "—"}</td><td class="act"><button class="icon-btn" type="button" data-menu-nb="${esc(nb.id)}" aria-haspopup="menu" aria-label="${_t("Azioni per")} ${esc(nb.name || "taccuino")}">${ic("i-more")}</button></td></tr>`; };
-  const stacks = [...new Set(nbs.map((n) => n.stack).filter(Boolean))].sort((a, b) => a.localeCompare(b, "it"));
+  const info = new Map(nbs.map((nb) => { const ns = inNb(nb.id); return [nb.id, { ns, last: ns.reduce((m, n) => Math.max(m, n.updatedAt || 0), nb.updatedAt || 0) }]; }));
+  const cmp = (x, y) => sort === "updated" ? info.get(y.id).last - info.get(x.id).last : sort === "created" ? (y.createdAt || 0) - (x.createdAt || 0)
+    : (sort === "-name" ? -1 : 1) * (x.name || "").localeCompare(y.name || "", "it", { sensitivity: "base" });
+  const day = (t) => t ? esc(relDate(t)) : "–";
+  const chev = (key, open, label) => `<button class="nbx-x${open ? " on" : ""}" type="button" data-nb-x="${esc(key)}" aria-expanded="${open}" aria-label="${esc(label)}">${ic("i-caret", "ic sm")}</button>`;
+  const row = (nb, inStack) => {
+    const { ns, last } = info.get(nb.id), open = nbOpen.has(nb.id), nm = nb.name || _t("Senza nome");
+    let h = `<tr class="nbx-nb${inStack ? " in-st" : ""}" data-q="${esc(nm.toLowerCase())}"${inStack ? ` data-st="${esc(inStack)}"` : ""}><td><div class="nbx-t">${chev(nb.id, open, (open ? _t("Nascondi le note di ") : _t("Mostra le note di ")) + nm)}<button class="nm" type="button" data-nb="${esc(nb.id)}">${ic("i-book", "ic sm")}<span>${esc(nm)}</span></button><span class="nbx-n">${ns.length}</span>${isShortcut("notebook", nb.id) ? ic("i-star", "ic sm star") : ""}</div></td><td class="num hide-s">${day(nb.createdAt)}</td><td class="num">${day(last)}</td><td class="act"><button class="icon-btn" type="button" data-menu-nb="${esc(nb.id)}" aria-haspopup="menu" aria-label="${_t("Azioni per")} ${esc(nm)}">${ic("i-more")}</button></td></tr>`;
+    if (open && (!inStack || nbOpen.has("st:" + inStack))) {
+      const top = ns.slice().sort(byUpdated).slice(0, 8);
+      h += top.map((n) => `<tr class="nbx-note"><td colspan="2"><button class="nm" type="button" data-note="${esc(n.id)}">${ic("i-notes", "ic sm")}<span>${esc(n.title || _t("Senza titolo"))}</span></button></td><td class="num">${day(n.updatedAt)}</td><td></td></tr>`).join("")
+        + (ns.length > top.length ? `<tr class="nbx-note"><td colspan="4"><button class="link-btn" type="button" data-nb="${esc(nb.id)}">${_t("Mostra tutte le note")} (${ns.length})</button></td></tr>` : "")
+        + (!ns.length ? `<tr class="nbx-note"><td colspan="4"><span class="nbx-empty">${_t("Nessuna nota in questo taccuino.")}</span></td></tr>` : "");
+    }
+    return h;
+  };
+  const stacks = [...new Set(nbs.map((n) => n.stack).filter(Boolean))].sort((x, y) => (sort === "-name" ? -1 : 1) * x.localeCompare(y, "it"));
   let rows = "";
-  stacks.forEach((st) => { rows += `<tr class="stack"><td colspan="3">${ic("i-stack", "ic sm")} ${esc(st)}</td><td class="act"><button class="icon-btn" type="button" data-menu-stack="${esc(st)}" aria-haspopup="menu" aria-label="${_t("Azioni per la pila")} ${esc(st)}">${ic("i-more")}</button></td></tr>` + nbs.filter((n) => n.stack === st).map(row).join(""); });
-  rows += nbs.filter((n) => !n.stack).map(row).join("");
-  const acts = ro ? "" : `<button class="btn primary" type="button" data-pg="new-nb">${ic("i-plus", "ic sm")}${_t("Nuovo taccuino")}</button>`;
-  return pgHead(_t("Taccuini"), acts, nbs.length === 1 ? _t("1 taccuino") : nbs.length + _t(" taccuini")) + (nbs.length ? `<table class="tbl"><thead><tr><th>${_t("Nome")}</th><th>${_t("Note")}</th><th class="hide-s">${_t("Aggiornato")}</th><th><span hidden>${_t("Azioni")}</span></th></tr></thead><tbody>${rows}</tbody></table><p class="pg-note">${_t("Per raggruppare più taccuini in una pila, apri ⋯ › Aggiungi a una pila.")}</p>` : `<p class="pg-note">${_t("Nessun taccuino.")}</p>`);
+  stacks.forEach((st) => {
+    const list = nbs.filter((n) => n.stack === st).sort(cmp), open = nbOpen.has("st:" + st), last = list.reduce((m, n) => Math.max(m, info.get(n.id).last), 0);
+    rows += `<tr class="nbx-st" data-q="${esc(st.toLowerCase())}" data-stk="${esc(st)}"><td><div class="nbx-t">${chev("st:" + st, open, (open ? _t("Chiudi la pila ") : _t("Apri la pila ")) + st)}<button class="nm" type="button" data-nb-x="st:${esc(st)}">${ic("i-stack", "ic sm")}<span>${esc(st)}</span></button><span class="nbx-n">${list.length} ${list.length === 1 ? _t("taccuino") : _t("taccuini")}</span></div></td><td class="num hide-s">–</td><td class="num">${day(last)}</td><td class="act"><button class="icon-btn" type="button" data-menu-stack="${esc(st)}" aria-haspopup="menu" aria-label="${_t("Azioni per la pila")} ${esc(st)}">${ic("i-more")}</button></td></tr>`;
+    rows += list.map((nb) => row(nb, st)).join("").replace(/<tr class="nbx-nb in-st"/g, `<tr${open ? "" : " hidden"} class="nbx-nb in-st"`);
+  });
+  rows += nbs.filter((n) => !n.stack).sort(cmp).map((nb) => row(nb, "")).join("");
+  const sortLbl = NB_SORTS.find((s) => s[0] === sort)[1];
+  const acts = `<div class="nbx-acts">${ro ? "" : `<button class="btn nbx-new" type="button" data-pg="new-nb">${ic("i-book", "ic sm")}${_t("Nuovo taccuino")}</button>`}<button class="icon-btn" type="button" data-nb-sorts aria-haspopup="menu" title="${_t("Ordina:")} ${esc(sortLbl)}" aria-label="${_t("Ordina:")} ${esc(sortLbl)}">${ic("i-ol")}</button><label class="nbx-find">${ic("i-search", "ic sm")}<input id="nbFind" type="search" placeholder="${_t("Trova taccuini…")}" autocomplete="off" aria-label="${_t("Trova taccuini")}"></label></div>`;
+  const arrow = sort === "name" ? " ↑" : sort === "-name" ? " ↓" : "";
+  return pgHead(_t("Taccuini"), acts, nbs.length === 1 ? _t("1 taccuino") : nbs.length + _t(" taccuini")) + (nbs.length
+    ? `<div class="nbx"><table class="tbl nbx-tbl"><thead><tr><th><button class="nbx-sort" type="button" data-nb-sort="name">${_t("Titolo")}${arrow}</button></th><th class="hide-s">${_t("Creato")}</th><th>${_t("Aggiornato")}</th><th><span hidden>${_t("Azioni")}</span></th></tr></thead><tbody>${rows}</tbody></table><p class="nbx-none" hidden>${_t("Nessun taccuino con questo nome.")}</p></div><p class="pg-note">${_t("Per raggruppare più taccuini in una pila, apri ⋯ › Aggiungi a una pila.")}</p>`
+    : `<p class="pg-note">${_t("Nessun taccuino.")}</p>`);
+}
+function nbAction(b) {
+  const d = b.dataset;
+  if (d.nbX) { const k = d.nbX; if (nbOpen.has(k)) nbOpen.delete(k); else nbOpen.add(k); renderPage(true); return true; }
+  if (d.nbSort) { lsSet("quaderno.nbsort", lsGet("quaderno.nbsort") === "name" || !lsGet("quaderno.nbsort") ? "-name" : "name"); renderPage(true); return true; }
+  if (b.hasAttribute("data-nb-sorts")) {
+    const cur = lsGet("quaderno.nbsort") || "name";
+    openMenu(b, [{ head: _t("Ordina i taccuini") }, ...NB_SORTS.map(([v, l]) => ({ label: l, k: cur === v ? "✓" : "", action: () => { lsSet("quaderno.nbsort", v); renderPage(true); } }))], { alignRight: true });
+    return true;
+  }
+  return false;
+}
+/* Trova taccuini: filters the rows while typing (notebooks inside a closed stack are shown when they match) */
+function nbFilter(q) {
+  q = q.trim().toLowerCase();
+  const rows = [...document.querySelectorAll(".nbx-tbl tbody tr")];
+  let any = false;
+  rows.forEach((tr) => {
+    if (tr.classList.contains("nbx-note")) { tr.hidden = !!q; return; }
+    if (tr.classList.contains("nbx-st")) return;
+    const show = q ? tr.dataset.q.includes(q) : !(tr.dataset.st && !nbOpen.has("st:" + tr.dataset.st));
+    tr.hidden = !show; if (show) any = true;
+  });
+  rows.filter((tr) => tr.classList.contains("nbx-st")).forEach((tr) => {
+    const kids = rows.filter((x) => x.dataset.st === tr.dataset.stk && !x.hidden);
+    tr.hidden = !!q && !kids.length && !tr.dataset.q.includes(q); if (!tr.hidden) any = true;
+  });
+  const none = document.querySelector(".nbx-none"); if (none) none.hidden = any;
 }
 
 function pageTags() {
@@ -3318,7 +3537,7 @@ const OL = {
         await pool(sel, 3, async (c, i) => {
           try {
             const color = OL_HEX.test(c.color || "") ? c.color : OL_COLORS[i % OL_COLORS.length];
-            for (const ev of await Cloud.Cal.view(wf, wt, calWhich(), c.id)) if (!seen.has(ev.id)) seen.set(ev.id, { ...ev, cal: c.name, color });
+            for (const ev of await Cloud.Cal.view(wf, wt, calWhich(), c.id)) if (!seen.has(ev.id)) seen.set(ev.id, { ...ev, cal: c.name, calId: c.id, color });
           } catch (e) {
             if (e && (e.code === "offline" || e.code === "reauth")) throw e;
             lastErr = e; failed.push(c.name);
@@ -3418,7 +3637,7 @@ const GG = {
       await pool(sel, 3, async (c, i) => {
         try {
           const color = OL_HEX.test(c.color || "") ? c.color : OL_COLORS[(i + 3) % OL_COLORS.length];
-          for (const ev of await Cloud.GCal.view(wf, wt, c.id)) if (!seen.has(ev.id)) seen.set(ev.id, { ...ev, cal: c.name || _t("Google"), color });
+          for (const ev of await Cloud.GCal.view(wf, wt, c.id)) if (!seen.has(ev.id)) seen.set(ev.id, { ...ev, cal: c.name || _t("Google"), calId: c.id, color });
         } catch (e) {
           if (e && (e.code === "offline" || e.code === "g_reauth")) throw e;
           lastErr = e; failed.push(c.name || _t("Google"));
@@ -4633,7 +4852,7 @@ const TOOLS = [
   ["undo", _t("Annulla (Ctrl+Z)"), "i-undo"], ["redo", _t("Ripeti (Ctrl+Y)"), "i-redo"], "|",
   ["sketch", _t("Scrittura a mano: pennino o dito"), "i-pen", "hot qn-pen"], ["voice", _t("Nota vocale: registra con il microfono"), "i-mic", "hot qn-mic"], "|",
   { grp: "text", label: _t("Testo: stile del paragrafo, barrato, rimuovi formattazione"), face: "T" },
-  ["bold", _t("Grassetto (Ctrl+B)"), "B", "t-b"], ["italic", _t("Corsivo (Ctrl+I)"), "I", "t-i"], ["underline", _t("Sottolineato (Ctrl+U)"), "U", "t-u tb-wide"], ["color", _t("Colore del testo"), "i-palette", "t-color"], ["mark", _t("Evidenzia"), "i-hl", "tb-wide"], "|",
+  ["bold", _t("Grassetto (Ctrl+B)"), "B", "t-b"], ["italic", _t("Corsivo (Ctrl+I)"), "I", "t-i"], ["underline", _t("Sottolineato (Ctrl+U)"), "U", "t-u tb-wide"], ["color", _t("Colore del testo"), "i-palette", "t-color"], ["mark", _t("Evidenzia"), "i-hl", "tb-wide"], ["table", _t("Inserisci una tabella"), "i-table", "tb-wide"], "|",
   { grp: "list", label: _t("Elenchi e rientri"), face: "i-ul" },
   { grp: "insert", label: _t("Inserisci: tabella, link, immagine, allegato…"), face: "i-plus" },
 ];
@@ -4642,7 +4861,7 @@ const TOOL_GROUPS = {
     ["strike", _t("Barrato"), "", "S"], ["underline", _t("Sottolineato"), "", "U", "", "phone"], ["mark", _t("Evidenzia"), "i-hl", "", "", "phone"], ["clear", _t("Rimuovi formattazione"), "i-clear"]],
   list: [["ul", _t("Elenco puntato"), "i-ul"], ["ol", _t("Elenco numerato"), "i-ol"], ["check", _t("Lista di controllo"), "i-check", "", "Ctrl+Maiusc+C"], "-",
     ["outdent", _t("Riduci rientro"), "i-outdent", "", "Maiusc+Tab"], ["indent", _t("Aumenta rientro"), "i-indent", "", "Tab"]],
-  insert: [["table", _t("Tabella"), "i-table"], ["link", _t("Link"), "i-link", "", "Ctrl+K"], ["notelink", _t("Collega un'altra nota"), "i-notelink"], ["hr", _t("Linea divisoria"), "i-hr"], ["secret", _t("Password cifrata (Wallet)"), "i-lock"], "-",
+  insert: [["table", _t("Tabella"), "i-table", "", "", "phone"], ["toc", _t("Sommario delle sezioni"), "i-ol"], ["link", _t("Link"), "i-link", "", "Ctrl+K"], ["notelink", _t("Collega un'altra nota"), "i-notelink"], ["hr", _t("Linea divisoria"), "i-hr"], ["secret", _t("Password cifrata (Wallet)"), "i-lock"], "-",
     ["image", _t("Immagine"), "i-image"], ["attach", _t("Allega file"), "i-clip"]],
 };
 const TB_ON = {};                                       // the state updateToolbarState() found, also for the commands inside the groups
@@ -4722,9 +4941,74 @@ function colorMenu(btn) {
   };
   openMenu(btn, [...COLORS.map(([c, l]) => ({ label: l, swatch: c, action: () => apply(c) })), "-", { label: _t("Colore predefinito"), icon: "i-clear", action: () => apply("") }]);
 }
-function insertTable() {
-  const row = (tag) => `<tr>${`<${tag}><br></${tag}>`.repeat(3)}</tr>`;
-  exec("insertHTML", `<table><tbody>${row("th")}${row("td")}${row("td")}</tbody></table><p><br></p>`);
+/* ---------- summary (table of contents) ----------
+   A block listing the note's titles (H1, H2, H3), rebuilt whenever the note changes. A tap on an entry scrolls
+   to that title; a tap on "Sommario" opens its menu: list style (numbers, dots or toggles), background and text colour. */
+const TOC_STYLES = [["num", _t("Numeri"), "i-ol"], ["dot", _t("Punti"), "i-ul"], ["tog", _t("Interruttori"), "i-caret"]];
+const TOC_COL = /^(red|orange|yellow|green|teal|blue|purple|pink|brown|gray)$/;
+const tocHeads = (root) => [...root.querySelectorAll("h1,h2,h3")].filter((h) => !h.closest(".toc") && h.textContent.trim());
+function tocInner(root, style) {
+  const hs = tocHeads(root), head = `<p class="toc-h">${_t("Sommario")}</p>`;
+  if (!hs.length) return head + `<p class="toc-empty">${_t("Scrivi dei titoli nella nota (T ▾ › Titolo o Sottotitolo): compariranno qui.")}</p>`;
+  const top = { kids: [] }, stack = [{ lv: 0, node: top }];
+  hs.forEach((h) => {
+    const lv = +h.tagName[1];
+    while (stack.length > 1 && stack[stack.length - 1].lv >= lv) stack.pop();
+    const node = { text: h.textContent.trim().slice(0, 140), kids: [] };
+    stack[stack.length - 1].node.kids.push(node); stack.push({ lv, node });
+  });
+  const tag = style === "num" ? "ol" : "ul", tog = style === "tog";
+  const list = (ks) => `<${tag}>${ks.map((k) => `<li${tog && k.kids.length ? ' class="shut"' : ""}>${tog && k.kids.length ? '<span class="toc-tg"></span>' : ""}<span class="toc-t">${esc(k.text)}</span>${k.kids.length ? list(k.kids) : ""}</li>`).join("")}</${tag}>`;
+  return head + list(top.kids);
+}
+function refreshToc(root = edBody) {
+  root.querySelectorAll("div.toc").forEach((t) => {
+    const html = tocInner(root, TOC_STYLES.some((s) => s[0] === t.dataset.toc) ? t.dataset.toc : "num");
+    if (t._sig !== html) { t.innerHTML = html; t._sig = html; }   // unchanged titles: keep what the user opened or closed
+  });
+}
+let tocTimer = 0;
+const tocSoon = () => { clearTimeout(tocTimer); tocTimer = setTimeout(() => refreshToc(), 350); };
+function insertToc() {
+  const old = edBody.querySelector("div.toc");
+  if (old) { old.scrollIntoView({ behavior: "smooth", block: "center" }); toast(_t("Questa nota ha già un sommario: tocca “Sommario” per cambiarne colori ed elenco.")); return; }
+  exec("insertHTML", '<div class="toc" contenteditable="false" data-toc="num"></div><p><br></p>');
+  refreshToc();
+}
+function tocMenu(t, anchor) {
+  const set = (k, v) => () => { if (v) t.dataset[k] = v; else delete t.dataset[k]; t._sig = ""; refreshToc(); scheduleSave(); };
+  const colors = (k, title) => () => setTimeout(() => openMenu(anchor, [{ head: title }, ...COLORS.map(([c, l]) => ({ label: l, swatch: c, k: t.dataset[k] === c.slice(2) ? "✓" : "", action: set(k, c.slice(2)) })), "-", { label: _t("Nessun colore"), icon: "i-clear", action: set(k, "") }]), 0);
+  const cur = t.dataset.toc || "num";
+  openMenu(anchor, [
+    { head: _t("Elenca le sezioni con") }, ...TOC_STYLES.map(([v, l, i]) => ({ label: l, icon: i, k: cur === v ? "✓" : "", action: set("toc", v) })),
+    "-", { label: _t("Colore di sfondo…"), icon: "i-palette", action: colors("bg", _t("Colore di sfondo")) },
+    { label: _t("Colore del testo…"), icon: "i-palette", action: colors("fg", _t("Colore del testo")) },
+    "-", { label: _t("Elimina il sommario"), icon: "i-trash", danger: true, action: () => { t.remove(); scheduleSave(); } },
+  ]);
+}
+function tocClick(e, t) {
+  e.preventDefault();
+  const h = e.target.closest(".toc-h");
+  if (h) { if (edBody.isContentEditable && !S.readOnly) tocMenu(t, h); return; }
+  const li = e.target.closest("li");
+  if (!li) return;
+  if (e.target.closest(".toc-tg")) { li.classList.toggle("shut"); return; }
+  const to = tocHeads(edBody)[[...t.querySelectorAll("li")].indexOf(li)];
+  if (to) { to.scrollIntoView({ behavior: "smooth", block: "start" }); to.classList.add("toc-flash"); setTimeout(() => to.classList.remove("toc-flash"), 1200); }
+}
+/* table: the size is chosen before inserting */
+async function tablePicker() {
+  const range = saveRange();
+  const nums = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => ({ value: String(a + i), label: String(a + i) }));
+  const r = await dialog({ title: _t("Inserisci una tabella"), text: _t("La prima riga è l'intestazione. Righe e colonne si aggiungono anche dopo: tocca la tabella e poi il tasto Tabella."),
+    fields: [{ name: "cols", label: _t("Colonne"), type: "select", value: "3", options: nums(1, 8) }, { name: "rows", label: _t("Righe"), type: "select", value: "3", options: nums(1, 20) }], ok: _t("Inserisci") });
+  restoreRange(range);
+  if (!r) return;
+  insertTable(+r.values.rows, +r.values.cols); scheduleSave();
+}
+function insertTable(rows = 3, cols = 3) {
+  const row = (tag) => `<tr>${`<${tag}><br></${tag}>`.repeat(cols)}</tr>`;
+  exec("insertHTML", `<table><tbody>${row("th")}${row("td").repeat(Math.max(0, rows - 1))}</tbody></table><p><br></p>`);
 }
 function tableOp(op) {
   const cell = closestSel("td,th");
@@ -4988,7 +5272,8 @@ async function runCmd(cmd, btn) {
     case "clear": exec("removeFormat"); { const m = closestSel("mark"); if (m) m.replaceWith(...m.childNodes); const c = closestSel('span[class^="c-"]'); if (c) c.replaceWith(...c.childNodes); } break;
     case "color": colorMenu(btn || $('[data-cmd="color"]')); return;
     case "secret": insertSecret(); return;
-    case "table": if (closestSel("td,th")) { tableMenu(btn || $('[data-grp="insert"]')); return; } insertTable(); break;
+    case "table": if (closestSel("td,th")) { tableMenu(btn && btn.isConnected && btn.offsetParent ? btn : $('[data-grp="insert"]')); return; } await tablePicker(); return;
+    case "toc": insertToc(); break;
     case "notelink": await addNoteLink(); break;
     case "indent": if (closestSel("li")) exec("indent"); else { toast(_t("Il rientro si usa negli elenchi: crea prima un elenco.")); return; } break;
     case "outdent": if (closestSel("li")) exec("outdent"); else return; break;
@@ -5213,6 +5498,12 @@ function sanitize(html, rich) {
       if (t === "SPAN" && c.getAttribute("class") === "secret" && SECRET_RE.test(c.getAttribute("data-enc") || "")) {
         const enc = c.getAttribute("data-enc"); [...c.attributes].forEach((a) => c.removeAttribute(a.name));
         c.className = "secret"; c.setAttribute("data-enc", enc); c.setAttribute("contenteditable", "false"); c.textContent = SECRET_DOTS; return;
+      }
+      if (t === "DIV" && c.getAttribute("class") === "toc") {
+        const v = {}, ok = { toc: /^(num|dot|tog)$/, bg: TOC_COL, fg: TOC_COL };
+        Object.keys(ok).forEach((k) => { const x = c.getAttribute("data-" + k) || ""; if (ok[k].test(x)) v[k] = x; });
+        [...c.attributes].forEach((a) => c.removeAttribute(a.name)); c.textContent = "";
+        c.className = "toc"; c.setAttribute("contenteditable", "false"); Object.keys(v).forEach((k) => c.setAttribute("data-" + k, v[k])); return;
       }
       if (DROP.has(t) && !richImg) { c.remove(); return; }
       walk(c);
@@ -6206,11 +6497,12 @@ $("#nav").addEventListener("click", (e) => {
   if (b.id === "btnMoreNav") { openMoreMenu(b); return; }
   if (b.dataset.stack) {                                // a stack opens and closes in place; with the narrow rail menu there is no room, so the Taccuini page opens
     if (app.classList.contains("rail")) { setFilter({ type: "notebooks" }); return; }
-    const st = b.dataset.stack;
-    slideStack = isOpen("stack:" + st) ? "" : st; toggleOpen("stack:" + st); slideStack = "";
+    setStackOpen(b.dataset.stack, !isOpen("stack:" + b.dataset.stack));
     return;
   }
-  if (b.dataset.toggle && b.dataset.toggle.startsWith("stack:") && !isOpen(b.dataset.toggle)) { slideStack = b.dataset.toggle.slice(6); toggleOpen(b.dataset.toggle); slideStack = ""; return; }
+  if (b.dataset.toggle && b.dataset.toggle.startsWith("stack:")) { setStackOpen(b.dataset.toggle.slice(6), !isOpen(b.dataset.toggle)); return; }
+  const inStack = b.dataset.nb && b.closest("[data-stack-kids]");
+  if (inStack) { rollUp(inStack.dataset.stackKids).then(() => { keepStacks(""); handleAction(b); }); return; }
   handleAction(b);
 });
 $("#nav").addEventListener("contextmenu", (e) => {
@@ -6269,7 +6561,7 @@ pagePane.addEventListener("click", (e) => {
       newNote({ title: _t("Appunti del ") + fFull.format(new Date()), html: txt.split(/\n{2,}/).map((p) => "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>").join("") });
       return;
     }
-    if (d.cal) { const c = S.cal; if (d.cal === "today") { const n = new Date(); S.cal = { y: n.getFullYear(), m: n.getMonth() }; } else { const n = new Date(c.y, c.m + (d.cal === "next" ? 1 : -1), 1); S.cal = { y: n.getFullYear(), m: n.getMonth() }; } renderPage(true); return; }
+    if (calAction(b) || nbAction(b)) return;
     if (d.fk) { S.filesKind = d.fk; renderPage(true); return; }
     if (d.menuNb) return openMenu(b, notebookMenu(d.menuNb), { alignRight: true });
     if (d.menuSpace) return openMenu(b, notebookMenu(d.menuSpace), { alignRight: true });
@@ -6279,8 +6571,13 @@ pagePane.addEventListener("click", (e) => {
     return;
   }
   const day = e.target.closest("[data-day]");
-  if (day && !S.readOnly) newEvent(day.dataset.day);
+  if (day && !S.readOnly) {
+    let tm = "";
+    if (day.classList.contains("cx-g-col")) { const r = day.getBoundingClientRect(), m = Math.min(1410, Math.max(0, Math.floor((e.clientY - r.top) / CX_H * 2) * 30)); tm = String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
+    newEvent(day.dataset.day, "", tm);
+  }
 });
+pagePane.addEventListener("input", (e) => { if (e.target.id === "nbFind") nbFilter(e.target.value); });
 pagePane.addEventListener("pointerdown", (e) => {
   const g = e.target.closest("[data-grip]");
   if (!g || S.readOnly || e.button > 0) return;
@@ -6388,7 +6685,7 @@ $("#sort").addEventListener("change", (e) => { S.sort = e.target.value; renderLi
 
 edTitle.addEventListener("input", scheduleSave);
 edTitle.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); edBody.focus(); } });
-edBody.addEventListener("input", () => { scheduleSave(); });
+edBody.addEventListener("input", () => { scheduleSave(); if (edBody.querySelector("div.toc")) tocSoon(); });
 edBody.addEventListener("blur", flushEditor);
 edTitle.addEventListener("blur", flushEditor);
 
@@ -6397,6 +6694,8 @@ function openUrl(href) {
   document.body.appendChild(tmp); tmp.click(); tmp.remove();
 }
 edBody.addEventListener("click", (e) => {
+  const toc = e.target.closest("div.toc");
+  if (toc) { tocClick(e, toc); return; }
   const li = e.target.closest('ul[data-type="checklist"] > li');
   if (li && e.target === li && edBody.isContentEditable) {
     const r = li.getBoundingClientRect();
