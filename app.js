@@ -4626,17 +4626,38 @@ function handleAction(b) {
 }
 
 /* ---------- toolbar ---------- */
+/* The most used tools stay in view; the others are grouped in three menus (Testo, Elenchi, Inserisci),
+   so the bar fits on one row. Each group entry: [command, label, icon or "" , text shown when there is no icon]. */
 const TOOLS = [
   ["undo", _t("Annulla (Ctrl+Z)"), "i-undo"], ["redo", _t("Ripeti (Ctrl+Y)"), "i-redo"], "|",
   ["sketch", _t("Scrittura a mano: pennino o dito"), "i-pen", "hot qn-pen"], ["voice", _t("Nota vocale: registra con il microfono"), "i-mic", "hot qn-mic"], "|",
-  ["p", _t("Testo normale"), "T"], ["h1", _t("Titolo"), "H1"], ["h2", _t("Sottotitolo"), "H2"], "|",
-  ["bold", _t("Grassetto (Ctrl+B)"), "B", "t-b"], ["italic", _t("Corsivo (Ctrl+I)"), "I", "t-i"], ["underline", _t("Sottolineato (Ctrl+U)"), "U", "t-u"], ["strike", _t("Barrato"), "S", "t-s"], ["color", _t("Colore del testo"), "i-palette", "t-color"], ["mark", _t("Evidenzia"), "i-hl"], "|",
-  ["ul", _t("Elenco puntato"), "i-ul"], ["ol", _t("Elenco numerato"), "i-ol"], ["check", _t("Lista di controllo (Ctrl+Shift+C)"), "i-check"], ["outdent", _t("Riduci rientro (Maiusc+Tab)"), "i-outdent"], ["indent", _t("Aumenta rientro (Tab)"), "i-indent"], "|",
-  ["quote", _t("Citazione"), "i-quote"], ["code", _t("Blocco di codice"), "i-code"], ["table", _t("Tabella"), "i-table"], ["link", _t("Link (Ctrl+K nel testo)"), "i-link"], ["notelink", _t("Collega un'altra nota"), "i-notelink"], ["hr", _t("Linea divisoria"), "i-hr"], ["secret", _t("Password cifrata (Wallet)"), "i-lock"], ["image", _t("Immagine"), "i-image"], ["attach", _t("Allega file"), "i-clip"], "|",
-  ["clear", _t("Rimuovi formattazione"), "i-clear"],
+  { grp: "text", label: _t("Testo: stile del paragrafo, barrato, rimuovi formattazione"), face: "T" },
+  ["bold", _t("Grassetto (Ctrl+B)"), "B", "t-b"], ["italic", _t("Corsivo (Ctrl+I)"), "I", "t-i"], ["underline", _t("Sottolineato (Ctrl+U)"), "U", "t-u"], ["color", _t("Colore del testo"), "i-palette", "t-color"], ["mark", _t("Evidenzia"), "i-hl"], "|",
+  { grp: "list", label: _t("Elenchi e rientri"), face: "i-ul" },
+  { grp: "insert", label: _t("Inserisci: tabella, link, immagine, allegato…"), face: "i-plus" },
 ];
-$("#toolbar").innerHTML = TOOLS.map((t) => t === "|" ? '<span class="sep"></span>' :
-  `<button type="button" data-cmd="${t[0]}" title="${t[1]}" aria-label="${t[1]}"${t[3] ? ` class="${t[3]}"` : ""}>${t[2].startsWith("i-") ? ic(t[2]) : t[2]}</button>`).join("");
+const TOOL_GROUPS = {
+  text: [["p", _t("Testo normale"), "", "T"], ["h1", _t("Titolo"), "", "H1"], ["h2", _t("Sottotitolo"), "", "H2"], ["quote", _t("Citazione"), "i-quote"], ["code", _t("Blocco di codice"), "i-code"], "-",
+    ["strike", _t("Barrato"), "", "S"], ["clear", _t("Rimuovi formattazione"), "i-clear"]],
+  list: [["ul", _t("Elenco puntato"), "i-ul"], ["ol", _t("Elenco numerato"), "i-ol"], ["check", _t("Lista di controllo"), "i-check", "", "Ctrl+Maiusc+C"], "-",
+    ["outdent", _t("Riduci rientro"), "i-outdent", "", "Maiusc+Tab"], ["indent", _t("Aumenta rientro"), "i-indent", "", "Tab"]],
+  insert: [["table", _t("Tabella"), "i-table"], ["link", _t("Link"), "i-link", "", "Ctrl+K"], ["notelink", _t("Collega un'altra nota"), "i-notelink"], ["hr", _t("Linea divisoria"), "i-hr"], ["secret", _t("Password cifrata (Wallet)"), "i-lock"], "-",
+    ["image", _t("Immagine"), "i-image"], ["attach", _t("Allega file"), "i-clip"]],
+};
+const TB_ON = {};                                       // the state updateToolbarState() found, also for the commands inside the groups
+$("#toolbar").innerHTML = TOOLS.map((t) => t === "|" ? '<span class="sep"></span>'
+  : t.grp ? `<button type="button" class="tb-grp" data-grp="${t.grp}" title="${esc(t.label)}" aria-label="${esc(t.label)}" aria-haspopup="menu">${t.face.startsWith("i-") ? ic(t.face) : `<span class="tb-face">${t.face}</span>`}<span class="tb-chev" aria-hidden="true">▾</span></button>`
+  : `<button type="button" data-cmd="${t[0]}" title="${t[1]}" aria-label="${t[1]}"${t[3] ? ` class="${t[3]}"` : ""}>${t[2].startsWith("i-") ? ic(t[2]) : t[2]}</button>`).join("");
+/* a group's menu: the selection is kept, then the command runs as if its own button had been pressed */
+function toolGroupMenu(btn) {
+  const range = saveRange();
+  const files = !!Store.assets, inLi = !!closestSel("li");
+  openMenu(btn, TOOL_GROUPS[btn.dataset.grp].map((t) => t === "-" ? "-" : {
+    label: (t[3] ? t[3] + "   " : "") + t[1], icon: t[2] || undefined, k: TB_ON[t[0]] ? "✓" : t[4] || "",
+    disabled: ((t[0] === "image" || t[0] === "attach") && !files) || ((t[0] === "indent" || t[0] === "outdent") && !inLi),
+    action: () => { restoreRange(range); runCmd(t[0], btn); },
+  }));
+}
 
 function updateImageTool() {
   [["image", _t("Immagine")], ["attach", _t("Allega file")], ["sketch", _t("Scrittura a mano: pennino o dito")], ["voice", _t("Nota vocale: registra con il microfono")]].forEach(([c, l]) => {
@@ -4964,7 +4985,7 @@ async function runCmd(cmd, btn) {
     case "clear": exec("removeFormat"); { const m = closestSel("mark"); if (m) m.replaceWith(...m.childNodes); const c = closestSel('span[class^="c-"]'); if (c) c.replaceWith(...c.childNodes); } break;
     case "color": colorMenu(btn || $('[data-cmd="color"]')); return;
     case "secret": insertSecret(); return;
-    case "table": if (closestSel("td,th")) { tableMenu(btn || $('[data-cmd="table"]')); return; } insertTable(); break;
+    case "table": if (closestSel("td,th")) { tableMenu(btn || $('[data-grp="insert"]')); return; } insertTable(); break;
     case "notelink": await addNoteLink(); break;
     case "indent": if (closestSel("li")) exec("indent"); else { toast(_t("Il rientro si usa negli elenchi: crea prima un elenco.")); return; } break;
     case "outdent": if (closestSel("li")) exec("outdent"); else return; break;
@@ -5024,7 +5045,11 @@ function updateToolbarState() {
     ul: ul && ul.dataset.type !== "checklist", ol: !!ol, check: ul && ul.dataset.type === "checklist", mark: !!closestSel("mark"), link: !!closestSel("a:not([data-note])"),
     notelink: !!closestSel("a[data-note]"), color: !!closestSel('span[class^="c-"]'), table: !!closestSel("table"),
   };
+  Object.keys(TB_ON).forEach((k) => delete TB_ON[k]); Object.assign(TB_ON, on);
   document.querySelectorAll("#toolbar [data-cmd]").forEach((b) => b.classList.toggle("on", !!on[b.dataset.cmd]));
+  document.querySelectorAll("#toolbar [data-grp]").forEach((b) => b.classList.toggle("on", TOOL_GROUPS[b.dataset.grp].some((t) => t !== "-" && on[t[0]])));
+  const face = $('#toolbar [data-grp="text"] .tb-face');
+  if (face) face.textContent = on.h1 ? "H1" : on.h2 ? "H2" : "T";
   paintColorBtns();
 }
 function paintColorBtns() {
@@ -6409,7 +6434,7 @@ $("#fileInput").addEventListener("change", (e) => { const f = [...e.target.files
 $("#fileNew").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; uploadAsNotes(f); });
 
 $("#toolbar").addEventListener("mousedown", (e) => { if (e.target.closest("button")) e.preventDefault(); });
-$("#toolbar").addEventListener("click", (e) => { const b = e.target.closest("[data-cmd]"); if (b && !b.disabled) runCmd(b.dataset.cmd, b); });
+$("#toolbar").addEventListener("click", (e) => { const g = e.target.closest("[data-grp]"); if (g) { if (ed.id && !S.readOnly) toolGroupMenu(g); return; } const b = e.target.closest("[data-cmd]"); if (b && !b.disabled) runCmd(b.dataset.cmd, b); });
 edBody.addEventListener("keydown", (e) => {
   if (e.key !== "Tab" || e.ctrlKey || e.altKey || e.metaKey || !edBody.isContentEditable) return;
   const cell = closestSel("td,th");

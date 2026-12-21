@@ -1405,5 +1405,12 @@ window.QUADERNO_EN = {
 "Profilo non cambiato: sei ancora in ": "Profile not changed: you are still in ",
 "Ora sei nel profilo ": "You are now in the profile ",
 "Trascina per cambiare la misura": "Drag to change the size",
+"Testo: stile del paragrafo, barrato, rimuovi formattazione": "Text: paragraph style, strikethrough, clear formatting",
+"Elenchi e rientri": "Lists and indents",
+"Inserisci: tabella, link, immagine, allegato…": "Insert: table, link, image, attachment…",
+"Lista di controllo": "Checklist",
+"Riduci rientro": "Decrease indent",
+"Aumenta rientro": "Increase indent",
+"Link": "Link",
 "🔔 Promemoria: ": "🔔 Reminder: "
 };

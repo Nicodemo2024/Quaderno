@@ -267,7 +267,7 @@ E al contrario, il **calendario di Outlook** c'è solo qui: la versione su Claud
 
 Tra i modelli pronti c'è **WALLET** (Nuovo › Nota da modello…, oppure menu del tuo nome › **Sicurezza › Wallet delle password…**). È una nota con una tabella come un gestore delle password: Sito, Nome utente, Password, Note. Una riga per sito; per una riga nuova premi Tab nell'ultima cella.
 
-- **Aggiungere una password**: metti il cursore nella colonna Password e premi il **lucchetto** nella barra degli strumenti. Puoi scriverla tu o premere **Genera una password sicura** (16 caratteri a caso).
+- **Aggiungere una password**: metti il cursore nella colonna Password e scegli **Inserisci (+) › Password cifrata** nella barra degli strumenti. Puoi scriverla tu o premere **Genera una password sicura** (16 caratteri a caso).
 - **Vedere, copiare, cambiare, eliminare**: tocca la password (••••••••).
 - **La parola chiave del Wallet**: la scegli la prima volta che aggiungi una password e la ripeti per vedere le password. Resta aperta per 10 minuti, poi la richiede. Si chiude anche quando Quaderno si blocca con il PIN, e quando ricarichi la pagina.
 - **Non si può recuperare**: se dimentichi la parola chiave, le password salvate non si leggono più. Scegline una diversa dal PIN e dalla password di Microsoft.
@@ -342,6 +342,16 @@ Quando selezioni del testo in una nota, sopra la selezione compare un piccolo me
 - **Evidenzia** e **Rimuovi formattazione.**
 
 Il menu si chiude con Esc o facendo clic altrove. Sullo schermo del PC la barra degli stili ora va a capo invece di nascondere gli ultimi strumenti. La **A** del colore si trova subito dopo B, I, U e S.
+
+## Barra degli strumenti delle note
+
+Su una riga sola: **annulla** e **ripeti**, **penna** e **microfono**, **grassetto**, **corsivo**, **sottolineato**, **colore** ed **evidenziatore** sono sempre a vista. Il resto è in tre menu a tendina:
+
+- **T ▾ Testo**: testo normale, titolo (H1), sottotitolo (H2), citazione, blocco di codice, barrato, rimuovi formattazione. La lettera mostra lo stile del punto dove sei.
+- **Elenchi ▾**: puntato, numerato, lista di controllo, riduci e aumenta il rientro.
+- **+ ▾ Inserisci**: tabella, link, collega un'altra nota, linea divisoria, password cifrata, immagine, allegato.
+
+Un menu si colora quando, nel punto dove sei, è attivo uno dei suoi stili, e dentro il menu quello stile ha la spunta. Le scorciatoie da tastiera restano le stesse.
 
 ## Larghezza dell'elenco delle note
 
