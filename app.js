@@ -2619,21 +2619,31 @@ function pageHome() {
     + (!ro && custom ? `<button class="link-btn" type="button" data-pg="home-reset" title="${_t("Torna a mostrare le note modificate più di recente")}">${_t("Più recenti")}</button>` : "")
     + (!ro && box ? `<button class="link-btn" type="button" data-pg="home-autosize" title="${_t("Torna alla misura automatica")}">${_t("Misura automatica")}</button>` : "")
     + `<button class="link-btn" type="button" data-go="all">${_t("Vedi tutte")}</button>`;
-  const notesW = `<section class="w wide"><header><h2>${custom || featuredIds().length ? _t("Note in Home") : _t("Note recenti")}</h2><span class="acts-h">${hActs}</span></header><div class="mini-box mini-notes${box ? " sized" : ""}" id="miniBox"${boxStyle}>${ro ? "" : `<div class="mini new nw"><button class="nw-main" type="button" data-pg="new-note">${ic("i-plus")}${_t("Nuova nota")}</button><span class="nw-q"><button class="qn-pen" type="button" data-pg="new-sketch" title="${_t("Nuova nota a mano: pennino o dito")}">${ic("i-pen")}${_t("Schizzo")}</button><button class="qn-mic" type="button" data-pg="new-voice" title="${_t("Nuova nota vocale")}">${ic("i-mic")}${_t("Vocale")}</button></span></div>`}${agCovers(homeNotes).map((n, i, a) => tileCard(n, ro, a.cv[i])).join("")}</div>${!homeNotes.length ? `<div class="empty-s">${custom ? _t("Hai tolto tutte le note dalla Home: usa Aggiungi per rimetterne.") : _t("Ancora nessuna nota.")}</div>` : ""}${ro ? "" : `<p class="pg-note">${_t("Trascina ⠿ per spostare un riquadro, × per toglierlo dalla Home (la nota resta). Per cambiare la misura del riquadro trascinane l'angolo in basso a destra.")}</p>`}</section>`;
+  const notesW = `<section class="w wide" data-wbox="notes"><header><h2>${custom || featuredIds().length ? _t("Note in Home") : _t("Note recenti")}</h2><span class="acts-h">${hActs}</span></header><div class="mini-box mini-notes${box ? " sized" : ""}" id="miniBox"${boxStyle}>${ro ? "" : `<div class="mini new nw"><button class="nw-main" type="button" data-pg="new-note">${ic("i-plus")}${_t("Nuova nota")}</button><span class="nw-q"><button class="qn-pen" type="button" data-pg="new-sketch" title="${_t("Nuova nota a mano: pennino o dito")}">${ic("i-pen")}${_t("Schizzo")}</button><button class="qn-mic" type="button" data-pg="new-voice" title="${_t("Nuova nota vocale")}">${ic("i-mic")}${_t("Vocale")}</button></span></div>`}${agCovers(homeNotes).map((n, i, a) => tileCard(n, ro, a.cv[i])).join("")}</div>${!homeNotes.length ? `<div class="empty-s">${custom ? _t("Hai tolto tutte le note dalla Home: usa Aggiungi per rimetterne.") : _t("Ancora nessuna nota.")}</div>` : ""}${ro ? "" : `<p class="pg-note">${_t("Trascina ⠿ per spostare un riquadro, × per toglierlo dalla Home (la nota resta). Per cambiare la misura del riquadro trascinane l'angolo in basso a destra.")}</p>`}</section>`;
   const open = tasks().filter((x) => !x.done).sort(byDue).slice(0, 7);
-  const tasksW = `<section class="w"><header><h2>${_t("Attività")}</h2><button class="link-btn" type="button" data-go="tasks">${_t("Apri")}</button></header>${ro ? "" : `<form class="add-row" data-form="quick-task"><input class="field" name="t" type="text" placeholder="${_t("Aggiungi un'attività e premi Invio")}" autocomplete="off" aria-label="${_t("Nuova attività")}"></form>`}<div class="rows">${open.length ? open.map((x) => taskRow(x)).join("") : `<div class="empty-s">${_t("Nessuna attività da fare.")}</div>`}</div></section>`;
+  const tasksW = `<section class="w" data-wbox="tasks"><header>${boxGrip("tasks", _t("Attività"))}<h2>${_t("Attività")}</h2><button class="link-btn" type="button" data-go="tasks">${_t("Apri")}</button></header>${ro ? "" : `<form class="add-row" data-form="quick-task"><input class="field" name="t" type="text" placeholder="${_t("Aggiungi un'attività e premi Invio")}" autocomplete="off" aria-label="${_t("Nuova attività")}"></form>`}<div class="rows">${open.length ? open.map((x) => taskRow(x)).join("") : `<div class="empty-s">${_t("Nessuna attività da fare.")}</div>`}</div></section>`;
   extEnsure(todayStr(), addDays(todayStr(), 14));
   const up = agenda(todayStr(), 14).slice(0, 7);
-  const calW = `<section class="w"><header><h2>${_t("Prossimi 14 giorni")}</h2><button class="link-btn" type="button" data-go="calendar">${_t("Calendario")}</button></header><div class="rows">${up.length ? up.map(agendaRow).join("") : `<div class="empty-s">${_t("Niente in programma.")}${ro ? "" : ` <button class="link-btn" type="button" data-pg="new-event">${_t("Aggiungi un evento")}</button>`}</div>`}</div></section>`;
+  const calW = `<section class="w" data-wbox="cal"><header>${boxGrip("cal", _t("Prossimi 14 giorni"))}<h2>${_t("Prossimi 14 giorni")}</h2><button class="link-btn" type="button" data-go="calendar">${_t("Calendario")}</button></header><div class="rows">${up.length ? up.map(agendaRow).join("") : `<div class="empty-s">${_t("Niente in programma.")}${ro ? "" : ` <button class="link-btn" type="button" data-pg="new-event">${_t("Aggiungi un evento")}</button>`}</div>`}</div></section>`;
   const rems = activeReminders().slice(0, 7);
-  const remW = rems.length ? `<section class="w"><header><h2>${_t("Promemoria")}</h2><button class="link-btn" type="button" data-go="reminders">${_t("Tutti")}</button></header><div class="rows">${rems.map((n) => `<div class="row-i"><span class="due${n.reminder < Date.now() ? " late" : ymd(new Date(n.reminder)) === todayStr() ? " today" : ""}">${esc(remText(n))}</span><button class="grow" type="button" data-note="${esc(n.id)}">${esc(n.title || _t("Senza titolo"))}</button>${ro ? "" : `<button class="link-btn" type="button" data-rem-done="${esc(n.id)}">${_t("Fatto")}</button>`}</div>`).join("")}</div></section>` : "";
-  const sc = shortcutItems().slice(0, 10);
-  const scW = `<section class="w"><header><h2>${_t("Scorciatoie")}</h2></header><div class="rows">${sc.length ? sc.map((s) => `<div class="row-i">${ic(scIcon[s.t], "ic sm")}<button class="grow" type="button" ${scAttr(s)}>${esc(s.label)}</button></div>`).join("") : `<div class="empty-s">${_t("Tocca la stella in una nota, o fai clic destro su un taccuino o un tag nel menu.")}</div>`}</div></section>`;
-  const padW = `<section class="w pad"><header><h2>${_t("Blocco appunti")}</h2>${ro ? "" : `<button class="link-btn" type="button" data-pg="scratch-note">${_t("Trasforma in nota")}</button>`}</header><textarea class="scratch" id="scratch" placeholder="${_t("Annota qualcosa al volo…")}" aria-label="${_t("Blocco appunti")}"${ro ? " readonly" : ""}>${esc(P().scratch || "")}</textarea></section>`;
-  const tags = allTags(), tl = [...tags.keys()].sort((a, b) => tags.get(b) - tags.get(a)).slice(0, 30);
-  const tagW = `<section class="w"><header><h2>${_t("Tag")}</h2><button class="link-btn" type="button" data-go="tags">${_t("Gestisci")}</button></header>${tl.length ? `<div class="tag-cloud">${tl.map((t) => `<button type="button" data-tag="${esc(t)}">${esc(t)}<span class="n">${tags.get(t)}</span></button>`).join("")}</div>` : `<div class="empty-s">${_t("Nessun tag ancora.")}</div>`}</section>`;
-  return HERO.html(greet, cap(fLong.format(new Date())), heroSub(), WX.html()) + `<div class="widgets">${notesW}${tasksW}${remW}${calW}${scW}${padW}${tagW}</div>`;
+  const remW = rems.length ? `<section class="w" data-wbox="rem"><header>${boxGrip("rem", _t("Promemoria"))}<h2>${_t("Promemoria")}</h2><button class="link-btn" type="button" data-go="reminders">${_t("Tutti")}</button></header><div class="rows">${rems.map((n) => `<div class="row-i"><span class="due${n.reminder < Date.now() ? " late" : ymd(new Date(n.reminder)) === todayStr() ? " today" : ""}">${esc(remText(n))}</span><button class="grow" type="button" data-note="${esc(n.id)}">${esc(n.title || _t("Senza titolo"))}</button>${ro ? "" : `<button class="link-btn" type="button" data-rem-done="${esc(n.id)}">${_t("Fatto")}</button>`}</div>`).join("")}</div></section>` : "";
+  const padW = `<section class="w pad" data-wbox="pad"><header>${boxGrip("pad", _t("Blocco appunti"))}<h2>${_t("Blocco appunti")}</h2>${ro ? "" : `<button class="link-btn" type="button" data-pg="scratch-note">${_t("Trasforma in nota")}</button>`}</header><textarea class="scratch" id="scratch" placeholder="${_t("Annota qualcosa al volo…")}" aria-label="${_t("Blocco appunti")}"${ro ? " readonly" : ""}>${esc(P().scratch || "")}</textarea></section>`;
+  return HERO.html(greet, cap(fLong.format(new Date())), heroSub(), WX.html()) + `<div class="widgets">${homeOrder().map((k) => ({ notes: notesW, tasks: tasksW, rem: remW, cal: calW, pad: padW })[k]).join("")}</div>`;
 }
+/* The boxes of the Home can be moved by their handle; the order is kept in prefs.homeOrder. The notes box has no handle,
+   but the others can go above or below it. */
+const HOME_BOXES = ["notes", "tasks", "rem", "cal", "pad"];
+function homeOrder() {
+  const o = Array.isArray(P().homeOrder) ? [...new Set(P().homeOrder)].filter((k) => HOME_BOXES.includes(k)) : [];
+  return [...o, ...HOME_BOXES.filter((k) => !o.includes(k))];
+}
+function saveHomeOrder(shown) { // boxes not on screen now (Promemoria when empty) stay after the box they followed
+  const old = homeOrder(), next = [...shown];
+  old.forEach((k, i) => { if (!next.includes(k)) next.splice(i ? next.indexOf(old[i - 1]) + 1 : 0, 0, k); });
+  setPrefs({ homeOrder: next });
+  renderPage(true);
+}
+const boxGrip = (k, name) => S.readOnly ? "" : `<button class="w-grip" type="button" data-wgrip="${k}" aria-label="${_t("Sposta il riquadro")} ${esc(name)}${_t(": trascina o usa le frecce")}" title="${_t("Trascina per spostare il riquadro")}">⠿</button>`;
 
 /* ---------- Home banner: a random nature photo (a drawn landscape while it loads, or if photos can't be reached) ---------- */
 const HERO_IDS = [10, 11, 12, 13, 14, 15, 16, 17, 18, 28, 29, 33, 46, 54, 62, 93, 95, 107, 110, 112, 127, 128, 147, 162, 165, 166, 176, 177, 179];
@@ -3033,7 +3043,7 @@ function renderPage(force) {
   const top = pagePane.scrollTop;
   let refocus = null; // keep keyboard focus on the same control across a re-render
   if (a && a !== pagePane && pagePane.contains(a) && a.dataset) {
-    const k = ["grip", "untile", "note", "pg", "go", "taskToggle", "taskEdit", "subToggle", "subEdit", "subAdd", "ev", "cal", "fk"].find((x) => a.dataset[x]);
+    const k = ["grip", "wgrip", "untile", "note", "pg", "go", "taskToggle", "taskEdit", "subToggle", "subEdit", "subAdd", "ev", "cal", "fk"].find((x) => a.dataset[x]);
     if (k) refocus = `[data-${k.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase())}="${CSS.escape(a.dataset[k])}"]`;
   }
   const h = t === "home" ? pageHome() : t === "tasks" ? pageTasks() : t === "calendar" ? pageCalendar() : t === "files" ? pageFiles() : t === "notebooks" ? pageNotebooks() : t === "tags" ? pageTags() : pageSpaces();
@@ -6542,7 +6552,7 @@ pagePane.addEventListener("click", (e) => {
     if (d.pg === "ol-refresh") { OL.state = OL.state === "ok" ? "ok" : ""; OL.ensure(todayStr(), addDays(todayStr(), 14), true); toast(_t("Aggiorno il calendario di Outlook…")); return; }
     if (d.pg === "ol-on") { setPrefs({ outlook: true }); renderPage(true); return; }
     if (d.pg === "wx-menu") return wxMenu(b);
-    if (d.grip) return; // dragging is handled by the pointer events below
+    if (d.grip || d.wgrip) return; // dragging is handled by the pointer events below
     if (d.untile) { const un = S.items.get(d.untile); if (un && un.home) patchNote(d.untile, { home: null }, false); setHome(homeIds().filter((x) => x !== d.untile)); toast(_t("Tolta dalla Home: la nota resta in Note.")); return; }
     if (d.pg === "home-add") return homeAdd();
     if (d.pg === "home-reset") { setPrefs({ homeNotes: null }); renderPage(true); toast(_t("La Home mostra di nuovo le note più recenti")); return; }
@@ -6579,6 +6589,15 @@ pagePane.addEventListener("click", (e) => {
 });
 pagePane.addEventListener("input", (e) => { if (e.target.id === "nbFind") nbFilter(e.target.value); });
 pagePane.addEventListener("pointerdown", (e) => {
+  const wg = e.target.closest("[data-wgrip]");
+  if (wg && !S.readOnly && e.button <= 0) {
+    e.preventDefault();
+    const w = wg.closest("[data-wbox]");
+    drag = { wbox: w, tile: w, box: w.parentElement, pid: e.pointerId, moved: false };
+    try { wg.setPointerCapture(e.pointerId); } catch (er) {}
+    w.classList.add("dragging");
+    return;
+  }
   const g = e.target.closest("[data-grip]");
   if (!g || S.readOnly || e.button > 0) return;
   e.preventDefault();
@@ -6590,6 +6609,17 @@ pagePane.addEventListener("pointerdown", (e) => {
 pagePane.addEventListener("pointermove", (e) => {
   if (!drag || e.pointerId !== drag.pid) return;
   const el = document.elementFromPoint(e.clientX, e.clientY);
+  if (drag.wbox) {
+    const o = el && el.closest("[data-wbox]");
+    if (!o || o === drag.wbox || o.parentElement !== drag.box) return;
+    // side by side: the middle of the box decides left or right; otherwise above or below
+    const r = o.getBoundingClientRect(), side = Math.abs(r.top - drag.wbox.getBoundingClientRect().top) < 8;
+    const before = side ? e.clientX < r.left + r.width / 2 : e.clientY < r.top + r.height / 2;
+    if ((before ? o.previousElementSibling : o.nextElementSibling) === drag.wbox) return;
+    if (before) o.before(drag.wbox); else o.after(drag.wbox);
+    drag.moved = true;
+    return;
+  }
   const t = el && el.closest(".tile");
   if (!t || t === drag.tile || t.parentElement !== drag.box) return;
   const tiles = $$(".tile", drag.box);
@@ -6600,11 +6630,21 @@ function endDrag(e) {
   if (!drag || (e && e.pointerId !== drag.pid)) return;
   const d = drag; drag = null;
   d.tile.classList.remove("dragging");
+  if (d.wbox) { if (d.moved) { saveHomeOrder($$("[data-wbox]", d.box).map((w) => w.dataset.wbox)); toast(_t("Ordine della Home salvato")); } return; }
   if (d.moved) { setHome($$(".tile", d.box).map((t) => t.dataset.tile)); toast(_t("Ordine della Home salvato")); }
 }
 pagePane.addEventListener("pointerup", endDrag);
 pagePane.addEventListener("pointercancel", endDrag);
 pagePane.addEventListener("keydown", (e) => {
+  const wg = e.target.closest && e.target.closest("[data-wgrip]");
+  if (wg && /^Arrow/.test(e.key) && !S.readOnly) {
+    e.preventDefault();
+    const ks = $$("[data-wbox]", pagePane).map((w) => w.dataset.wbox), i = ks.indexOf(wg.dataset.wgrip), j = i + (e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 1);
+    if (i < 0 || j < 0 || j >= ks.length) return;
+    [ks[i], ks[j]] = [ks[j], ks[i]];
+    saveHomeOrder(ks); // renderPage keeps the focus on the handle
+    return;
+  }
   const g = e.target.closest && e.target.closest("[data-grip]");
   if (g && /^Arrow/.test(e.key) && !S.readOnly) {
     e.preventDefault();

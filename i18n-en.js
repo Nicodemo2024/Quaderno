@@ -1465,5 +1465,8 @@ window.QUADERNO_EN = {
 "Trova taccuini": "Find notebooks",
 "Nessun taccuino con questo nome.": "No notebook with this name.",
 "Ordina i taccuini": "Sort the notebooks",
+"Sposta il riquadro": "Move the box",
+": trascina o usa le frecce": ": drag or use the arrow keys",
+"Trascina per spostare il riquadro": "Drag to move the box",
 "🔔 Promemoria: ": "🔔 Reminder: "
 };

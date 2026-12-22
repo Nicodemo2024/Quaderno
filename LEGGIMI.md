@@ -456,6 +456,8 @@ La versione si legge da sola dal codice `?v=` di `app.js` in `index.html`: basta
   - Delicati, che prendono il tono dai colori dell'app: Acquerello, Maiolica, Terrazzo, Tartan, Venature.
   - A forte contrasto, con due colori pieni uguali in chiaro e in scuro: Notte e oro, Bosco e lime, Petrolio e corallo, Bianco e nero, Viola e arancio, Blu e giallo. I riquadri della Home restano sul loro fondo, quindi il testo si legge sempre bene.
 - **Note in Home come agende**: ogni anteprima è disegnata come una piccola agenda chiusa, vista in 3D, con copertina colorata, dorso cucito, elastico e il blocco delle pagine sui bordi. Il testo della nota sta sull'etichetta della copertina. Ogni nota tiene sempre lo stesso colore; due agende vicine non hanno mai lo stesso colore. Passandoci sopra con il mouse l'agenda si raddrizza; un clic apre la nota.
+- **Togliere una nota dalla Home**: la **×** sull'angolo dell'agenda, sempre visibile. La nota resta in Note; **Aggiungi** la rimette, **Più recenti** torna all'elenco automatico.
+- **Spostare i riquadri**: trascina la maniglia **⠿** accanto al titolo di Attività, Promemoria, Prossimi 14 giorni o Blocco appunti (oppure selezionala e usa le frecce). Possono stare anche sopra le note. L'ordine vale su tutti i dispositivi.
 - **Note in evidenza**: in ogni nota, la **casetta** nella barra in alto (o ⋯ › **Metti in evidenza nella Home**) mette la nota in cima alla Home.
   - L'agenda ha un bordo colorato, un segnalibro a nastro e l'etichetta "In evidenza".
   - Ritoccando la casetta, o con la × sul riquadro, la nota torna normale. Resta comunque in Note.
