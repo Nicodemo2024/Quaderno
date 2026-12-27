@@ -229,25 +229,22 @@ E al contrario, il **calendario di Outlook** c'è solo qui: la versione su Claud
   - la penna nell'intestazione dell'elenco, sul telefono;
   - **Schizzo** nel riquadro "Nuova nota" della Home.
 - Dentro una nota, la **penna gialla** nella barra degli strumenti aggiunge un foglio a mano nel punto dove sei.
-- Sul foglio trovi questi strumenti:
-  - **penna a sfera**: tratto regolare, un po' più spesso se premi il pennino;
-  - **stilografica**: il tratto si assottiglia e si allarga con la pressione, e sulle punte, come l'inchiostro;
-  - **penna calligrafica**: punta a scalpello inclinata, tratto pieno o sottile secondo la direzione;
-  - **matita**: tratto di grafite granuloso;
-  - pennarello ed evidenziatore;
-  - gomma: con l'S Pen funziona anche il tasto gomma, se il pennino lo ha;
-  - linea, freccia, rettangolo e cerchio;
-  - **riempimento** (il secchiello): scegli il colore e tocca dentro una forma chiusa. Il colore resta sotto le linee. Le piccole aperture delle forme disegnate a mano vengono chiuse da sole; se l'apertura è grande, Quaderno avvisa. Toccando di nuovo si cambia colore; la gomma cancella anche il riempimento;
-  - testo scritto a tastiera;
-  - cinque spessori del tratto, dal molto sottile al molto spesso;
-  - colori, più un colore libero;
-  - tipo di foglio: bianco, a righe, a quadretti o a puntini;
-  - **Annulla** e **Ripeti**, con Ctrl+Z e Ctrl+Y;
-  - **Allunga il foglio** e **Cancella tutto**.
+- In alto c'è la **barra degli strumenti** (dal 27 dicembre 2026), disposta come la scheda Disegno di NoteCraft (github.com/AlienTechSoftware/notecraft); codice e icone sono di Quaderno. Se non ci sta tutta, scorre di lato: usa le frecce ai bordi, la rotella o il dito.
+  - **Annulla e ripeti**: Annulla tratto e Ripeti tratto (Ctrl+Z e Ctrl+Y).
+  - **Selezione**: **Seleziona** prende un tratto con un tocco, **Selezione lazo** quelli dentro il giro che disegni. Trascina per spostare, tira un angolo per ingrandire, Canc per eliminare. Con una selezione compaiono **Ruota** (anche rifletti), **Raggruppa**, **Separa** ed **Elimina**. **Testo** scrive con la tastiera.
+  - **Strumenti di disegno**: la gomma e la fila delle penne. Tocca una penna per usarla, **toccala di nuovo** (o clic destro) per cambiarne tipo, spessore e colore, prendere un colore dal foglio, spostarla o toglierla. **Aggiungi** mette un'altra penna (a sfera, stilografica, calligrafica, matita, pennarello, evidenziatore), fino a 24, e ha anche il **puntatore laser** e il salvataggio delle penne per gli altri dispositivi. Toccando di nuovo la gomma scegli tratto intero, piccola, media o grande.
+  - **Pressione**: si attiva la prima volta che usi un pennino. Più è alta, meno devi premere per un tratto largo.
+  - **Modalità input**: **Mano panoramica** scorre il foglio; **Disegna con il tocco**, se spento, fa scrivere solo il pennino.
+  - **Righello**: inizia il tratto vicino a un bordo lungo e la linea resta dritta. Si gira con il pallino blu o con i tasti [ e ] (con Maiusc di 15 gradi).
+  - **Modifica**: Salva immagine (PNG), Inserisci spazio, Sfondo foglio (bianco, righe, quadretti, puntini), Allunga il foglio, Cancella tutto.
+  - **Forme**: linea, freccia, rettangolo, rettangolo arrotondato, quadrato, ovale, cerchio, rombo, triangolo, stella. **Forme automatiche** raddrizza le forme disegnate a mano; Annulla rimette il tuo tratto. **Riempimento** colora dentro una forma chiusa: le piccole aperture vengono chiuse da sole, il colore resta sotto le linee.
+  - **Rivedi il disegno** ridisegna i tratti nell'ordine in cui li hai fatti, da 0,5× a 4×. **Pagina intera** nasconde tutto tranne il foglio (Esc per uscire).
+  - Tasti rapidi: Alt+1…9 scelgono le penne, Alt+0 il testo.
+  - I pulsanti **grigi** non sono disponibili in Quaderno: Astuccio, Disegna qui, Raccogli tutto, Inchiostro in testo, Inchiostro in formula. Toccandoli, Quaderno dice perché.
 - Il puntatore sul foglio è un **punto** largo come il tratto e dello stesso colore; per la gomma è un cerchio vuoto.
-- **Solo pennino**: il pennino scrive e il dito scorre il foglio, così il palmo appoggiato non lascia segni.
-  - Si attiva da solo la prima volta che usi il pennino.
-  - Se lo spegni, disegna anche il dito; per scorrere il foglio usa due dita.
+- **Disegna con il tocco** spento: il pennino scrive e il dito scorre il foglio, così il palmo appoggiato non lascia segni.
+  - Si spegne da solo la prima volta che usi il pennino.
+  - Se lo accendi, disegna anche il dito; per scorrere il foglio usa due dita.
 - **Qualità del tratto** (dal 1° dicembre 2026): il tratto viene ammorbidito mentre scrivi e le curve restano tonde anche quando scrivi veloce. Ogni tratto è disegnato come un'unica forma, quindi i bordi sono puliti. Con mouse o dito, che non hanno la pressione, la penna si assottiglia un po' quando va veloce. Il foglio mostra in anticipo dove sta andando il pennino, per ridurre il ritardo.
 - Il foglio si salva come immagine (PNG) a 2000 pixel di larghezza, più nitida di prima, che contiene anche il disegno. Per modificarlo basta un clic sullo schizzo nella nota.
 - Sincronizzazione, backup e copie leggibili trattano lo schizzo come un'immagine qualsiasi.
@@ -331,6 +328,19 @@ Le **Attività** di Quaderno si possono sincronizzare con **Microsoft To Do**, n
   - In Quaderno scegli: **Togli e tieni le attività** (restano, ma non si aggiornano più) oppure **Togli e cancella da Quaderno quelle di To Do** (spariscono da Quaderno le attività arrivate da To Do; quelle nate in Quaderno restano).
 - Se la sincronizzazione è attiva ma su un dispositivo To Do non è collegato, quel dispositivo lo dice e propone **Collega qui** o **Togli la sincronizzazione**.
 
+## Note di Outlook
+
+Le note della sezione **Note** di Outlook (i foglietti gialli, gli stessi di Sticky Notes di Windows con lo stesso account) arrivano da sole in Quaderno.
+- Si collegano da **menu del tuo nome › Note di Outlook…**: si apre la pagina di Microsoft, accedi e accetti. Basta un dispositivo: le note arrivano anche sugli altri con OneDrive.
+- **Il permesso**: Microsoft non ne ha uno solo per le Note, quindi chiede di **leggere la posta** (Mail.Read, sola lettura). Quaderno legge solo la cartella Note.
+- Vanno nel taccuino **Note di Outlook**, su foglio giallo. Puoi rinominarlo e spostare le note dove vuoi.
+- **Quando**: all'apertura, ogni 5 minuti mentre Quaderno è aperto, e con **Aggiorna ora**.
+- **Solo da Outlook a Quaderno**: in Outlook non cambia niente.
+  - Una nota modificata in Outlook si aggiorna anche in Quaderno, finché non la modifichi in Quaderno: da quel momento resta la tua versione.
+  - Una nota eliminata in Outlook resta in Quaderno. Una eliminata in Quaderno non torna.
+- Passa il testo, non le immagini.
+- **Scollegare**: stesso menu › **Scollega le Note di Outlook…**. Le note già arrivate restano. Per togliere anche il permesso: account.microsoft.com › Privacy › app e servizi.
+
 ## Menu flottante sulla selezione
 
 Quando selezioni del testo in una nota, sopra la selezione compare un piccolo menu. Sul telefono compare sotto, per non coprire il menu Copia/Incolla del telefono. Serve quando la barra degli stili è lontana o nascosta, per esempio nelle note lunghe:
@@ -399,7 +409,8 @@ Sul telefono la barra entra tutta in una riga: per fare spazio, **sottolineato**
 
 - Nel menu **⋯** della nota: **Aggiungi attività collegata…** ne crea una nuova; **Importa attività esistente…** collega alla nota una o più attività che hai già.
 - Si vedono solo le attività da fare. Un'attività ha una sola nota collegata: se ne aveva un'altra, passa a questa.
-- Le attività collegate compaiono sotto il titolo della nota e restano anche nella pagina Attività.
+- Le attività collegate si vedono **per intero dentro la nota**, in un riquadro sotto il titolo: casella da spuntare, testo completo, scadenza e sottoattività (con **+** per aggiungerne). Restano anche nella pagina Attività, e una spunta vale in tutti e due i posti.
+- La **×** toglie l'attività dalla nota, senza eliminarla.
 
 ## Sottoattività
 

@@ -74,6 +74,7 @@ const Auth = {
     if (!saved || p.get("state") !== saved.state) return { error: "state_mismatch", description: _t("La risposta di accesso non corrisponde: riprova."), silent: !!(saved && saved.silent) };
     if (saved.purpose === "cal") return CalAuth.finish(p, saved);           // sign-in of the calendar account
     if (saved.purpose === "todo") return TodoAuth.finish(p, saved);         // sign-in just for Microsoft To Do
+    if (saved.purpose === "onote") return NotesAuth.finish(p, saved);       // sign-in just for the Outlook notes
     if (p.has("error")) return { error: p.get("error"), description: p.get("error_description") || "", silent: saved.silent };
     const r = await this.tokenRequest({ grant_type: "authorization_code", code: p.get("code"), redirect_uri: redirectUri(), code_verifier: saved.verifier });
     return r.ok ? { ok: true, silent: saved.silent, reset: !!saved.reset } : { error: r.error, description: r.description, silent: saved.silent };
@@ -269,6 +270,99 @@ const TodoAuth = {
   expire() { if (this.tokens) this.tokens.exp = 0; },
 };
 TodoAuth.load();
+
+/* ---------- Outlook notes account ----------
+   Its own sign-in and tokens ("quaderno.onoteauth"), asked only when the user connects the notes. Microsoft has no
+   permission for the notes alone: Mail.Read (read-only) covers the whole mailbox. Quaderno only reads the Notes folder. */
+const NotesAuth = {
+  KEY: "quaderno.onoteauth", SCOPE: "openid profile offline_access Mail.Read",
+  tokens: null, refreshing: null,
+  get connected() { return !!(this.tokens && this.tokens.refresh); },
+  get account() { return (this.tokens && this.tokens.account) || null; },
+  load() { try { this.tokens = JSON.parse(lsGet(this.KEY) || "null"); } catch (e) { this.tokens = null; } return this.tokens; },
+  save(t) { this.tokens = t; lsSet(this.KEY, t ? JSON.stringify(t) : null); },
+  signOut() { this.save(null); },
+  expire() { if (this.tokens) this.tokens.exp = 0; },
+  async signIn({ hint = "", consent = false } = {}) {
+    if (!CFG.clientId) throw fail("not_configured", _t("Manca il clientId in config.js"));
+    const verifier = randomString(48), state = randomString(16);
+    try { sessionStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state, purpose: "onote" })); } catch (e) {}
+    const q = new URLSearchParams({
+      client_id: CFG.clientId, response_type: "code", redirect_uri: redirectUri(), response_mode: "query",
+      scope: this.SCOPE, state, code_challenge: b64url(await sha256(verifier)), code_challenge_method: "S256",
+      prompt: consent ? "consent" : "select_account",
+    });
+    if (hint) q.set("login_hint", hint);
+    location.assign(AUTHORITY + "/oauth2/v2.0/authorize?" + q);
+  },
+  async finish(p, saved) {
+    if (p.has("error")) return { onote: true, error: p.get("error"), description: p.get("error_description") || "" };
+    const r = await this.tokenRequest({ grant_type: "authorization_code", code: p.get("code"), redirect_uri: redirectUri(), code_verifier: saved.verifier });
+    return r.ok ? { onote: true, ok: true } : { onote: true, error: r.error, description: r.description };
+  },
+  async tokenRequest(params) {
+    let res, j;
+    try {
+      res = await fetch(AUTHORITY + "/oauth2/v2.0/token", {
+        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ client_id: CFG.clientId, scope: this.SCOPE, ...params }),
+      });
+      j = await res.json();
+    } catch (e) { return { ok: false, error: "network" }; }
+    if (!res.ok || !j.access_token) return { ok: false, error: j.error || "token_error", description: j.error_description || "" };
+    const prev = this.tokens || {}, cl = j.id_token ? jwtPayload(j.id_token) : null;
+    const account = cl ? { id: cl.oid || cl.sub || "", name: cl.name || "", username: cl.preferred_username || cl.email || "" } : prev.account || null;
+    this.save({ access: j.access_token, exp: Date.now() + (+j.expires_in || 3600) * 1000, refresh: j.refresh_token || prev.refresh || "", account });
+    return { ok: true };
+  },
+  async token() {
+    const t = this.tokens;
+    if (!t || !t.refresh) throw fail("onote_consent");
+    if (t.access && t.exp - 120000 > Date.now()) return t.access;
+    if (!this.refreshing) this.refreshing = this.tokenRequest({ grant_type: "refresh_token", refresh_token: t.refresh }).finally(() => { this.refreshing = null; });
+    const r = await this.refreshing;
+    if (r.ok) return this.tokens.access;
+    if (r.error === "network") throw fail("offline");
+    throw fail("onote_consent", r.description, { gcode: r.error || "", gmsg: String(r.description || "").split(/\r?\n/)[0].slice(0, 300) });
+  },
+};
+NotesAuth.load();
+async function onoteFetch(url) {
+  for (let attempt = 0; ; attempt++) {
+    const tok = await NotesAuth.token();
+    let res;
+    // ImmutableId: the id of a note stays the same for good, so it is never imported twice
+    try { res = await fetch(url, { headers: { Authorization: "Bearer " + tok, Prefer: 'IdType="ImmutableId"' } }); } catch (e) { throw fail("offline"); }
+    if (res.status === 401 && attempt === 0) { NotesAuth.expire(); continue; }
+    if ((res.status === 429 || res.status >= 500) && attempt < 3) { await sleep((+res.headers.get("Retry-After") || 2) * 1000 * (attempt + 1)); continue; }
+    if (res.ok) return res.json();
+    let gcode = "", gmsg = "";
+    try { const j = await res.json(); gcode = (j.error && j.error.code) || ""; gmsg = (j.error && j.error.message) || ""; } catch (e) {}
+    throw fail(res.status === 401 || res.status === 403 ? "onote_consent" : "onote_error", gmsg, { status: res.status, gcode, gmsg });
+  }
+}
+const OutNotes = {
+  /* Every note of the Outlook "Notes" folder: [{ id, subject, body: { contentType, content }, createdDateTime, lastModifiedDateTime }] */
+  async list() {
+    const sel = "$select=id,subject,body,createdDateTime,lastModifiedDateTime&$top=100";
+    const read = async (url) => {
+      const out = [];
+      for (let pages = 0; url && pages < 50; pages++) { const j = await onoteFetch(url); out.push(...(j.value || [])); url = j["@odata.nextLink"] || null; }
+      return out;
+    };
+    try { return await read(`${GRAPH}/me/mailFolders/notes/messages?${sel}`); }
+    catch (e) { if (e.status !== 400 && e.status !== 404) throw e; }
+    // The short name "notes" is not accepted: look for the folder by its name, and take only real notes from it (never e-mails).
+    let url = `${GRAPH}/me/mailFolders?includeHiddenFolders=true&$select=id,displayName&$top=200`;
+    const dirs = [];
+    for (let pages = 0; url && pages < 10; pages++) { const j = await onoteFetch(url); dirs.push(...(j.value || []).filter((d) => /^(note|notes|notizen|notas|notities)$/i.test(d.displayName || ""))); url = j["@odata.nextLink"] || null; }
+    if (!dirs.length) throw fail("onote_nofolder");
+    const out = [];
+    for (const d of dirs) out.push(...(await read(`${GRAPH}/me/mailFolders/${encodeURIComponent(d.id)}/messages?${sel}&$expand=singleValueExtendedProperties($filter=id eq 'String 0x001A')`))
+      .filter((m) => (m.singleValueExtendedProperties || []).some((x) => /^IPM\.StickyNote/i.test(x.value || ""))));
+    return out;
+  },
+};
 
 /* ---------- Microsoft Graph ---------- */
 async function graph(path, { method = "GET", body, headers = {}, raw = false } = {}) {
@@ -716,5 +810,5 @@ const GDrive = {
   async download(id) { return (await gFetch(`${GAPI}/drive/v3/files/${encodeURIComponent(id)}?alt=media`, G_SCOPES.drive)).blob(); },
 };
 
-window.Cloud = { Auth, CalAuth, TodoAuth, graph, Drive, IDB, redirectUri, Cal, Todo, GAuth, GCal, GDrive, G_SCOPES };
+window.Cloud = { Auth, CalAuth, TodoAuth, NotesAuth, OutNotes, graph, Drive, IDB, redirectUri, Cal, Todo, GAuth, GCal, GDrive, G_SCOPES };
 })();

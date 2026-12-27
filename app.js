@@ -213,6 +213,10 @@ const Store = {
       if (!red.ok) { lsSet("quaderno.todoPending", ""); const why = String(red.description || red.error || "").split("\n")[0].slice(0, 200); setTimeout(() => dialog({ title: _t("Microsoft To Do"), text: _t("Il collegamento a To Do non è riuscito.\n\nRisposta di Microsoft: ") + why, ok: _t("Chiudi"), cancel: null }), 900); }
       red = null;
     }
+    if (red && red.onote) {                                               // back from the sign-in of the Outlook notes
+      if (!red.ok) { lsSet("quaderno.onotePending", ""); const why = String(red.description || red.error || "").split("\n")[0].slice(0, 200); setTimeout(() => dialog({ title: _t("Note di Outlook"), text: _t("Il collegamento alle Note di Outlook non è riuscito.\n\nRisposta di Microsoft: ") + why, ok: _t("Chiudi"), cancel: null }), 900); }
+      red = null;
+    }
     Cloud.Auth.load();
     if (red && red.ok) { try { sessionStorage.removeItem("quaderno.silent"); } catch (e) {} }
     if (red && red.ok && red.reset) PIN.resetOk = true;               // back from "PIN dimenticato?": password typed again
@@ -516,8 +520,8 @@ function hideWelcome() { $("#welcome").hidden = true; }
 
 /* What belongs to the previous profile besides the notes: last note, PIN lock, the calendar, To Do and Google sign-ins. */
 function forgetProfile() {
-  ["quaderno.last", "quaderno.pinon", "quaderno.pinfail", "quaderno.calmode", "quaderno.todoPending", "quaderno.todoAsked", "quaderno.gcal"].forEach((k) => lsSet(k, ""));
-  Cloud.CalAuth.signOut(); Cloud.TodoAuth.signOut(); Cloud.GAuth.signOut();
+  ["quaderno.last", "quaderno.pinon", "quaderno.pinfail", "quaderno.calmode", "quaderno.todoPending", "quaderno.todoAsked", "quaderno.onotePending", "quaderno.gcal"].forEach((k) => lsSet(k, ""));
+  Cloud.CalAuth.signOut(); Cloud.TodoAuth.signOut(); Cloud.NotesAuth.signOut(); Cloud.GAuth.signOut();
 }
 /* "Cambia profilo…": saves what is waiting, then Microsoft's page lets the user pick another account.
    Nothing is deleted here: Store.start() erases the previous profile only once the new one has really signed in,
@@ -1210,7 +1214,10 @@ function renderEditorMeta() {
   const remChip = n.reminder ? `<span class="lk rem${hasRem && n.reminder < Date.now() ? " late" : ""}${n.reminderDone ? " done" : ""}">${ic("i-bell", "ic sm")}<button class="t" type="button" data-rem="${esc(ed.id)}" title="${_t("Modifica promemoria")}">${esc(remText(n))}</button>${locked ? "" : `<button class="x" type="button" data-rem-done="${esc(ed.id)}">${n.reminderDone ? _t("Riattiva") : _t("Fatto")}</button>`}</span>` : "";
   const refs = liveNotes().filter((x) => x.id !== ed.id && parsed(x.id, x.html).links.includes(ed.id)).sort(byUpdated);
   $("#edBack").innerHTML = refs.length ? `<span>${ic("i-notelink", "ic sm")} ${_t("Collegata da:")}</span>` + refs.map((x) => `<span class="lk"><button class="t" type="button" data-note="${esc(x.id)}">${esc(x.title || _t("Senza titolo"))}</button></span>`).join("") : "";
-  $("#edLinks").innerHTML = remChip + lt.map((t) => `<span class="lk${t.done ? " done" : ""}"><button class="chk${t.done ? " on" : ""}" type="button" data-task-toggle="${esc(t.id)}" aria-pressed="${!!t.done}" aria-label="${t.done ? _t("Segna da fare") : _t("Segna come fatta")}: ${esc(t.title)}"${S.readOnly ? " disabled" : ""}></button><button class="t" type="button" data-task-edit="${esc(t.id)}" title="${_t("Modifica attività")}">${esc(t.title || _t("Attività"))}</button>${t.due ? `<span class="due${dueClass(t.due, t.done)}">${esc(dueLabel(t.due))}</span>` : ""}</span>`).join("")
+  // the linked tasks are part of the note: whole rows with tick, title, due date and sub-tasks, not a link
+  const open = lt.filter((t) => !t.done).length;
+  const taskBox = lt.length ? `<section class="note-tasks" aria-label="${_t("Attività di questa nota")}"><header>${ic("i-task", "ic sm")}<b>${_t("Attività")}</b><span>${open ? open + " " + _t("da fare") : _t("tutte fatte")}</span></header>${lt.map((t) => taskRow(t, true, true)).join("")}</section>` : "";
+  $("#edLinks").innerHTML = taskBox + remChip
     + le.map((e) => `<span class="lk">${ic("i-cal", "ic sm")}<button class="t" type="button" data-ev="${esc(e.id)}" title="${_t("Modifica evento")}">${esc(dueLabel(e.date))}${e.time ? " " + esc(e.time) : ""} · ${esc(e.title || _t("Evento"))}</button></span>`).join("");
   updateFoot(n);
 }
@@ -1698,6 +1705,124 @@ setInterval(() => TODO.sync(), 5 * 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) TODO.soon(1500); });
 addEventListener("online", () => TODO.soon(1500));
 
+/* ---------- Outlook notes: brought into Quaderno by themselves, one way (Outlook is only read) ----------
+   prefs.onote = { on, nb: notebook of the imported notes }. An imported note carries note.onote = { id, m: Outlook's
+   last change, h: fingerprint of title and text as imported }. While the fingerprint matches, a change made in Outlook
+   updates the note; once the user has edited it in Quaderno, it is theirs and is never overwritten.
+   The id is made from the Outlook id, so two devices bring the same note only once. A note deleted for good in
+   Quaderno is remembered in prefs.onoteGone and does not come back. */
+const ONOTE = {
+  busy: false, last: 0, err: "", errMsg: "", timer: 0,
+  get cfg() { return P().onote || {}; },
+  get on() { return !!this.cfg.on && Cloud.Auth.configured && Cloud.NotesAuth.connected && !S.readOnly; },
+  soon(ms, manual) { if (!this.on) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.sync(manual), ms); },
+  hash: (x) => TODO.localId(x).slice(3),
+  localId(rid) { return "onn" + this.hash(rid); },
+  print(n) { return this.hash((n.title || "") + "\n" + (n.html || "")); },
+  /* An Outlook note as title and text. The first line is the title: it is not repeated in the text. */
+  read(r) {
+    const b = r.body || {}, raw = String(b.content || "");
+    const html = /html/i.test(b.contentType || "") ? raw : raw.split(/\r?\n/).map((l) => `<p>${esc(l) || "<br>"}</p>`).join("");
+    const box = document.createElement("div");
+    box.innerHTML = sanitize(html);
+    const line = (x) => String(x || "").replace(/\s+/g, " ").trim();
+    const text = line(box.textContent);
+    if (!text && !line(r.subject)) return null;
+    let title = line(r.subject);
+    if (!title) { const el = [...box.children].find((x) => line(x.textContent)); title = line(el ? el.textContent : text); }
+    const first = [...box.children].find((x) => line(x.textContent));
+    if (first && line(first.textContent) === title && text.length > title.length && !first.previousSibling) first.remove();
+    else if (text === title) box.textContent = "";
+    return { title: title.slice(0, 200), html: box.innerHTML.trim() };
+  },
+  notebook() {
+    const c = this.cfg;
+    if (c.nb) return S.items.get(c.nb) ? c.nb : defaultNotebook();   // deleted by the user: the usual notebook
+    if (!S.items.get("bonote")) Store.put("bonote", { kind: "notebook", name: _t("Note di Outlook"), createdAt: Date.now() });
+    setPrefs({ onote: { ...c, nb: "bonote" } });
+    return "bonote";
+  },
+  async sync(manual) {
+    if (!this.on || this.busy || !S.ready) return;
+    if (!navigator.onLine) { if (manual) toast(_t("Sei offline: le Note di Outlook si aggiornano quando torni in linea.")); return; }
+    // first the notes already in OneDrive (another device may have brought them), then Outlook
+    if (Store.mode === "cloud" && !Store.lastSync) { this.soon(4000, manual); return; }
+    this.busy = true;
+    let added = 0, changed = 0;
+    try {
+      const list = await Cloud.OutNotes.list(), gone = new Set(P().onoteGone || []);
+      for (const r of list) {
+        const id = this.localId(r.id), old = S.items.get(id), m = r.lastModifiedDateTime || "";
+        if (gone.has(id)) continue;
+        if (old && (!old.onote || old.onote.m === m || old.trashed || id === ed.id || this.print(old) !== old.onote.h)) continue;
+        const f = this.read(r);
+        if (!f) continue;
+        const at = Date.parse(m) || Date.now(), onote = { id: r.id, m, h: this.print(f) };
+        if (old) { Store.put(id, { ...old, ...f, onote, updatedAt: at }); changed++; continue; }
+        Store.put(id, { kind: "note", ...f, notebookId: this.notebook(), tags: [], pinned: false, trashed: false, isTemplate: false, paperColor: "yellow", createdAt: Date.parse(r.createdDateTime || "") || at, updatedAt: at, onote });
+        added++;
+      }
+      this.last = Date.now(); this.err = ""; this.errMsg = "";
+      if (added || changed || manual) toast(!added && !changed ? (list.length ? _t("Note di Outlook: già tutto aggiornato") : _t("Nella cartella Note di Outlook non c'è nessuna nota.")) : _t("Note di Outlook: ") + [added && added + (added === 1 ? _t(" nuova") : _t(" nuove")), changed && changed + (changed === 1 ? _t(" aggiornata") : _t(" aggiornate"))].filter(Boolean).join(", "));
+    } catch (e) {
+      const first = !this.err;
+      this.err = (e && e.code) || "onote_error"; this.errMsg = onoteErr(e);
+      if (manual) dialog({ title: _t("Note di Outlook"), text: this.errMsg, ok: _t("Chiudi"), cancel: null });
+      else if (first && this.err === "onote_consent") toast(_t("Le Note di Outlook chiedono un nuovo accesso: menu del tuo nome › Note di Outlook…"));
+    } finally {
+      this.busy = false;
+      if (added || changed) renderAll(true);
+    }
+  },
+};
+function onoteErr(e) {
+  const c = e && e.code;
+  const t = c === "offline" ? _t("Sei offline: le Note di Outlook si aggiornano quando torni in linea.")
+    : c === "onote_consent" ? _t("Microsoft non dà a Quaderno il permesso di leggere le Note di Outlook.")
+    : c === "onote_nofolder" ? _t("In questo account non trovo la cartella Note di Outlook.")
+    : _t("Outlook ha rifiutato la richiesta") + (e && e.status ? " (" + e.status + ")" : "") + ".";
+  const bits = [e && e.gcode, e && e.gmsg].filter(Boolean);
+  return t + (bits.length ? _t("\n\nRisposta di Microsoft: ") + bits.join(" · ") : "");
+}
+async function onoteConnect() {
+  const again = ONOTE.err === "onote_consent" || Cloud.NotesAuth.connected;
+  if (!(await ask({ title: _t("Collegare le Note di Outlook?"), text: _t("Le note della sezione Note di Outlook (i foglietti gialli) arrivano da sole in Quaderno, nel taccuino «Note di Outlook». In Outlook non cambia niente: Quaderno le legge soltanto.\n\nMicrosoft non ha un permesso solo per le Note: ti chiederà di lasciar leggere la posta. Quaderno legge solo la cartella Note, non i messaggi.\n\nSi apre la pagina di Microsoft: accedi con l'account dove hai le note e accetta."), ok: _t("Continua") }))) return;
+  flushEditor(); lsSet("quaderno.onotePending", "1");
+  Cloud.NotesAuth.signIn({ hint: ((Cloud.NotesAuth.account || Cloud.Auth.account) || {}).username || "", consent: again });
+}
+async function onoteDisconnect() {
+  if (!(await ask({ title: _t("Scollegare le Note di Outlook?"), text: _t("Le note nuove di Outlook non arriveranno più in Quaderno, su tutti i dispositivi. Quelle già arrivate restano."), ok: _t("Scollega"), danger: true }))) return;
+  clearTimeout(ONOTE.timer);
+  setPrefs({ onote: { ...ONOTE.cfg, on: false } });
+  Cloud.NotesAuth.signOut();
+  ONOTE.err = ""; ONOTE.errMsg = ""; ONOTE.last = 0;
+  toast(_t("Note di Outlook scollegate"));
+}
+function onoteMenu(anchor) {
+  if (!ONOTE.on && !ONOTE.cfg.on) { if (!S.readOnly) onoteConnect(); return; }
+  const st = !ONOTE.on ? _t("attive, ma non collegate su questo dispositivo") : ONOTE.busy ? _t("sincronizzo…") : ONOTE.err ? _t("ultimo tentativo non riuscito") : ONOTE.last ? _t("aggiornato ") + relDate(ONOTE.last) : _t("collegato");
+  openMenu(anchor, [
+    { head: _t("Note di Outlook: ") + st },
+    ONOTE.on && { label: _t("Aggiorna ora"), icon: "i-refresh", action: () => ONOTE.sync(true) },
+    (!ONOTE.on || ONOTE.err === "onote_consent") && { label: _t("Collega su questo dispositivo…"), icon: "i-postit", action: onoteConnect },
+    S.items.get(ONOTE.cfg.nb) && { label: _t("Apri il taccuino"), icon: "i-book", action: () => setFilter({ type: "notebook", id: ONOTE.cfg.nb }) },
+    ONOTE.errMsg && { label: _t("Dettagli dell'ultimo errore…"), icon: "i-info", action: () => dialog({ title: _t("Note di Outlook"), text: ONOTE.errMsg, ok: _t("Chiudi"), cancel: null }) },
+    "-",
+    { label: _t("Scollega le Note di Outlook…"), icon: "i-trash", danger: true, action: onoteDisconnect },
+  ]);
+}
+{
+  const rm1 = Store.remove.bind(Store);
+  Store.remove = (id) => {
+    const n = S.items.get(id);
+    rm1(id);
+    if (n && n.kind === "note" && n.onote && id === ONOTE.localId(n.onote.id)) setPrefs({ onoteGone: [...(P().onoteGone || []), id].slice(-2000) });
+  };
+}
+setInterval(() => ONOTE.sync(), 5 * 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) ONOTE.soon(2000); });
+addEventListener("online", () => ONOTE.soon(2000));
+
 function addEvent({ title, date, time = "", noteId = "" }) {
   if (S.readOnly || !title || !date) return;
   const now = Date.now();
@@ -2017,6 +2142,7 @@ function acctMenu(anchor) {
     Cloud.Auth.configured && { label: _t("Calendario Outlook…"), icon: "i-cal", k: calLinked() ? _t("collegato") : _t("scollegato"), action: calendarAccount },
     { label: _t("Google: Calendar e Drive…"), icon: "i-cal", k: GG.on ? _t("collegato") : Cloud.GAuth.configured ? _t("scollegato") : _t("da configurare"), action: googleAccount },
     Cloud.Auth.configured && { label: _t("Microsoft To Do…"), icon: "i-task", k: TODO.on ? (TODO.err ? _t("errore") : _t("collegato")) : TODO.cfg.on ? _t("da collegare qui") : _t("scollegato"), action: () => todoMenu(anchor) },
+    Cloud.Auth.configured && { label: _t("Note di Outlook…"), icon: "i-postit", k: ONOTE.on ? (ONOTE.err ? _t("errore") : _t("collegato")) : ONOTE.cfg.on ? _t("da collegare qui") : _t("scollegato"), action: () => onoteMenu(anchor) },
     !cloud && { label: _t("Collega OneDrive…"), icon: "i-cloud", action: connectOneDrive },
     "-",
     { label: _t("Personalizza"), icon: "i-gear", k: _t("menu · colori · suoni ›"), disabled: S.readOnly, action: () => personalizeMenu(anchor) },
@@ -2597,9 +2723,9 @@ function miniCard(n) {
   return `<button class="mini${pa.cls}"${pa.attr} type="button" data-note="${esc(n.id)}"><b>${esc(n.title || _t("Senza titolo"))}</b><span>${esc(p.text.slice(0, 160)) || emptySnip(p)}</span><small>${esc(relDate(n.updatedAt))}${containerName(n) ? " · " + esc(containerName(n)) : ""}</small></button>`;
 }
 /* full: the Attività page, with the sub-tasks listed under the task and a + to add one. Elsewhere only the "2/3" count. */
-function taskRow(t, full) {
-  const n = t.noteId && S.items.get(t.noteId), ro = S.readOnly, subs = subsOf(t), cnt = subCount(t);
-  const row = `<div class="row-i${t.done ? " done" : ""}${full && subs.length ? " has-subs" : ""}"><button class="chk${t.done ? " on" : ""}" type="button" data-task-toggle="${esc(t.id)}" aria-pressed="${!!t.done}" aria-label="${t.done ? _t("Segna da fare") : _t("Segna come fatta")}: ${esc(t.title)}"${ro ? " disabled" : ""}></button><button class="grow" type="button" data-task-edit="${esc(t.id)}" title="${_t("Modifica")}">${esc(t.title || _t("Senza titolo"))}</button>${cnt ? `<span class="sub-n" title="${_t("Sottoattività fatte")}">${cnt}</span>` : ""}${full && !ro && !t.done ? `<button class="link-btn sub-add" type="button" data-sub-add="${esc(t.id)}" title="${_t("Aggiungi una sottoattività")}" aria-label="${_t("Aggiungi una sottoattività a:")} ${esc(t.title)}">${ic("i-plus", "ic sm")}</button>` : ""}${n && n.kind === "note" ? `<button class="link-btn" type="button" data-note="${esc(t.noteId)}" title="${_t("Apri “")}${esc(n.title || _t("Senza titolo"))}”">${ic("i-notes", "ic sm")}</button>` : ""}${t.due ? `<span class="due${dueClass(t.due, t.done)}">${esc(dueLabel(t.due))}</span>` : ""}</div>`;
+function taskRow(t, full, inNote) {
+  const n = !inNote && t.noteId && S.items.get(t.noteId), ro = S.readOnly, subs = subsOf(t), cnt = subCount(t);
+  const row = `<div class="row-i${t.done ? " done" : ""}${full && subs.length ? " has-subs" : ""}"><button class="chk${t.done ? " on" : ""}" type="button" data-task-toggle="${esc(t.id)}" aria-pressed="${!!t.done}" aria-label="${t.done ? _t("Segna da fare") : _t("Segna come fatta")}: ${esc(t.title)}"${ro ? " disabled" : ""}></button><button class="grow" type="button" data-task-edit="${esc(t.id)}" title="${_t("Modifica")}">${esc(t.title || _t("Senza titolo"))}</button>${cnt ? `<span class="sub-n" title="${_t("Sottoattività fatte")}">${cnt}</span>` : ""}${full && !ro && !t.done ? `<button class="link-btn sub-add" type="button" data-sub-add="${esc(t.id)}" title="${_t("Aggiungi una sottoattività")}" aria-label="${_t("Aggiungi una sottoattività a:")} ${esc(t.title)}">${ic("i-plus", "ic sm")}</button>` : ""}${n && n.kind === "note" ? `<button class="link-btn" type="button" data-note="${esc(t.noteId)}" title="${_t("Apri “")}${esc(n.title || _t("Senza titolo"))}”">${ic("i-notes", "ic sm")}</button>` : ""}${t.due ? `<span class="due${dueClass(t.due, t.done)}">${esc(dueLabel(t.due))}</span>` : ""}${inNote && !ro ? `<button class="link-btn nt-x" type="button" data-task-unlink="${esc(t.id)}" title="${_t("Togli dalla nota (l'attività resta)")}" aria-label="${_t("Togli dalla nota:")} ${esc(t.title)}">×</button>` : ""}</div>`;
   if (!full || !subs.length) return row;
   return row + `<div class="subs" role="group" aria-label="${_t("Sottoattività di")} ${esc(t.title)}">${subs.map((s) => `<div class="row-i sub${s.done ? " done" : ""}"><button class="chk${s.done ? " on" : ""}" type="button" data-sub-toggle="${esc(t.id)}|${esc(s.id)}" aria-pressed="${!!s.done}" aria-label="${s.done ? _t("Segna da fare") : _t("Segna come fatta")}: ${esc(s.title)}"${ro ? " disabled" : ""}></button><button class="grow" type="button" data-sub-edit="${esc(t.id)}|${esc(s.id)}" title="${_t("Modifica")}">${esc(s.title || _t("Senza titolo"))}</button></div>`).join("")}</div>`;
 }
@@ -3941,17 +4067,10 @@ const SK_W = 1000, SK_KEY = "quaderno-sketch", SK_MAXH = 6000, SK_FONT = '"Segoe
 const SK_INK = [["#1a1f29", _t("Nero")], ["#1f4fd1", _t("Blu")], ["#d43a3a", _t("Rosso")], ["#2f8a4f", _t("Verde")], ["#e07b1a", _t("Arancione")], ["#7b4bd1", _t("Viola")], ["#8a5a2b", _t("Marrone")], ["#8b93a3", _t("Grigio")]];
 const SK_HL = [["#ffd84a", _t("Giallo")], ["#8ee36e", _t("Verde")], ["#ff9ccb", _t("Rosa")], ["#7fd4ff", _t("Azzurro")], ["#ffb066", _t("Arancione")], ["#c9a8ff", _t("Lilla")]];
 const SK_SIZES = [[1, _t("molto sottile")], [2, _t("sottile")], [4, _t("medio")], [7, _t("spesso")], [12, _t("molto spesso")]];
-const SK_TOOLS = [["pen", _t("Penna a sfera: tratto regolare, sente la pressione del pennino"), "i-pen"], ["fountain", _t("Stilografica: il tratto si assottiglia e si allarga come l'inchiostro"), "i-fountain"],
-  ["calli", _t("Penna calligrafica: punta a scalpello, tratto pieno o sottile secondo la direzione"), "i-calli"], ["pencil", _t("Matita: tratto di grafite, granuloso"), "i-pencil"],
-  ["marker", _t("Pennarello"), "i-marker"], ["hl", _t("Evidenziatore"), "i-hl"], ["eraser", _t("Gomma"), "i-eraser"], "|",
-  ["line", _t("Linea"), "i-line"], ["arrow", _t("Freccia"), "i-arrow"], ["rect", _t("Rettangolo"), "i-rect"], ["ellipse", _t("Cerchio o ovale"), "i-ellipse"], ["fill", _t("Riempimento: tocca dentro una forma chiusa per colorarla"), "i-fill"], ["text", _t("Testo scritto a tastiera"), "i-text"]];
-/* Colours of the fill tool: the soft highlighter colours first, then two strong ones. */
-const SK_FILL = [...SK_HL, ["#d43a3a", _t("Rosso")], ["#1f4fd1", _t("Blu")]];
 const SK_PAPERS = [["plain", _t("Foglio bianco")], ["lines", _t("A righe")], ["grid", _t("A quadretti")], ["dots", _t("A puntini")]];
 const SK_FREE = new Set(["pen", "fountain", "calli", "pencil", "marker", "hl", "eraser"]);
 const SK_HEX = /^#[0-9a-f]{6}$/i;
 const skNum = (v) => typeof v === "number" && isFinite(v);
-const skTextSize = (s) => [18, 24, 32, 44, 60][Math.max(0, SK_SIZES.findIndex((x) => x[0] === s))];
 const skPrefs = () => { try { return JSON.parse(localStorage.getItem("quaderno.sketch") || "{}") || {}; } catch (e) { return {}; } };
 /* JSON with every non-ASCII character escaped, so it fits a PNG tEXt chunk (Latin-1). */
 const skJson = (d) => JSON.stringify(d).replace(/[\u007f-￿]/g, (ch) => "\\u" + ch.charCodeAt(0).toString(16).padStart(4, "0"));
@@ -3993,8 +4112,15 @@ async function skRead(blob) {
   } catch (e) {}
   return null;
 }
+/* Any item may also carry g (its group) and e (what was rubbed out of it before it was moved). */
 function skClean(it) {
-  if (!it || !/^(pen|fountain|calli|pencil|marker|hl|eraser|line|arrow|rect|ellipse|fill|text)$/.test(it.t) || !skNum(it.s)) return null;
+  const o = skClean1(it), p3 = (p) => Array.isArray(p) && p.length >= 3 && p.length % 3 === 0 && p.every(skNum);
+  if (o && typeof it.g === "string") o.g = it.g.slice(0, 20);
+  if (o && Array.isArray(it.e)) { const e = it.e.filter((x) => x && skNum(x.s) && p3(x.p)).map((x) => ({ s: x.s, p: x.p })); if (e.length) o.e = e; }
+  return o;
+}
+function skClean1(it) {
+  if (!it || !/^(pen|fountain|calli|pencil|marker|hl|eraser|line|arrow|rect|round|ellipse|poly|fill|text)$/.test(it.t) || !skNum(it.s)) return null;
   const c = SK_HEX.test(it.c) ? it.c : SK_INK[0][0];
   if (SK_FREE.has(it.t)) return Array.isArray(it.p) && it.p.length >= 3 && it.p.length % 3 === 0 && it.p.every(skNum) ? { t: it.t, c, s: it.s, p: it.p } : null;
   if (it.t === "fill") {
@@ -4002,6 +4128,7 @@ function skClean(it) {
     return q.length ? { t: "fill", c, s: it.s, q } : null;
   }
   if (it.t === "text") return skNum(it.x) && skNum(it.y) && typeof it.txt === "string" ? { t: "text", c, s: it.s, x: it.x, y: it.y, txt: it.txt.slice(0, 5000) } : null;
+  if (it.t === "poly") return Array.isArray(it.v) && it.v.length >= 6 && it.v.length % 2 === 0 && it.v.every(skNum) ? { t: "poly", c, s: it.s, v: it.v } : null;
   return Array.isArray(it.a) && it.a.length === 4 && it.a.every(skNum) ? { t: it.t, c, s: it.s, a: it.a } : null;
 }
 
@@ -4132,10 +4259,14 @@ function skLine(c, p, w, k, smooth) {
   c.stroke();
 }
 function skShape(c, it, k) {
+  if (it.t === "poly") { c.lineWidth = it.s * k; c.beginPath(); for (let i = 0; i < it.v.length; i += 2) c.lineTo(it.v[i] * k, it.v[i + 1] * k); c.closePath(); c.stroke(); return; }
   const [x0, y0, x1, y1] = it.a.map((v) => v * k), w = it.s * k;
   c.lineWidth = w; c.beginPath();
   if (it.t === "rect") c.rect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
-  else if (it.t === "ellipse") c.ellipse((x0 + x1) / 2, (y0 + y1) / 2, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, 0, 0, Math.PI * 2);
+  else if (it.t === "round") {
+    const l = Math.min(x0, x1), t = Math.min(y0, y1), rw = Math.abs(x1 - x0), rh = Math.abs(y1 - y0), q = Math.min(rw, rh) * 0.2;
+    c.moveTo(l + q, t); c.arcTo(l + rw, t, l + rw, t + rh, q); c.arcTo(l + rw, t + rh, l, t + rh, q); c.arcTo(l, t + rh, l, t, q); c.arcTo(l, t, l + rw, t, q); c.closePath();
+  } else if (it.t === "ellipse") c.ellipse((x0 + x1) / 2, (y0 + y1) / 2, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, 0, 0, Math.PI * 2);
   else {
     c.moveTo(x0, y0); c.lineTo(x1, y1);
     if (it.t === "arrow") {
@@ -4146,6 +4277,14 @@ function skShape(c, it, k) {
   c.stroke();
 }
 function skItem(c, it, k) {
+  if (it.e && it.e.length) {
+    // rubbed out before it was moved: drawn on its own first, so the rubbing touches nothing else
+    const b = skBounds(skPts(it), skHalf(it) + 24), x = Math.floor(b[0] * k), y = Math.floor(b[1] * k), t = document.createElement("canvas");
+    t.width = Math.min(8000, Math.max(1, Math.ceil(b[2] * k) - x)); t.height = Math.min(8000, Math.max(1, Math.ceil(b[3] * k) - y));
+    const tc = t.getContext("2d"); tc.translate(-x, -y);
+    skItem(tc, { ...it, e: null }, k); it.e.forEach((e) => skItem(tc, { t: "eraser", s: e.s, p: e.p }, k));
+    c.drawImage(t, x, y); return;
+  }
   c.save();
   c.lineCap = "round"; c.lineJoin = "round";
   c.strokeStyle = c.fillStyle = it.c || SK_INK[0][0];
@@ -4307,6 +4446,7 @@ function skBottom(items) {
     if (it.q) it.q.forEach((l) => { for (let i = 1; i < l.length; i += 2) b = Math.max(b, l[i]); });
     else if (it.p) for (let i = 1; i < it.p.length; i += 3) b = Math.max(b, it.p[i] + it.s * 3);
     else if (it.a) b = Math.max(b, Math.max(it.a[1], it.a[3]) + it.s);
+    else if (it.v) for (let i = 1; i < it.v.length; i += 2) b = Math.max(b, it.v[i] + it.s);
     else if (it.t === "text") b = Math.max(b, it.y + String(it.txt).split("\n").length * it.s * 1.25);
   }
   return b;
@@ -4328,7 +4468,156 @@ async function skExport(st) {
   return new Blob([pngAddText(await png.arrayBuffer(), SK_KEY, json)], { type: "image/png" });
 }
 
-/* The drawing sheet: target "new" creates a note, "note" inserts into the open note; img edits an existing sketch. */
+/* ---------- geometry of the sheet: picking up, moving, turning, clean shapes ---------- */
+const SK_MC = document.createElement("canvas").getContext("2d");
+function skTextBox(it) {
+  SK_MC.font = `${it.s}px ${SK_FONT}`;
+  const ls = String(it.txt).split("\n");
+  return [it.x, it.y, Math.max(8, ...ls.map((l) => SK_MC.measureText(l).width)), ls.length * it.s * 1.25];
+}
+const skHalf = (it) => (it.t === "eraser" ? it.s * 2.75 : it.t === "fill" || it.t === "text" ? 0 : (it.s * (SK_STYLE[it.t] ? SK_STYLE[it.t].w : 1)) / 2);
+const SK_PTS = new WeakMap();
+/* Points along the item, never more than 6 units apart (items never change once made, so this is kept). */
+function skPts(it) {
+  if (SK_PTS.has(it)) return SK_PTS.get(it);
+  const out = [];
+  const seg = (x0, y0, x1, y1) => { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 6)); for (let j = 0; j <= n; j++) out.push([x0 + ((x1 - x0) * j) / n, y0 + ((y1 - y0) * j) / n]); };
+  const loop = (l) => { for (let i = 0; i < l.length; i += 2) { const j = (i + 2) % l.length; seg(l[i], l[i + 1], l[j], l[j + 1]); } };
+  if (it.p) { if (it.p.length === 3) out.push([it.p[0], it.p[1]]); for (let i = 3; i < it.p.length; i += 3) seg(it.p[i - 3], it.p[i - 2], it.p[i], it.p[i + 1]); }
+  else if (it.q) it.q.forEach(loop);
+  else if (it.v) loop(it.v);
+  else if (it.t === "text") { const [x, y, w, h] = skTextBox(it); loop([x, y, x + w, y, x + w, y + h, x, y + h]); }
+  else {
+    const [x0, y0, x1, y1] = it.a;
+    if (it.t === "ellipse") {
+      const rx = Math.abs(x1 - x0) / 2, ry = Math.abs(y1 - y0) / 2, n = Math.max(16, Math.ceil((rx + ry) / 2));
+      for (let i = 0; i < n; i++) out.push([(x0 + x1) / 2 + rx * Math.cos((i / n) * 6.2832), (y0 + y1) / 2 + ry * Math.sin((i / n) * 6.2832)]);
+    } else if (it.t === "rect" || it.t === "round") loop([x0, y0, x1, y0, x1, y1, x0, y1]);
+    else seg(x0, y0, x1, y1);
+  }
+  SK_PTS.set(it, out);
+  return out;
+}
+function skBounds(pts, pad = 0) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of pts) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
+}
+const skMeet = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
+/* Rubbings that touch items[i]: the ones it carries and the eraser strokes made after it. */
+function skRubs(items, i) {
+  const it = items[i], box = skBounds(skPts(it), skHalf(it)), out = (it.e || []).map((e) => ({ t: "eraser", s: e.s, p: e.p }));
+  for (let j = i + 1; j < items.length; j++) if (items[j].t === "eraser" && skMeet(box, skBounds(skPts(items[j]), skHalf(items[j])))) out.push(items[j]);
+  return out;
+}
+/* The points of items[i] that are still visible after the rubbing out. */
+function skVis(items, i) {
+  let pts = skPts(items[i]);
+  for (const e of skRubs(items, i)) { const ep = skPts(e), r2 = (e.s * 2.75) ** 2; pts = pts.filter(([x, y]) => !ep.some(([a, b]) => (a - x) ** 2 + (b - y) ** 2 < r2)); }
+  return pts;
+}
+function skInPoly(l, x, y) {
+  let c = false;
+  for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > y !== l[j][1] > y && x < ((l[j][0] - l[i][0]) * (y - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0]) c = !c;
+  return c;
+}
+const skPairs = (l) => { const o = []; for (let i = 0; i < l.length; i += 2) o.push([l[i], l[i + 1]]); return o; };
+/* The item under the point: ink first, then the coloured fills below it. */
+function skHit(items, x, y, tol) {
+  for (const fills of [false, true]) for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it.t === "eraser" || (it.t === "fill") !== fills) continue;
+    const r = tol + skHalf(it), b = skBounds(skPts(it), r);
+    if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue;
+    const vis = skVis(items, i);
+    if (!vis.length) continue;
+    if (it.t === "text") return i;
+    if (fills && it.q.reduce((c, l) => c !== skInPoly(skPairs(l), x, y), false)) return i;
+    if (vis.some(([a, c]) => (a - x) ** 2 + (c - y) ** 2 <= r * r)) return i;
+  }
+  return -1;
+}
+/* A copy of the item with every point moved by f; sc is the change of size, used by text and rubbings. */
+function skMap(it, f, sc = 1) {
+  const r1 = (v) => Math.round(v * 10) / 10, o = { ...it };
+  const pts3 = (p) => { const q = p.slice(); for (let i = 0; i < p.length; i += 3) { const [x, y] = f(p[i], p[i + 1]); q[i] = r1(x); q[i + 1] = r1(y); } return q; };
+  const pts2 = (l) => { const q = l.slice(); for (let i = 0; i < l.length; i += 2) { const [x, y] = f(l[i], l[i + 1]); q[i] = r1(x); q[i + 1] = r1(y); } return q; };
+  if (it.p) o.p = pts3(it.p);
+  if (it.a) o.a = pts2(it.a);
+  if (it.v) o.v = pts2(it.v);
+  if (it.q) o.q = it.q.map(pts2);
+  if (it.t === "text") { const [x, y, w, h] = skTextBox(it), [cx, cy] = f(x + w / 2, y + h / 2); o.s = Math.max(6, r1(it.s * sc)); o.x = r1(cx - (w * sc) / 2); o.y = r1(cy - (h * sc) / 2); }
+  if (it.e) o.e = it.e.map((e) => ({ s: Math.round(e.s * sc * 100) / 100 || e.s, p: pts3(e.p) }));
+  return o;
+}
+/* The shape drawn by dragging from one corner to the other. */
+function skMake(kind, c, s, x0, y0, x1, y1) {
+  if (kind === "square" || kind === "circle") { const d = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); x1 = x0 + (x1 < x0 ? -d : d); y1 = y0 + (y1 < y0 ? -d : d); kind = kind === "square" ? "rect" : "ellipse"; }
+  if (/^(line|arrow|rect|round|ellipse)$/.test(kind)) return { t: kind, c, s, a: [x0, y0, x1, y1] };
+  const l = Math.min(x0, x1), t = Math.min(y0, y1), w = Math.abs(x1 - x0), h = Math.abs(y1 - y0), r1 = (v) => Math.round(v * 10) / 10;
+  let v;
+  if (kind === "diamond") v = [l + w / 2, t, l + w, t + h / 2, l + w / 2, t + h, l, t + h / 2];
+  else if (kind === "triangle") v = [l + w / 2, t, l + w, t + h, l, t + h];
+  else {
+    // star: five points, stretched to fill the box
+    const p = Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 0.4 : 1, a = -Math.PI / 2 + (i * Math.PI) / 5; return [r * Math.cos(a), r * Math.sin(a)]; }), b = skBounds(p);
+    v = p.flatMap(([a, c2]) => [l + ((a - b[0]) / (b[2] - b[0])) * w, t + ((c2 - b[1]) / (b[3] - b[1])) * h]);
+  }
+  return { t: "poly", c, s, v: v.map(r1) };
+}
+/* Automatic shapes: a hand-drawn line, rectangle, ellipse or triangle -> [kind, points]; null when it is not clearly one.
+   Small marks are left alone, so handwriting stays as written. */
+function skRecognise(p) {
+  const pts = []; for (let i = 0; i < p.length; i += 3) pts.push([p[i], p[i + 1]]);
+  if (pts.length < 5) return null;
+  const b = skBounds(pts), w = b[2] - b[0], h = b[3] - b[1], diag = Math.hypot(w, h), first = pts[0], last = pts[pts.length - 1];
+  let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  const gap = Math.hypot(last[0] - first[0], last[1] - first[1]);
+  const off = ([x, y], [ax, ay], [bx, by]) => { const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)); return Math.hypot(x - ax - t * dx, y - ay - t * dy); };
+  if (gap > 90 && gap / len > 0.95 && pts.every((q) => off(q, first, last) < gap * 0.045)) return ["line", [...first, ...last]];
+  if (diag < 100 || gap > diag * 0.2 || len < diag * 1.8 || len > diag * 3.4) return null;
+  const dense = skPts({ t: "poly", v: pts.flat() }), mean = (fn) => dense.reduce((s, q) => s + fn(q), 0) / dense.length;
+  if (Math.min(w, h) > 30) {
+    const edge = ([x, y]) => Math.min(x - b[0], b[2] - x, y - b[1], b[3] - y);
+    const corners = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
+    if (mean(edge) < diag * 0.03 && corners.every(([cx, cy]) => dense.some(([x, y]) => Math.hypot(x - cx, y - cy) < diag * 0.09))) return ["rect", b];
+    const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, rad = ([x, y]) => Math.abs(Math.hypot((x - cx) / (w / 2), (y - cy) / (h / 2)) - 1);
+    if (mean(rad) < 0.07 && dense.every((q) => rad(q) < 0.22)) return ["ellipse", b];
+  }
+  let s = skSimplify(pts, diag * 0.07);
+  const flat = (a, c, d) => { const u = Math.atan2(c[1] - a[1], c[0] - a[0]), v = Math.atan2(d[1] - c[1], d[0] - c[0]); let x = Math.abs(u - v); if (x > Math.PI) x = 2 * Math.PI - x; return x < 0.42; };
+  for (let i = 0; s.length > 3 && i < s.length;) { if (flat(s[(i - 1 + s.length) % s.length], s[i], s[(i + 1) % s.length]) || Math.hypot(s[i][0] - s[(i + 1) % s.length][0], s[i][1] - s[(i + 1) % s.length][1]) < diag * 0.2) { s = s.filter((_, j) => j !== i); i = 0; } else i++; }
+  if (s.length === 3 && mean((q) => Math.min(off(q, s[0], s[1]), off(q, s[1], s[2]), off(q, s[2], s[0]))) < diag * 0.03) return ["poly", s.flat()];
+  return null;
+}
+
+/* ---------- the rack of pens ----------
+   Layout of the bar after the Draw tab of NoteCraft (github.com/AlienTechSoftware/notecraft); code and drawings are our own. */
+const SK_KINDS = [["pen", _t("Penna a sfera")], ["fountain", _t("Stilografica")], ["calli", _t("Penna calligrafica")], ["pencil", _t("Matita")], ["marker", _t("Pennarello")], ["hl", _t("Evidenziatore")]];
+const SK_PALETTE = ["#1a1f29", "#5a5a5a", "#8b93a3", "#bdbdbd", "#e4e4e4", "#ffffff", "#8c1212", "#d43a3a", "#e07b1a", "#f29d12", "#ffd84a", "#faf08a", "#0d4c27", "#2f8a4f", "#3fb550", "#8ee36e", "#198f8f", "#66d9d9",
+  "#102a6b", "#1f4fd1", "#3b8df0", "#7fd4ff", "#4a2a8f", "#7b4bd1", "#6b1b4a", "#b02b7a", "#e85aa8", "#ff9ccb", "#8a5a2b", "#c9a8ff"];
+const SK_NEW = { pen: ["#1a1f29", 2], fountain: ["#102a6b", 2], calli: ["#1a1f29", 4], pencil: ["#5a5a5a", 2], marker: ["#d43a3a", 4], hl: ["#ffd84a", 4] };
+const skNib = (t) => ({ t, c: SK_NEW[t][0], s: SK_NEW[t][1] });
+const skFresh = () => [["pen", "#1a1f29"], ["pen", "#d43a3a"], ["pen", "#1f4fd1"], ["pen", "#2f8a4f"]].map(([t, c]) => ({ t, c, s: 2 })).concat(["pencil", "fountain", "calli", "marker"].map(skNib), skNib("hl"), { t: "hl", c: "#8ee36e", s: 4 });
+function skRack(l) {
+  const ok = (Array.isArray(l) ? l : []).filter((n) => n && SK_NEW[n.t] && SK_HEX.test(n.c) && SK_SIZES.some((s) => s[0] === n.s)).slice(0, 24).map((n) => ({ t: n.t, c: n.c, s: n.s }));
+  return ok.length ? ok : skFresh();
+}
+/* A pen standing in the rack, tip up, with a sample of its stroke below. */
+function skPenArt(n) {
+  const c = n.c, body = 'fill="var(--sk-body)" stroke="var(--sk-edge)"', d = {
+    pen: `<path d="M9 17h10v23H9z" ${body}/><path d="M9 17l3.4-9h3.2L19 17z" ${body}/><path d="M12.4 8 14 3l1.6 5z" fill="${c}" stroke="var(--sk-edge)" stroke-width=".6"/><path d="M9 24h10v4H9z" fill="${c}"/>`,
+    fountain: `<path d="M9 20h10v20H9z" ${body}/><path d="M10 20c-.6-6 1.8-12 4-17 2.2 5 4.6 11 4 17z" fill="${c}" stroke="var(--sk-edge)"/><path d="M14 5v9" stroke="#fff" stroke-width=".9"/><circle cx="14" cy="14.6" r="1.2" fill="#fff"/>`,
+    calli: `<path d="M9 19h10v21H9z" ${body}/><path d="M10.5 19V9l7-5v15z" fill="${c}" stroke="var(--sk-edge)"/><path d="M9 25h10v2.5H9z" fill="${c}"/>`,
+    pencil: `<path d="M9 16h10v24H9z" fill="#f0b63c" stroke="#a9741a"/><path d="M12.4 16v24M15.6 16v24" stroke="#a9741a" stroke-width=".7"/><path d="M9 16l5-13 5 13z" fill="#f3dcb6" stroke="#a9741a"/><path d="M12.2 7.7 14 3l1.8 4.7z" fill="${c}"/>`,
+    marker: `<path d="M8 19h12v21H8z" fill="${c}" stroke="var(--sk-edge)"/><path d="M10 19v-6h8v6z" ${body}/><path d="M11.5 13V7.5L16.5 5v8z" fill="${c}" stroke="var(--sk-edge)" stroke-width=".6"/>`,
+    hl: `<path d="M7.5 20h13v20h-13z" fill="${c}" stroke="var(--sk-edge)"/><path d="M9.5 20l1-7h7l1 7z" ${body}/><path d="M10.5 13V7l7-3v9z" fill="${c}" stroke="var(--sk-edge)" stroke-width=".6"/>`,
+  }[n.t];
+  return `<svg class="sk-art" viewBox="0 0 28 40" aria-hidden="true">${d}</svg><i class="sk-smp" style="background:${c};height:${Math.max(1.5, Math.min(8, n.s * (n.t === "hl" ? 1.6 : 0.8))).toFixed(1)}px${n.t === "hl" ? ";opacity:.6" : ""}"></i>`;
+}
+
+/* The drawing sheet: target "new" creates a note, "note" inserts into the open note; img edits an existing sketch.
+   st.tool is "draw" (the pen st.nib of the rack), "eraser", "pick", "lasso", "text", "fill", "pan", "space", "laser" or "shape:<kind>". */
 async function openSketch({ target = "new", img = null } = {}) {
   if (S.readOnly || document.querySelector(".sk")) return;
   if (!Store.assets) { toast(_t("Le note a mano si salvano come immagini: sono disponibili quando le note sono salvate nel tuo account.")); return; }
@@ -4346,39 +4635,67 @@ async function openSketch({ target = "new", img = null } = {}) {
   }
   flushEditor();
   const noteId = ed.id, range = target === "note" && !img ? saveRange() : null;
-  const pf = skPrefs();
+  const pf = skPrefs(), rack = skRack(pf.rack);
   const st = {
-    tool: SK_TOOLS.some((t) => t[0] === pf.tool) ? pf.tool : "pen",
-    ink: SK_HEX.test(pf.ink) ? pf.ink : SK_INK[0][0], hl: SK_HEX.test(pf.hl) ? pf.hl : SK_HL[0][0], fill: SK_HEX.test(pf.fill) ? pf.fill : SK_FILL[0][0],
-    size: SK_SIZES.some((s) => s[0] === pf.size) ? pf.size : 4,
+    tool: "draw", rack, nib: Number.isInteger(pf.nib) && rack[pf.nib] ? pf.nib : 0,
+    fill: SK_HEX.test(pf.fill) ? pf.fill : SK_HL[0][0], txtS: [18, 24, 32, 44, 60].includes(pf.txtS) ? pf.txtS : 32,
+    rub: ["stroke", 2, 4, 9].includes(pf.rub) ? pf.rub : 4, sens: skNum(pf.sens) ? Math.min(100, Math.max(0, pf.sens)) : 50, auto: !!pf.auto,
     bg: data ? (SK_PAPERS.some((p) => p[0] === data.bg) ? data.bg : "plain") : SK_PAPERS.some((p) => p[0] === pf.bg) ? pf.bg : "lines",
     finger: pf.finger === "scroll" ? "scroll" : "draw", fingerSet: !!pf.fingerSet,
     items: data ? data.items.map(skClean).filter(Boolean) : [],
     H: data && skNum(data.h) ? Math.min(SK_MAXH, data.h) : 0,
-    undo: [], redo: [], cur: null, dirty: false, busy: false,
+    undo: [], redo: [], cur: null, from: null, sel: [], op: null, eye: false, ruler: null, guide: null, laser: null, play: null, dirty: false, busy: false,
   };
+  const nib = () => st.rack[st.nib];
+  /* Shapes and typed text use the pen in hand; with a highlighter, the first real pen of the rack. */
+  const inkNib = () => (nib().t !== "hl" ? nib() : st.rack.find((n) => n.t !== "hl") || nib());
   const box = document.createElement("div");
   box.className = "sk"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", _t("Nota a mano"));
   const saveLbl = img ? _t("Salva") : target === "note" ? _t("Inserisci nella nota") : _t("Crea la nota");
-  const dot = (s) => Math.round(4 + s * 1.25);
+  /* One big button: icon over label. o: t = tool, k = command, why = not available here (greyed, says why), more = opens a menu. */
+  const big = (icon, label, tip, o) => `<button type="button" class="sk-b${o.why ? " off" : ""}${label.split(" ").length > 2 ? " sk-w" : ""}"${o.t ? ` data-t="${o.t}" aria-pressed="false"` : ""}${o.k ? ` data-k="${o.k}"` : ""}${o.why ? ` data-why="${esc(o.why)}" aria-disabled="true"` : ""}${o.held ? ` data-held="${o.held}" hidden` : ""}${o.more ? ' aria-haspopup="menu"' : ""} title="${esc(o.why ? tip + ". " + o.why : tip)}">${ic(icon)}<span>${label}${o.more ? '&nbsp;<em class="sk-v"></em>' : ""}</span></button>`;
+  const grp = (name, html, cls = "") => `<div class="sk-grp ${cls}" role="group" aria-label="${name}"><div class="sk-row">${html}</div><small>${name}</small></div>`;
+  const shp = (k, icon, label) => `<button type="button" class="sk-sh" data-t="shape:${k}" aria-pressed="false" title="${label}" aria-label="${label}">${ic(icon)}</button>`;
   box.innerHTML = `<div class="sk-top"><button class="btn" type="button" data-k="close">${_t("Annulla")}</button><b class="sk-ttl">${img ? _t("Modifica lo schizzo") : _t("Nota a mano")}</b><span class="grow"></span>`
-    + `<button class="icon-btn" type="button" data-k="undo" title="${_t("Annulla l'ultimo tratto (Ctrl+Z)")}" aria-label="${_t("Annulla l'ultimo tratto")}">${ic("i-undo")}</button>`
-    + `<button class="icon-btn" type="button" data-k="redo" title="${_t("Ripeti (Ctrl+Y)")}" aria-label="${_t("Ripeti")}">${ic("i-redo")}</button>`
+    + `<button class="icon-btn sk-ph" type="button" data-k="undo" title="${_t("Annulla l'ultimo tratto (Ctrl+Z)")}" aria-label="${_t("Annulla l'ultimo tratto")}">${ic("i-undo")}</button>`
+    + `<button class="icon-btn sk-ph" type="button" data-k="redo" title="${_t("Ripeti (Ctrl+Y)")}" aria-label="${_t("Ripeti")}">${ic("i-redo")}</button>`
     + `<button class="btn primary" type="button" data-k="save">${saveLbl}</button></div>`
-    + `<div class="sk-tools" role="toolbar" aria-label="${_t("Strumenti di disegno")}">`
-    + `<span class="sk-g">${SK_TOOLS.map((t) => t === "|" ? '<span class="sep"></span>' : `<button type="button" data-t="${t[0]}" title="${t[1]}" aria-label="${t[1]}">${ic(t[2])}</button>`).join("")}</span>`
-    + `<span class="sk-g">${SK_SIZES.map(([s, l]) => `<button type="button" class="sk-size" data-s="${s}" title="${_t("Tratto")} ${l}" aria-label="${_t("Tratto")} ${l}"><i style="width:${dot(s)}px;height:${dot(s)}px"></i></button>`).join("")}</span>`
-    + `<span class="sk-g sk-colors"></span>`
-    + `<span class="sk-g"><button type="button" class="sk-chip" data-k="paper" aria-haspopup="menu" title="${_t("Tipo di foglio")}">${ic("i-paper")}<span></span></button>`
-    + `<button type="button" class="sk-chip" data-k="finger" aria-pressed="false">${ic("i-hand")}<span>${_t("Solo pennino")}</span></button>`
-    + `<button type="button" data-k="grow" title="${_t("Allunga il foglio")}" aria-label="${_t("Allunga il foglio")}">${ic("i-grow")}</button>`
-    + `<button type="button" data-k="clear" title="${_t("Cancella tutto il foglio")}" aria-label="${_t("Cancella tutto il foglio")}">${ic("i-trash")}</button></span></div>`
-    + `<div class="sk-scroll"><div class="sk-page"><canvas class="sk-bg"></canvas><canvas class="sk-fills"></canvas><canvas class="sk-ink"></canvas><canvas class="sk-live" aria-label="${_t("Foglio da disegno")}"></canvas></div></div>`;
+    + `<div class="sk-rib"><button type="button" class="sk-arr l" data-go="-1" tabindex="-1" aria-label="${_t("Strumenti precedenti")}" hidden>${ic("i-back")}</button><div class="sk-tools" role="toolbar" aria-label="${_t("Strumenti di disegno")}">`
+    + grp(_t("Annulla e ripeti"), big("i-undo", _t("Annulla tratto"), _t("Annulla l'ultimo tratto (Ctrl+Z)"), { k: "undo" }) + big("i-redo", _t("Ripeti tratto"), _t("Ripeti (Ctrl+Y)"), { k: "redo" }))
+    + grp(_t("Selezione"), big("i-k-pick", _t("Seleziona"), _t("Tocca un tratto per prenderlo: poi spostalo, ingrandiscilo o eliminalo"), { t: "pick" })
+      + big("i-k-lasso", _t("Selezione lazo"), _t("Disegna un giro intorno ai tratti per prenderli"), { t: "lasso" })
+      + big("i-k-turn", _t("Ruota"), _t("Ruota o rifletti la selezione"), { k: "turn", more: 1, held: "sel" })
+      + big("i-link", _t("Raggruppa"), _t("Unisce i tratti presi: si spostano insieme"), { k: "group", held: "grp" })
+      + big("i-k-ungroup", _t("Separa"), _t("Scioglie il gruppo"), { k: "ungroup", held: "ung" })
+      + big("i-trash", _t("Elimina"), _t("Elimina la selezione (Canc)"), { k: "del", held: "sel" })
+      + big("i-text", _t("Testo"), _t("Testo scritto a tastiera: tocca il foglio dove vuoi scrivere"), { t: "text" }))
+    + grp(_t("Strumenti di disegno"), `<span class="sk-rack"></span>`
+      + big("i-plus", _t("Aggiungi"), _t("Aggiunge un'altra penna alla fila"), { k: "add", more: 1 })
+      + big("i-k-case", _t("Astuccio"), _t("Astuccio mobile sopra la pagina"), { why: _t("Non serve qui: le tue penne sono già tutte nella fila.") })
+      + `<div class="sk-press"><span class="sk-pl"></span><div class="sk-wedge"><i></i><input type="range" min="0" max="100" step="5" value="${st.sens}" aria-label="${_t("Sensibilità alla pressione")}"></div><b></b></div>`)
+    + grp(_t("Modalità input"), big("i-hand", _t("Mano panoramica"), _t("Trascina per scorrere il foglio"), { t: "pan" }) + big("i-k-touch", _t("Disegna con il tocco"), "", { k: "finger" }))
+    + grp(_t("Stencil"), big("i-k-ruler", _t("Righello"), _t("Righello: scrivi lungo il bordo per tirare una linea dritta. Trascinalo per spostarlo, usa il pallino o i tasti [ e ] per girarlo"), { k: "ruler" }))
+    + grp(_t("Modifica"), big("i-k-here", _t("Disegna qui"), _t("Mette un foglio da disegno nella pagina"), { why: _t("Sei già sul foglio da disegno.") })
+      + big("i-image", _t("Salva immagine"), _t("Scarica il disegno come immagine PNG"), { k: "png" })
+      + big("i-k-space", _t("Inserisci spazio"), _t("Trascina in giù per fare spazio: sposta tutto quello che sta sotto"), { t: "space" })
+      + big("i-paper", _t("Sfondo foglio"), _t("Tipo di foglio"), { k: "paper", more: 1 })
+      + big("i-k-collect", _t("Raccogli tutto"), _t("Riunisce i riquadri sparsi sulla pagina"), { why: _t("Qui il foglio è uno solo e non ci sono riquadri da raccogliere.") })
+      + big("i-grow", _t("Allunga il foglio"), _t("Allunga il foglio"), { k: "grow" }) + big("i-trash", _t("Cancella tutto"), _t("Cancella tutto il foglio"), { k: "clear" }))
+    + grp(_t("Forme"), `<div class="sk-shapes">${shp("line", "i-line", _t("Linea"))}${shp("arrow", "i-arrow", _t("Freccia"))}${shp("rect", "i-rect", _t("Rettangolo"))}${shp("round", "i-k-round", _t("Rettangolo arrotondato"))}${shp("square", "i-k-square", _t("Quadrato"))}${shp("ellipse", "i-ellipse", _t("Ovale"))}${shp("circle", "i-k-circle", _t("Cerchio"))}${shp("diamond", "i-k-diamond", _t("Rombo"))}${shp("triangle", "i-k-tri", _t("Triangolo"))}${shp("star", "i-star", _t("Stella"))}</div>`
+      + big("i-k-auto", _t("Forme automatiche"), _t("Raddrizza da sola linee, rettangoli, ovali e triangoli disegnati a mano"), { k: "auto" })
+      + big("i-fill", _t("Riempimento"), _t("Riempimento: tocca dentro una forma chiusa per colorarla"), { t: "fill" }))
+    + grp(_t("Testo"), big("i-k-totext", _t("Inchiostro in testo"), _t("Trasforma la scrittura a mano in testo"), { why: _t("Quaderno non riconosce ancora la scrittura a mano.") }))
+    + grp(_t("Matematica"), big("i-k-math", _t("Inchiostro in formula"), _t("Trasforma una formula scritta a mano"), { why: _t("Quaderno non riconosce ancora la scrittura a mano.") }))
+    + grp(_t("Riproduci"), big("i-k-replay", _t("Rivedi il disegno"), _t("Ridisegna i tratti uno dopo l'altro, nell'ordine in cui li hai fatti"), { k: "replay" }))
+    + grp(_t("Modalità"), big("i-k-full", _t("Pagina intera"), _t("Nasconde tutto tranne il foglio"), { k: "full" }))
+    + grp(_t("Aiuto"), big("i-info", _t("Guida disegno"), _t("Come si usano questi strumenti"), { k: "help" }))
+    + `</div><button type="button" class="sk-arr r" data-go="1" tabindex="-1" aria-label="${_t("Altri strumenti")}" hidden>${ic("i-fwd")}</button></div>`
+    + `<div class="sk-scroll"><div class="sk-page"><canvas class="sk-bg"></canvas><canvas class="sk-fills"></canvas><canvas class="sk-ink"></canvas><canvas class="sk-live" aria-label="${_t("Foglio da disegno")}"></canvas><div class="sk-sel" hidden><i></i><i></i><i></i><i></i></div></div></div>`
+    + `<button type="button" class="btn sk-exit" data-k="full">${_t("Esci da Pagina intera")}</button>`;
   document.body.appendChild(box);
-  const scroller = $(".sk-scroll", box), page = $(".sk-page", box), [bgC, fillC, inkC, liveC] = $$("canvas", box);
-  let px = 1, r = 1, raf = 0, rt = 0, pan = null, drawId = null, txt = null, tap = null;
+  const scroller = $(".sk-scroll", box), page = $(".sk-page", box), tools = $(".sk-tools", box), selEl = $(".sk-sel", box), [bgC, fillC, inkC, liveC] = $$("canvas", box);
+  let px = 1, r = 1, raf = 0, rt = 0, pan = null, drawId = null, txt = null, tap = null, rulerEl = null;
   const K = () => px * r, ink = () => inkC.getContext("2d");
-  const colorKey = () => (st.tool === "hl" ? "hl" : st.tool === "fill" ? "fill" : "ink");
   /* The fill layer takes memory only when there are fills. */
   const fills = () => {
     const on = skHasFill(st.items), fw = on ? inkC.width : 1, fh = on ? inkC.height : 1;
@@ -4389,20 +4706,26 @@ async function openSketch({ target = "new", img = null } = {}) {
   const touches = new Set();
 
   const drawBg = () => skPaper(bgC.getContext("2d"), st.bg, K(), bgC.width, bgC.height);
-  const drawInk = () => { const c = ink(); c.clearRect(0, 0, inkC.width, inkC.height); const f = fills(); if (f) f.clearRect(0, 0, fillC.width, fillC.height); skLayers(c, f, st.items, K()); };
+  const drawInk = (items = st.items) => { const c = ink(); c.clearRect(0, 0, inkC.width, inkC.height); const f = fills(); if (f) f.clearRect(0, 0, fillC.width, fillC.height); skLayers(c, f, items, K()); };
   const fillHere = (x, y) => {
-    const it = skFillAt(st.items, x, y, st.H, st.fill, st.size);
+    const it = skFillAt(st.items, x, y, st.H, st.fill, 1);
     if (it === "line") { toast(_t("Tocca dentro la forma, non sulla linea.")); return; }
     if (it === "open") { toast(_t("La forma non è chiusa: chiudi la linea e tocca di nuovo dentro.")); return; }
     commit(it); drawInk();
   };
+  const moved = () => { const o = st.op; return o && o.items && o.f ? o.items.map((it) => skMap(it, o.f, o.sc || 1)) : []; };
   const drawLive = () => {
-    const c = liveC.getContext("2d"); c.clearRect(0, 0, liveC.width, liveC.height);
+    const c = liveC.getContext("2d"), k = K(); c.clearRect(0, 0, liveC.width, liveC.height);
+    if (st.laser) { const [x, y] = st.laser; c.fillStyle = "rgba(230, 30, 30, .3)"; c.beginPath(); c.arc(x * k, y * k, 12 * k, 0, 7); c.fill(); c.fillStyle = "#e61e1e"; c.beginPath(); c.arc(x * k, y * k, 5 * k, 0, 7); c.fill(); }
+    if (st.op && st.op.items) skLayers(c, c, moved(), k);
+    if (st.op && st.op.kind === "lasso") { c.setLineDash([6 * r, 5 * r]); c.lineWidth = 1.5 * r; c.strokeStyle = "#1f4fd1"; c.beginPath(); st.op.pts.forEach(([x, y], i) => (i ? c.lineTo(x * k, y * k) : c.moveTo(x * k, y * k))); c.stroke(); c.setLineDash([]); }
+    if (st.op && st.op.kind === "space") { const y0 = st.op.y0 * k, y1 = y0 + (st.op.dy || 0) * k; c.fillStyle = "rgba(31, 79, 209, .1)"; c.fillRect(0, Math.min(y0, y1), liveC.width, Math.abs(y1 - y0)); c.strokeStyle = "#1f4fd1"; c.lineWidth = 2 * r; c.beginPath(); c.moveTo(0, y1); c.lineTo(liveC.width, y1); c.stroke(); }
     if (!st.cur || st.cur.t === "eraser") return;
-    skItem(c, st.pred && st.pred.length && st.cur.p ? { ...st.cur, p: st.cur.p.concat(st.pred) } : st.cur, K());
+    skItem(c, st.pred && st.pred.length && st.cur.p ? { ...st.cur, p: st.cur.p.concat(st.pred) } : st.cur, k);
   };
-  const frame = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawLive(); }); };
+  const frame = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawLive(); drawSel(); }); };
   const layout = () => {
+    stopPlay();
     const sw = scroller.clientWidth, cssW = Math.max(240, Math.min(sw - (sw > 700 ? 48 : 16), 1100));
     px = cssW / SK_W;
     st.H = Math.min(SK_MAXH, Math.max(st.H, 600, Math.ceil((scroller.clientHeight - 24) / px)));
@@ -4412,51 +4735,219 @@ async function openSketch({ target = "new", img = null } = {}) {
     page.style.width = cssW + "px"; page.style.height = cssH + "px";
     for (const c of [bgC, inkC, liveC]) { c.width = Math.round(cssW * r); c.height = Math.round(cssH * r); }
     if (txt) { txt.style.left = txt.dataset.x * px + "px"; txt.style.top = txt.dataset.y * px + "px"; txt.style.fontSize = txt.dataset.s * px + "px"; }
-    drawBg(); drawInk(); drawLive(); setCursor();
+    drawBg(); drawInk(); drawLive(); drawSel(); placeRuler(); setCursor(); arrows();
   };
   /* The pointer on the sheet is a dot as wide as the stroke, in its colour (an empty circle for the eraser). */
   const setCursor = () => {
-    if (st.tool === "text") { liveC.style.cursor = "text"; return; }
-    const er = st.tool === "eraser", sty = SK_STYLE[st.tool];
-    const d = (st.tool === "fill" ? 14 : Math.max(4, Math.min(28, st.size * px * (er ? 5.5 : sty ? sty.w : 1)))), z = Math.ceil(d) + 4, c = z / 2;
-    const fill = er ? "rgba(255,255,255,.75)" : st[colorKey()];
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${z}" height="${z}"><circle cx="${c}" cy="${c}" r="${d / 2}" fill="${fill}"${st.tool === "hl" ? ' fill-opacity=".6"' : ""} stroke="${er ? "#555" : "#fff"}" stroke-width="1"/></svg>`;
+    const t = st.tool, plain = st.eye ? "crosshair" : { text: "text", pick: "default", lasso: "crosshair", pan: "grab", space: "row-resize", laser: "crosshair" }[t];
+    if (plain) { liveC.style.cursor = plain; return; }
+    const er = t === "eraser", n = t === "draw" ? nib() : inkNib(), sty = t === "draw" ? SK_STYLE[n.t] : null;
+    const w = er ? (st.rub === "stroke" ? 3 : st.rub) * 5.5 : t === "fill" ? 0 : n.s * (sty ? sty.w : 1);
+    const d = t === "fill" ? 14 : Math.max(4, Math.min(28, w * px)), z = Math.ceil(d) + 4, c = z / 2;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${z}" height="${z}"><circle cx="${c}" cy="${c}" r="${d / 2}" fill="${er ? "rgba(255,255,255,.75)" : t === "fill" ? st.fill : n.c}"${t === "draw" && n.t === "hl" ? ' fill-opacity=".6"' : ""} stroke="${er ? "#555" : "#fff"}" stroke-width="1"/></svg>`;
     liveC.style.cursor = `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${Math.round(c)} ${Math.round(c)}, default`;
   };
   const grow = (n) => { if (st.H >= SK_MAXH) { toast(_t("Il foglio è già alla misura massima.")); return false; } st.H = Math.min(SK_MAXH, st.H + n); layout(); return true; };
-  const renderColors = () => {
-    const ck = colorKey(), list = ck === "hl" ? SK_HL : ck === "fill" ? SK_FILL : SK_INK, cur = st[ck].toLowerCase(), off = st.tool === "eraser";
-    const known = list.some(([c]) => c === cur);
-    $(".sk-colors", box).innerHTML = list.map(([c, l]) => `<button type="button" class="sk-sw${c === cur ? " on" : ""}" data-c="${c}" style="--c:${c}" title="${l}" aria-label="${l}"${off ? " disabled" : ""}></button>`).join("")
-      + `<label class="sk-sw sk-pick${known ? "" : " on"}" style="--c:${cur}" title="${_t("Scegli un altro colore")}"><input type="color" value="${cur}" aria-label="${_t("Scegli un altro colore")}"${off ? " disabled" : ""}></label>`;
+  const nibName = (n) => SK_KINDS.find((k) => k[0] === n.t)[1];
+  const renderRack = () => {
+    const on = (v) => (v ? " on" : ""), v = '<em class="sk-v"></em>', er = st.tool === "eraser";
+    $(".sk-rack", box).innerHTML = `<button type="button" class="sk-pen${on(er)}" data-t="eraser" aria-pressed="${er}" title="${_t("Gomma")}${er ? ". " + _t("Tocca di nuovo per le opzioni") : ""}" aria-label="${_t("Gomma")}"><svg class="sk-art" viewBox="0 0 28 40" aria-hidden="true"><path d="M8 18h12v22H8z" fill="var(--sk-body)" stroke="var(--sk-edge)"/><path d="M8 18v-9a6 6 0 0 1 12 0v9z" fill="#f29ab0" stroke="#b95a74"/><path d="M8 18h12v4H8z" fill="#9aa3b2"/></svg><i class="sk-smp"></i>${v}</button>`
+      + st.rack.map((n, i) => { const a = st.tool === "draw" && st.nib === i, l = nibName(n) + ", " + _t("Tratto") + " " + SK_SIZES.find((s) => s[0] === n.s)[1]; return `<button type="button" class="sk-pen${on(a)}" data-n="${i}" aria-pressed="${a}" title="${l}${i < 9 ? ` (Alt+${i + 1})` : ""}${a ? ". " + _t("Tocca di nuovo per le opzioni") : ""}" aria-label="${l}">${skPenArt(n)}${v}</button>`; }).join("");
   };
+  const arrows = () => { const m = tools.scrollWidth - tools.clientWidth; $(".sk-arr.l", box).hidden = tools.scrollLeft < 4; $(".sk-arr.r", box).hidden = tools.scrollLeft > m - 4; };
   const sync = () => {
-    $$("[data-t]", box).forEach((b) => { const on = b.dataset.t === st.tool; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
-    $$("[data-s]", box).forEach((b) => { const on = +b.dataset.s === st.size; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
-    renderColors();
-    const fb = $('[data-k="finger"]', box), pen = st.finger === "scroll";
-    fb.classList.toggle("on", pen); fb.setAttribute("aria-pressed", pen ? "true" : "false");
-    fb.title = pen ? _t("Solo pennino: il pennino scrive, il dito scorre il foglio. Tocca per far disegnare anche il dito.") : _t("Disegnano il pennino e il dito (due dita scorrono il foglio). Tocca per far scrivere solo il pennino.");
-    $('[data-k="paper"] span', box).textContent = SK_PAPERS.find((p) => p[0] === st.bg)[1];
-    $('[data-k="undo"]', box).disabled = !st.undo.length;
-    $('[data-k="redo"]', box).disabled = !st.redo.length;
-    $('[data-k="clear"]', box).disabled = !st.items.length;
-    setCursor();
-    lsSet("quaderno.sketch", JSON.stringify({ tool: st.tool, ink: st.ink, hl: st.hl, fill: st.fill, size: st.size, bg: st.bg, finger: st.finger, fingerSet: st.fingerSet }));
+    const at = tools.contains(document.activeElement) ? document.activeElement.dataset.n : undefined;
+    renderRack();
+    if (at !== undefined && $(`[data-n="${at}"]`, box)) $(`[data-n="${at}"]`, box).focus({ preventScroll: true });
+    $$(".sk-b[data-t], .sk-sh", box).forEach((b) => { const on = b.dataset.t === st.tool; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+    const lit = (k, on) => { const b = $(`.sk-b[data-k="${k}"]`, box); b.classList.toggle("on", !!on); b.setAttribute("aria-pressed", on ? "true" : "false"); return b; };
+    const draws = st.finger !== "scroll";
+    lit("ruler", st.ruler); lit("auto", st.auto); lit("replay", st.play);
+    lit("finger", draws).title = draws ? _t("Disegnano il pennino e il dito (due dita scorrono il foglio). Tocca per far scrivere solo il pennino.") : _t("Solo pennino: il pennino scrive, il dito scorre il foglio. Tocca per far disegnare anche il dito.");
+    $('.sk-b[data-t="fill"] .ic', box).style.color = st.fill;
+    const g = st.sel.map((it) => it.g), held = { sel: st.sel.length > 0, grp: st.sel.length > 1 && (!g[0] || g.some((x) => x !== g[0])), ung: g.some(Boolean) };
+    $$("[data-held]", box).forEach((b) => (b.hidden = !held[b.dataset.held]));
+    // pressure: on once a pen has touched the sheet on this device
+    $(".sk-press", box).classList.toggle("off", !st.fingerSet);
+    $(".sk-pl", box).textContent = st.fingerSet ? _t("Pressione attiva") : _t("Pressione spenta");
+    $(".sk-press", box).title = st.fingerSet ? _t("Sensibilità alla pressione: più alta, basta premere meno per un tratto largo") : _t("Si attiva quando usi un pennino che sente la pressione, come l'S Pen. Mouse e dito fanno un tratto regolare.");
+    $(".sk-press input", box).disabled = !st.fingerSet;
+    $(".sk-press b", box).textContent = st.fingerSet ? st.sens : "";
+    $(".sk-wedge", box).style.setProperty("--v", st.sens + "%");
+    $$('[data-k="undo"]', box).forEach((b) => (b.disabled = !st.undo.length));
+    $$('[data-k="redo"]', box).forEach((b) => (b.disabled = !st.redo.length));
+    ["clear", "png", "replay"].forEach((k) => ($(`[data-k="${k}"]`, box).disabled = !st.items.length));
+    setCursor(); arrows();
+    lsSet("quaderno.sketch", JSON.stringify({ rack: st.rack, nib: st.nib, fill: st.fill, txtS: st.txtS, rub: st.rub, sens: st.sens, auto: st.auto, bg: st.bg, finger: st.finger, fingerSet: st.fingerSet }));
   };
-  const commit = (it) => { st.undo.push(st.items); if (st.undo.length > 300) st.undo.shift(); st.items = [...st.items, it]; st.redo = []; st.dirty = true; sync(); };
-  const undo = () => { finishText(); if (!st.undo.length) return; st.redo.push(st.items); st.items = st.undo.pop(); st.dirty = true; drawInk(); sync(); };
-  const redo = () => { finishText(); if (!st.redo.length) return; st.undo.push(st.items); st.items = st.redo.pop(); st.dirty = true; drawInk(); sync(); };
+  const step = (items) => { st.undo.push(st.items); if (st.undo.length > 300) st.undo.shift(); st.items = items; st.redo = []; st.dirty = true; };
+  const commit = (it) => { step([...st.items, it]); sync(); };
+  const replace = (items, sel = []) => { step(items); st.sel = sel; drawInk(); drawLive(); drawSel(); sync(); if (skBottom(st.items) > st.H - 60 && st.H < SK_MAXH) grow(Math.max(400, skBottom(st.items) - st.H + 200)); };
+  const back = (a, b) => { finishText(); stopPlay(); if (!a.length) return; b.push(st.items); st.items = a.pop(); st.sel = []; st.dirty = true; drawInk(); drawSel(); sync(); };
+  const undo = () => back(st.undo, st.redo), redo = () => back(st.redo, st.undo);
+  const setTool = (t) => { finishText(); stopPlay(); st.eye = false; st.tool = t; if (t !== "pick" && t !== "lasso") st.sel = []; drawSel(); sync(); };
+
+  /* ----- selection ----- */
+  const selBox = () => {
+    let b = [Infinity, Infinity, -Infinity, -Infinity];
+    st.items.forEach((it, i) => { if (!st.sel.includes(it)) return; const v = skBounds(skVis(st.items, i), skHalf(it) + 4); b = [Math.min(b[0], v[0]), Math.min(b[1], v[1]), Math.max(b[2], v[2]), Math.max(b[3], v[3])]; });
+    return b;
+  };
+  function drawSel() {
+    let b = st.op && st.op.box ? st.op.box : st.sel.length ? selBox() : null;
+    if (b && st.op && st.op.f && st.op.box) { const p = st.op.f(b[0], b[1]), q = st.op.f(b[2], b[3]); b = [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]; }
+    selEl.hidden = !b || !isFinite(b[0]);
+    if (!selEl.hidden) Object.assign(selEl.style, { left: b[0] * px + "px", top: b[1] * px + "px", width: (b[2] - b[0]) * px + "px", height: (b[3] - b[1]) * px + "px" });
+  }
+  const withGroup = (l) => { const g = new Set(l.map((it) => it.g).filter(Boolean)); return st.items.filter((it) => l.includes(it) || (it.g && g.has(it.g))); };
+  /* The selected items on their own: what was rubbed out of them goes with them. */
+  const lift = () => {
+    const items = [];
+    st.items.forEach((it, i) => { if (!st.sel.includes(it)) return; const e = skRubs(st.items, i).map((x) => ({ s: x.s, p: x.p })); items.push(e.length ? { ...it, e } : it); });
+    return { base: st.items.filter((it) => !st.sel.includes(it)), items };
+  };
+  const turn = (how) => {
+    const b = selBox(), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, { base, items } = lift();
+    const f = { right: (x, y) => [cx - (y - cy), cy + (x - cx)], left: (x, y) => [cx + (y - cy), cy - (x - cx)], h: (x, y) => [2 * cx - x, y], v: (x, y) => [x, 2 * cy - y] }[how];
+    const p = f(b[0], b[1]), q = f(b[2], b[3]), l = Math.min(p[0], q[0]), t = Math.min(p[1], q[1]), dx = Math.max(0, 6 - l) || Math.min(0, Math.max(6 - l, SK_W - 6 - Math.max(p[0], q[0]))), dy = Math.max(0, 6 - t);   // kept on the sheet
+    const m = items.map((it) => skMap(it, (x, y) => { const [a, c] = f(x, y); return [a + dx, c + dy]; })); replace(base.concat(m), m);
+  };
+  const regroup = (g) => { const m = new Map(st.sel.map((it) => { const o = { ...it }; if (g) o.g = g; else delete o.g; return [it, o]; })); replace(st.items.map((it) => m.get(it) || it), [...m.values()]); };
+  const delSel = () => { if (st.sel.length) replace(lift().base); };
+  const startOp = (e, op) => { drawId = e.pointerId; st.op = op; };
+  const pickDown = (e, x, y) => {
+    if (st.sel.length) {
+      const b = selBox(), t = 16 / px, c = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]], h = c.findIndex(([a, d]) => Math.hypot(a - x, d - y) < t);
+      if (h >= 0) { startOp(e, { kind: "scale", x0: x, y0: y, box: b, at: c[h], o: c[(h + 2) % 4] }); return; }
+      if (x > b[0] && x < b[2] && y > b[1] && y < b[3]) { startOp(e, { kind: "move", x0: x, y0: y, box: b }); return; }
+    }
+    if (st.tool === "lasso") { st.sel = []; drawSel(); sync(); startOp(e, { kind: "lasso", pts: [[x, y]] }); return; }
+    const i = skHit(st.items, x, y, 9 / px);
+    st.sel = i < 0 ? [] : withGroup([st.items[i]]);
+    drawSel(); sync();
+    if (i >= 0) startOp(e, { kind: "move", x0: x, y0: y, box: selBox() });
+  };
+  const opMove = (x, y) => {
+    const o = st.op;
+    if (o.kind === "lasso") { const l = o.pts[o.pts.length - 1]; if (Math.hypot(x - l[0], y - l[1]) > 3) o.pts.push([x, y]); }
+    else if (o.kind === "laser") st.laser = [x, y];
+    else if (o.kind === "rub") rubAt(x, y);
+    else if (o.kind === "space") {
+      if (!o.items) { if (Math.abs(y - o.y0) < 4) return; o.items = st.items.filter((it) => skBounds(skPts(it))[1] >= o.y0); o.top = Math.min(st.H, ...o.items.map((it) => skBounds(skPts(it))[1])); drawInk(st.items.filter((it) => !o.items.includes(it))); }
+      const dy = Math.max(-o.top, y - o.y0); o.dy = dy; o.f = (a, b) => [a, b + dy];
+    } else {
+      if (!o.items) { if (Math.hypot(x - o.x0, y - o.y0) < 4) return; Object.assign(o, lift()); drawInk(o.base); }
+      const b = o.box;
+      if (o.kind === "move") { const dx = Math.max(20 - b[2], Math.min(SK_W - 20 - b[0], x - o.x0)), dy = Math.max(20 - b[3], Math.min(st.H - 20 - b[1], y - o.y0)); o.f = (a, c) => [a + dx, c + dy]; }
+      else {
+        const [ox, oy] = o.o, w = o.at[0] - ox, h = o.at[1] - oy, sx = Math.max(24 / Math.abs(w), (w + x - o.x0) / w), sy = Math.max(24 / Math.abs(h), (h + y - o.y0) / h);
+        o.sc = Math.min(sx, sy); o.f = (a, c) => [ox + (a - ox) * sx, oy + (c - oy) * sy];
+      }
+    }
+    frame();
+  };
+  const opUp = (cancel) => {
+    const o = st.op, m = cancel ? [] : moved(); st.op = null; drawId = null; st.laser = null;
+    if (o.kind === "lasso") {
+      if (!cancel && o.pts.length > 3) {
+        const b = skBounds(o.pts);
+        st.sel = withGroup(st.items.filter((it, i) => { if (it.t === "eraser" || !skMeet(b, skBounds(skPts(it)))) return false; const v = skVis(st.items, i); return v.length && v.filter(([x, y]) => skInPoly(o.pts, x, y)).length / v.length >= 0.65; }));
+        if (!st.sel.length) toast(_t("Nel giro non c'è nessun tratto."));
+      }
+      drawLive(); drawSel(); sync(); return;
+    }
+    if (o.kind === "rub") { if (o.hit) { if (cancel) { st.items = st.undo.pop(); drawInk(); } sync(); } return; }
+    if (o.kind === "space" && m.length) { const at = new Map(o.items.map((it, i) => [it, m[i]])); replace(st.items.map((it) => at.get(it) || it)); return; }
+    if (m.length) { replace(o.base.concat(m), m); return; }
+    if (o.items) drawInk();
+    drawLive(); drawSel();
+  };
+  /* The eraser that takes away whole strokes. */
+  const rubAt = (x, y) => {
+    const i = skHit(st.items, x, y, 6 / px);
+    if (i < 0) return;
+    const items = st.items.filter((_, j) => j !== i);
+    if (st.op.hit) st.items = items; else { step(items); st.op.hit = true; }
+    drawInk();
+  };
+
+  /* ----- ruler: strokes that start beside a long edge follow it ----- */
+  const RW = 640, RH = 76;
+  function placeRuler() {
+    if (!st.ruler) { if (rulerEl) rulerEl.remove(); rulerEl = null; return; }
+    if (!rulerEl) {
+      rulerEl = document.createElement("div"); rulerEl.className = "sk-ruler"; rulerEl.innerHTML = `<span></span><i title="${_t("Trascina per girare il righello")}"></i>`; page.appendChild(rulerEl);
+      let g = null;
+      rulerEl.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); try { rulerEl.setPointerCapture(e.pointerId); } catch (er) {} const [x, y] = pt(e); g = { id: e.pointerId, turn: e.target.tagName === "I", x, y, r: { ...st.ruler } }; });
+      rulerEl.addEventListener("pointermove", (e) => {
+        if (!g || g.id !== e.pointerId) return;
+        const [x, y] = pt(e);
+        if (g.turn) { let a = (Math.atan2(y - st.ruler.y, x - st.ruler.x) * 180) / Math.PI; const q = Math.round(a / 45) * 45; if (Math.abs(a - q) < 2.5) a = q; st.ruler.a = a; }
+        else { st.ruler.x = Math.max(0, Math.min(SK_W, g.r.x + x - g.x)); st.ruler.y = Math.max(0, Math.min(st.H, g.r.y + y - g.y)); }
+        placeRuler();
+      });
+      const end = () => (g = null); rulerEl.addEventListener("pointerup", end); rulerEl.addEventListener("pointercancel", end);
+    }
+    Object.assign(rulerEl.style, { width: RW * px + "px", height: RH * px + "px", left: (st.ruler.x - RW / 2) * px + "px", top: (st.ruler.y - RH / 2) * px + "px", transform: `rotate(${st.ruler.a}deg)` });
+    rulerEl.style.setProperty("--tick", 10 * px + "px");
+    $("span", rulerEl).textContent = ((Math.round(-st.ruler.a) % 180) + 180) % 180 + "°";
+  }
+  const guideFor = (x, y, half) => {
+    if (!st.ruler) return null;
+    const a = (st.ruler.a * Math.PI) / 180, ux = Math.cos(a), uy = Math.sin(a), { x: cx, y: cy } = st.ruler;
+    const u = (x - cx) * ux + (y - cy) * uy, v = -(x - cx) * uy + (y - cy) * ux;
+    if (Math.abs(u) > RW / 2 + 10 || Math.abs(v) > RH / 2 + 34) return null;
+    const d = Math.sign(v || 1) * (RH / 2 + half + 1);
+    return (x1, y1) => { const w = (x1 - cx) * ux + (y1 - cy) * uy; return [Math.round((cx + w * ux - d * uy) * 10) / 10, Math.round((cy + w * uy + d * ux) * 10) / 10]; };
+  };
+
+  /* ----- replay: the strokes drawn again in their order ----- */
+  function stopPlay() { if (!st.play) return; cancelAnimationFrame(st.play.raf); st.play.bar.remove(); st.play = null; drawInk(); drawLive(); sync(); }
+  const startPlay = () => {
+    finishText(); st.sel = []; drawSel();
+    const bar = document.createElement("div");
+    bar.className = "sk-play"; bar.setAttribute("role", "group"); bar.setAttribute("aria-label", _t("Rivedi il disegno"));
+    bar.innerHTML = `<button type="button" data-p="go"></button><button type="button" data-p="again">${ic("i-k-replay")}${_t("Da capo")}</button><button type="button" data-p="speed"></button><button type="button" data-p="end">${_t("Chiudi")}</button>`;
+    box.appendChild(bar);
+    const pl = (st.play = { bar, i: 0, q: 0, wait: 0, speed: 1, stop: false, last: 0, raf: 0 });
+    const face = () => { $('[data-p="go"]', bar).textContent = pl.stop ? "▶ " + _t("Riprendi") : "⏸ " + _t("Pausa"); $('[data-p="speed"]', bar).textContent = String(pl.speed).replace(".", ",") + "×"; $('[data-p="speed"]', bar).title = _t("Velocità"); };
+    const zero = () => { pl.i = pl.q = pl.wait = pl.last = 0; pl.stop = false; drawInk([]); drawLive(); face(); };
+    const live = liveC.getContext("2d");
+    const tick = (t) => {
+      if (st.play !== pl) return;
+      let ms = pl.last ? Math.min(60, t - pl.last) * pl.speed : 0; pl.last = t;
+      while (!pl.stop && ms > 0 && pl.i < st.items.length) {
+        const it = st.items[pl.i], n = it.p ? it.p.length / 3 : 0;
+        if (it.p && pl.q < n - 1) { while (ms > 0 && pl.q < n - 1) { const a = pl.q * 3; ms -= Math.hypot(it.p[a + 3] - it.p[a], it.p[a + 4] - it.p[a + 1]) / 0.9; pl.q++; } if (pl.q < n - 1) break; }
+        else if (!it.p && pl.wait < 260) { const d = Math.min(ms, 260 - pl.wait); pl.wait += d; ms -= d; if (pl.wait < 260) break; }
+        skLayers(ink(), fills(), [it], K()); pl.i++; pl.q = 0; pl.wait = 0; ms -= 60;
+      }
+      live.clearRect(0, 0, liveC.width, liveC.height);
+      const it = st.items[pl.i];
+      if (it && it.p && it.t !== "eraser" && pl.q) skItem(live, { ...it, p: it.p.slice(0, (pl.q + 1) * 3) }, K());
+      if (!it && !pl.stop) { pl.stop = true; face(); }
+      pl.raf = requestAnimationFrame(tick);
+    };
+    bar.onclick = (e) => {
+      const b = e.target.closest("[data-p]"); if (!b) return; e.stopPropagation();
+      const p = b.dataset.p;
+      if (p === "end") stopPlay();
+      else if (p === "again") zero();
+      else if (p === "speed") { pl.speed = { 0.5: 1, 1: 2, 2: 4, 4: 0.5 }[pl.speed]; face(); }
+      else if (pl.i >= st.items.length) zero();
+      else { pl.stop = !pl.stop; face(); }
+    };
+    zero(); sync(); pl.raf = requestAnimationFrame(tick);
+  };
 
   /* text typed on the sheet */
   const fitText = () => { if (!txt) return; txt.style.width = "10px"; txt.style.height = "10px"; txt.style.width = Math.max(60, txt.scrollWidth + 6) + "px"; txt.style.height = txt.scrollHeight + "px"; };
   const startText = (x, y) => {
-    const fs = skTextSize(st.size);
     txt = document.createElement("textarea");
     txt.className = "sk-txt"; txt.rows = 1; txt.wrap = "off"; txt.spellcheck = true;
     txt.setAttribute("aria-label", _t("Testo da aggiungere al foglio"));
-    txt.dataset.x = x; txt.dataset.y = y; txt.dataset.s = fs;
-    Object.assign(txt.style, { left: x * px + "px", top: y * px + "px", fontSize: fs * px + "px", color: st.ink, fontFamily: SK_FONT });
+    txt.dataset.x = x; txt.dataset.y = y; txt.dataset.s = st.txtS; txt.dataset.c = inkNib().c;
+    Object.assign(txt.style, { left: x * px + "px", top: y * px + "px", fontSize: st.txtS * px + "px", color: inkNib().c, fontFamily: SK_FONT });
     page.appendChild(txt);
     txt.addEventListener("input", fitText);
     txt.addEventListener("blur", () => finishText());
@@ -4469,56 +4960,64 @@ async function openSketch({ target = "new", img = null } = {}) {
     const v = t.value.replace(/\s+$/, "");
     t.remove();
     if (cancel || !v.trim()) return;
-    const it = { t: "text", c: SK_HEX.test(t.dataset.c || "") ? t.dataset.c : st.ink, s: +t.dataset.s, x: +t.dataset.x, y: +t.dataset.y, txt: v };
+    const it = { t: "text", c: t.dataset.c, s: +t.dataset.s, x: +t.dataset.x, y: +t.dataset.y, txt: v };
     skItem(ink(), it, K()); commit(it);
   }
 
   /* pen, finger and mouse */
   const pt = (e) => { const b = liveC.getBoundingClientRect(); return [Math.round(((e.clientX - b.left) / px) * 10) / 10, Math.round(((e.clientY - b.top) / px) * 10) / 10]; };
-  const pres = (e) => (e.pointerType === "pen" && e.pressure > 0 ? Math.round(e.pressure * 100) / 100 : 0.5);
-  const dropStroke = () => { if (!st.cur) return; const wasEraser = st.cur.t === "eraser"; st.cur = null; drawId = null; drawLive(); if (wasEraser) drawInk(); };
+  const gpt = (e) => { const [x, y] = pt(e); return st.guide ? st.guide(x, y) : [x, y]; };
+  const pres = (e) => (e.pointerType === "pen" && e.pressure > 0 ? Math.round(Math.pow(e.pressure, Math.pow(2, (50 - st.sens) / 25)) * 100) / 100 : 0.5);
+  const dropStroke = () => { if (st.op) { opUp(true); return; } if (!st.cur) return; const wasEraser = st.cur.t === "eraser"; st.cur = null; drawId = null; drawLive(); if (wasEraser) drawInk(); };
   liveC.addEventListener("pointerdown", (e) => {
+    closeMenu(); stopPlay();
     if (txt) { finishText(); if (st.tool === "text") return; }
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    if (e.pointerType === "touch") {
-      touches.add(e.pointerId);
-      if (touches.size > 1 || st.finger === "scroll") {
-        tap = null;
-        if (st.cur && touches.size > 1) dropStroke();
-        pan = { id: e.pointerId, x: e.clientX, y: e.clientY, top: scroller.scrollTop, left: scroller.scrollLeft };
-        e.preventDefault(); return;
-      }
+    if (e.pointerType === "touch") touches.add(e.pointerId);
+    if (st.tool === "pan" || (e.pointerType === "touch" && (touches.size > 1 || st.finger === "scroll"))) {
+      tap = null;
+      if (touches.size > 1) dropStroke();
+      pan = { id: e.pointerId, x: e.clientX, y: e.clientY, top: scroller.scrollTop, left: scroller.scrollLeft };
+      try { liveC.setPointerCapture(e.pointerId); } catch (er) {}
+      e.preventDefault(); return;
     }
-    if (e.pointerType === "pen" && !st.fingerSet) { st.fingerSet = true; if (st.finger !== "scroll") { st.finger = "scroll"; toast(_t("Pennino trovato: ora scrive solo il pennino e il dito scorre il foglio. Puoi cambiarlo con «Solo pennino».")); } sync(); }
-    if (st.cur) return;
+    if (e.pointerType === "pen" && !st.fingerSet) { st.fingerSet = true; if (st.finger !== "scroll") { st.finger = "scroll"; toast(_t("Pennino trovato: ora scrive solo il pennino e il dito scorre il foglio. Puoi cambiarlo con «Disegna con il tocco».")); } sync(); }
+    if (st.cur || st.op) return;
     e.preventDefault();
     try { liveC.setPointerCapture(e.pointerId); } catch (er) {}
     const [x, y] = pt(e);
+    if (st.eye) { const i = skHit(st.items, x, y, 9 / px); st.eye = false; if (i >= 0) { nib().c = st.items[i].c; toast(_t("Colore preso")); } else toast(_t("Qui non c'è inchiostro.")); sync(); return; }
     const tool = e.pointerType === "pen" && (e.buttons & 32) ? "eraser" : st.tool;
     if (tool === "text") { startText(x, y); return; }
     if (tool === "fill") { tap = { id: e.pointerId, x, y }; return; }
-    drawId = e.pointerId;
-    const c = tool === "hl" ? st.hl : st.ink;
-    st.cur = SK_FREE.has(tool) ? { t: tool, c, s: st.size, p: [x, y, pres(e)] } : { t: tool, c, s: st.size, a: [x, y, x, y] };
-    if (tool === "eraser") erase({ t: "eraser", s: st.size, p: [x, y, 0.5] });
+    if (tool === "pick" || tool === "lasso") { pickDown(e, x, y); return; }
+    if (tool === "space") { startOp(e, { kind: "space", y0: y }); frame(); return; }
+    if (tool === "laser") { startOp(e, { kind: "laser" }); st.laser = [x, y]; frame(); return; }
+    if (tool === "eraser" && st.rub === "stroke") { startOp(e, { kind: "rub", hit: false }); rubAt(x, y); return; }
+    drawId = e.pointerId; st.guide = null;
+    if (tool === "eraser") { st.cur = { t: "eraser", c: SK_INK[0][0], s: st.rub, p: [x, y, 0.5] }; erase(st.cur); }
+    else if (tool === "draw") { const n = nib(); st.guide = guideFor(x, y, (n.s * SK_STYLE[n.t].w) / 2); st.cur = { t: n.t, c: n.c, s: n.s, p: [...gpt(e), pres(e)] }; }
+    else { st.from = [x, y]; const n = inkNib(); st.cur = skMake(tool.slice(6), n.c, n.s, x, y, x, y); }
     frame();
   });
   liveC.addEventListener("pointermove", (e) => {
     if (pan && e.pointerId === pan.id) { scroller.scrollTop = pan.top - (e.clientY - pan.y); scroller.scrollLeft = pan.left - (e.clientX - pan.x); e.preventDefault(); return; }
-    if (!st.cur || e.pointerId !== drawId) return;
+    if (e.pointerId !== drawId) return;
+    if (st.op) { e.preventDefault(); opMove(...pt(e)); return; }
+    if (!st.cur) return;
     e.preventDefault();
     if (st.cur.p) {
       const p = st.cur.p, evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || [];
       for (const ev of evs.length ? evs : [e]) {
-        const [x, y] = pt(ev), lx = p[p.length - 3], ly = p[p.length - 2];
+        const [x, y] = gpt(ev), lx = p[p.length - 3], ly = p[p.length - 2];
         if (Math.hypot(x - lx, y - ly) < 0.8) continue;
         p.push(x, y, pres(ev));
         if (st.cur.t === "eraser") erase({ t: "eraser", s: st.cur.s, p: [lx, ly, 0.5, x, y, 0.5] });
       }
       // where the pen is about to be: shown for a frame to cut the lag, replaced by the real points
       st.pred = [];
-      if (st.cur.t !== "eraser" && e.getPredictedEvents) for (const pe of e.getPredictedEvents().slice(0, 2)) { const [x, y] = pt(pe); st.pred.push(x, y, pres(pe)); }
-    } else { const [x, y] = pt(e); st.cur.a[2] = x; st.cur.a[3] = y; }
+      if (st.cur.t !== "eraser" && e.getPredictedEvents) for (const pe of e.getPredictedEvents().slice(0, 2)) st.pred.push(...gpt(pe), pres(pe));
+    } else { const n = inkNib(); st.cur = skMake(st.tool.slice(6), n.c, n.s, ...st.from, ...pt(e)); }
     frame();
   });
   const up = (e) => {
@@ -4529,18 +5028,69 @@ async function openSketch({ target = "new", img = null } = {}) {
       if (e.type !== "pointercancel" && Math.hypot(x - t.x, y - t.y) < 12) fillHere(t.x, t.y);
       return;
     }
-    if (!st.cur || e.pointerId !== drawId) return;
+    if (e.pointerId !== drawId) return;
+    if (st.op) { opUp(e.type === "pointercancel"); return; }
+    if (!st.cur) return;
     if (e.type === "pointercancel") { dropStroke(); return; }
-    const it = st.cur; st.cur = null; drawId = null; st.pred = [];
-    if (it.a && Math.hypot(it.a[2] - it.a[0], it.a[3] - it.a[1]) < 3) { drawLive(); return; }
+    const it = st.cur; st.cur = null; drawId = null; st.pred = []; st.guide = null;
+    if (!it.p) { const [x, y] = pt(e); if (Math.hypot(x - st.from[0], y - st.from[1]) < 3) { drawLive(); return; } }
     if (it.t !== "eraser") skItem(ink(), it, K());
     drawLive();
     commit(it);
+    if (st.auto && it.p && it.t !== "eraser" && it.t !== "hl") {
+      const s = skRecognise(it.p), o = s && { t: s[0], c: it.c, s: it.s };
+      if (o) { o[s[0] === "poly" ? "v" : "a"] = s[1]; replace([...st.items.slice(0, -1), o]); }
+    }
     if (it.t !== "eraser" && skBottom([it]) > st.H - 120 && st.H < SK_MAXH) grow(400);
   };
   liveC.addEventListener("pointerup", up);
   liveC.addEventListener("pointercancel", up);
   liveC.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  /* ----- menus ----- */
+  const popup = (anchor, html, onclick) => {
+    closeMenu();
+    const pop = $("#pop"), done = (e) => { if (e.key !== "Escape") return; e.preventDefault(); e.stopPropagation(); closeMenu(); };
+    pop.innerHTML = `<div class="skp">${html()}</div>`;
+    placePop(anchor);
+    const act = (d) => { if (onclick(d) === false) { closeMenu(); return; } if (!pop.hidden) $(".skp", pop).innerHTML = html(); };
+    pop.onclick = (e) => { const b = e.target.closest("button"); if (b && !b.disabled) act(b.dataset); };
+    pop.oninput = (e) => { if (e.target.closest(".skp") && SK_HEX.test(e.target.value)) onclick({ c: e.target.value }); };
+    pop.onkeydown = done;
+    armOutside();
+  };
+  const colours = (cur) => `<div class="hd">${_t("Colore")}</div><div class="skp-pal">${SK_PALETTE.map((c) => `<button type="button" data-c="${c}" class="${c === cur.toLowerCase() ? "on" : ""}" style="--c:${c}" title="${c}" aria-label="${_t("Colore")} ${c}"></button>`).join("")}</div><label class="skp-any"><input type="color" value="${cur}">${_t("Scegli un altro colore")}</label>`;
+  const nibMenu = (i) => {
+    const a = $(`[data-n="${i}"]`, box); if (!a) return;
+    popup(a, () => {
+      const n = st.rack[i];
+      return `<div class="hd">${_t("Tipo di penna")}</div><div class="skp-kinds">${SK_KINDS.map(([k, l]) => `<button type="button" data-kind="${k}" class="${k === n.t ? "on" : ""}" title="${l}" aria-label="${l}">${skPenArt({ ...n, t: k })}</button>`).join("")}</div>`
+        + `<div class="hd">${_t("Spessore")}</div><div class="skp-dots">${SK_SIZES.map(([s, l]) => `<button type="button" data-s="${s}" class="${s === n.s ? "on" : ""}" title="${l}" aria-label="${_t("Tratto")} ${l}"><i style="width:${Math.round(4 + s * 1.25)}px;height:${Math.round(4 + s * 1.25)}px"></i></button>`).join("")}</div>`
+        + colours(n.c) + `<button type="button" data-do="eye">${ic("i-k-eye")}${_t("Contagocce: prendi un colore dal foglio")}</button><hr>`
+        + `<div class="skp-mv"><button type="button" data-do="left"${i ? "" : " disabled"}>${ic("i-back")}${_t("Sposta a sinistra")}</button><button type="button" data-do="right"${i + 1 < st.rack.length ? "" : " disabled"}>${_t("Sposta a destra")}${ic("i-fwd")}</button></div>`
+        + `<button type="button" data-do="del" class="danger"${st.rack.length > 1 ? "" : " disabled"}>${ic("i-trash")}${_t("Togli dalla fila")}</button>`;
+    }, (d) => {
+      const n = st.rack[i];
+      if (d.kind) n.t = d.kind; else if (d.s) n.s = +d.s; else if (d.c) n.c = d.c;
+      else if (d.do === "eye") { st.eye = true; sync(); toast(_t("Tocca un tratto sul foglio per prenderne il colore.")); return false; }
+      else if (d.do === "del") { st.rack.splice(i, 1); st.nib = Math.min(st.nib, st.rack.length - 1); sync(); return false; }
+      else { const j = i + (d.do === "left" ? -1 : 1); st.rack.splice(j, 0, st.rack.splice(i, 1)[0]); st.nib = i = j; }
+      sync();
+    });
+  };
+  const rubMenu = (a) => openMenu(a, [["stroke", _t("Tratto intero")], [2, _t("Gomma piccola")], [4, _t("Gomma media")], [9, _t("Gomma grande")]].map(([v, l]) => ({ label: l, icon: "i-eraser", k: v === st.rub ? "✓" : "", action: () => { st.rub = v; sync(); } })));
+  const addMenu = (a) => openMenu(a, [
+    ...SK_KINDS.map(([k, l]) => ({ label: l, icon: { pen: "i-pen", fountain: "i-fountain", calli: "i-calli", pencil: "i-pencil", marker: "i-marker", hl: "i-hl" }[k], disabled: st.rack.length >= 24, action: () => { st.rack.push(skNib(k)); st.nib = st.rack.length - 1; setTool("draw"); const b = $(`[data-n="${st.nib}"]`, box); b.scrollIntoView({ block: "nearest", inline: "nearest" }); nibMenu(st.nib); } })), "-",
+    { label: _t("Puntatore laser"), icon: "i-k-laser", k: st.tool === "laser" ? "✓" : "", action: () => { setTool("laser"); toast(_t("Puntatore laser: indica sul foglio senza disegnare.")); } }, "-",
+    { label: _t("Salva le penne per gli altri dispositivi"), icon: "i-save", action: () => { setPrefs({ skRack: st.rack.map((n) => ({ ...n })) }); toast(_t("Penne salvate: sugli altri dispositivi scegli «Carica le penne salvate».")); } },
+    { label: _t("Carica le penne salvate"), icon: "i-download", disabled: !Array.isArray(P().skRack), action: () => { st.rack = skRack(P().skRack); st.nib = 0; setTool("draw"); toast(_t("Penne caricate")); } },
+    { label: _t("Rimetti le penne iniziali"), icon: "i-refresh", action: () => { st.rack = skFresh(); st.nib = 0; setTool("draw"); } },
+  ]);
+  const help = () => {
+    dialog({ title: _t("Guida disegno"), ok: _t("Ho capito"), cancel: null, text: _t("Penne: tocca una penna per usarla e toccala di nuovo per cambiarne tipo, spessore e colore. Alt+1…9 le sceglie dalla tastiera, Alt+0 passa al testo.\n\nSeleziona e lazo: prendi i tratti, trascinali per spostarli, tira un angolo per ingrandirli. Canc li elimina.\n\nRighello: inizia il tratto vicino al bordo lungo e la linea resta dritta.\n\nForme automatiche: raddrizza le forme disegnate a mano. Annulla rimette il tuo tratto.\n\nInserisci spazio: trascina in giù per spostare tutto quello che sta sotto.\n\nI pulsanti grigi non sono disponibili in Quaderno: toccali per sapere perché.") });
+    $("#modalText").className = "sk-help";
+  };
+  const full = (on) => { box.classList.toggle("full", on); layout(); };
 
   /* buttons */
   const close = async () => {
@@ -4552,7 +5102,7 @@ async function openSketch({ target = "new", img = null } = {}) {
     }
     destroy();
   };
-  const destroy = () => { cancelAnimationFrame(raf); clearTimeout(rt); box.remove(); document.removeEventListener("keydown", onKey, true); removeEventListener("resize", onResize); };
+  const destroy = () => { closeMenu(); if (st.play) cancelAnimationFrame(st.play.raf); st.play = null; cancelAnimationFrame(raf); clearTimeout(rt); box.remove(); document.removeEventListener("keydown", onKey, true); removeEventListener("resize", onResize); };
   const save = async () => {
     finishText();
     if (st.busy) return;
@@ -4586,27 +5136,49 @@ async function openSketch({ target = "new", img = null } = {}) {
     }
     scheduleSave();
   };
-  $(".sk-tools", box).addEventListener("mousedown", (e) => { if (e.target.closest("button")) e.preventDefault(); });
-  box.addEventListener("input", (e) => {
-    if (e.target.type !== "color" || !SK_HEX.test(e.target.value)) return;
-    st[colorKey()] = e.target.value;
-    if (txt) { txt.style.color = st.ink; txt.dataset.c = st.ink; }
-    sync();
-  });
+  tools.addEventListener("mousedown", (e) => { if (e.target.closest("button")) e.preventDefault(); });
+  tools.addEventListener("scroll", () => { arrows(); }, { passive: true });
+  tools.addEventListener("wheel", (e) => { if (!e.deltaY || e.ctrlKey || tools.scrollWidth <= tools.clientWidth) return; e.preventDefault(); tools.scrollLeft += e.deltaY; }, { passive: false });
+  tools.addEventListener("contextmenu", (e) => { const b = e.target.closest(".sk-pen"); if (!b) return; e.preventDefault(); if (b.dataset.n) { st.nib = +b.dataset.n; setTool("draw"); nibMenu(st.nib); } else rubMenu(b); });
+  $(".sk-press input", box).addEventListener("input", (e) => { st.sens = +e.target.value; sync(); });
   box.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b || b.disabled) return;
-    if (b.dataset.t) { finishText(); st.tool = b.dataset.t; sync(); return; }
-    if (b.dataset.s) { st.size = +b.dataset.s; if (txt) { const fs = skTextSize(st.size); txt.dataset.s = fs; txt.style.fontSize = fs * px + "px"; fitText(); txt.focus(); } sync(); return; }
-    if (b.dataset.c) { st[colorKey()] = b.dataset.c; if (txt) { txt.style.color = st.ink; txt.dataset.c = st.ink; txt.focus(); } sync(); return; }
-    const k = b.dataset.k;
+    if (e.detail && tools.contains(document.activeElement)) box.focus({ preventScroll: true });   // mouse or touch: no keyboard ring left behind
+    const d = b.dataset;
+    if (d.go) { tools.scrollBy({ left: d.go * tools.clientWidth * 0.7, behavior: "smooth" }); return; }
+    if (d.why) { toast(d.why); return; }
+    if (d.n) { const i = +d.n; if (st.tool === "draw" && st.nib === i) nibMenu(i); else { st.nib = i; setTool("draw"); } return; }
+    if (d.t) {
+      if (d.t === st.tool) {
+        if (d.t === "eraser") { rubMenu(b); return; }
+        if (d.t === "fill") { popup(b, () => colours(st.fill), (x) => { if (x.c) st.fill = x.c; sync(); }); return; }
+        if (d.t === "text") { openMenu(b, [[18, _t("Molto piccolo")], [24, _t("Piccolo")], [32, _t("Medio")], [44, _t("Grande")], [60, _t("Molto grande")]].map(([v, l]) => ({ label: l, icon: "i-text", k: v === st.txtS ? "✓" : "", action: () => { st.txtS = v; sync(); } }))); return; }
+        if (d.t === "pan" || d.t === "space" || d.t.startsWith("shape:")) { setTool("draw"); return; }
+      }
+      setTool(d.t);
+      if (d.t === "fill") toast(_t("Tocca dentro una forma chiusa. Tocca di nuovo Riempimento per cambiare colore."));
+      return;
+    }
+    const k = d.k;
     if (k === "close") close();
     else if (k === "save") save();
     else if (k === "undo") undo();
     else if (k === "redo") redo();
-    else if (k === "clear") { finishText(); if (!st.items.length) return; st.undo.push(st.items); st.items = []; st.redo = []; st.dirty = true; drawInk(); sync(); toast(_t("Foglio pulito. Con la freccia Annulla lo recuperi.")); }
+    else if (k === "add") addMenu(b);
+    else if (k === "turn") openMenu(b, [["right", _t("Ruota a destra di 90°")], ["left", _t("Ruota a sinistra di 90°")], ["h", _t("Rifletti in orizzontale")], ["v", _t("Rifletti in verticale")]].map(([v, l]) => ({ label: l, icon: "i-k-turn", action: () => turn(v) })));
+    else if (k === "group") regroup("g" + Date.now().toString(36));
+    else if (k === "ungroup") regroup("");
+    else if (k === "del") delSel();
+    else if (k === "ruler") { st.ruler = st.ruler ? null : { x: SK_W / 2, y: (scroller.scrollTop + scroller.clientHeight * 0.45) / px, a: 0 }; placeRuler(); sync(); }
+    else if (k === "auto") { st.auto = !st.auto; sync(); toast(st.auto ? _t("Forme automatiche attive: le forme disegnate a mano diventano precise.") : _t("Forme automatiche spente")); }
+    else if (k === "png") { finishText(); skExport(st).then((bl) => saveBlob(`Schizzo ${ymd(new Date())}.png`, bl)).catch(() => toast(_t("Non riesco a salvare il foglio: riprova."))); }
+    else if (k === "replay") { if (st.play) stopPlay(); else startPlay(); }
+    else if (k === "full") full(!box.classList.contains("full"));
+    else if (k === "help") help();
+    else if (k === "clear") { finishText(); if (!st.items.length) return; replace([]); toast(_t("Foglio pulito. Con la freccia Annulla lo recuperi.")); }
     else if (k === "grow") { finishText(); if (grow(600)) scroller.scrollTop += 480 * px; }
-    else if (k === "finger") { st.finger = st.finger === "scroll" ? "draw" : "scroll"; st.fingerSet = true; sync(); toast(st.finger === "scroll" ? _t("Solo pennino: il dito scorre il foglio.") : _t("Ora disegna anche il dito. Per scorrere usa due dita.")); }
+    else if (k === "finger") { st.finger = st.finger === "scroll" ? "draw" : "scroll"; sync(); toast(st.finger === "scroll" ? _t("Solo pennino: il dito scorre il foglio.") : _t("Ora disegna anche il dito. Per scorrere usa due dita.")); }
     else if (k === "paper") openMenu(b, SK_PAPERS.map(([v, l]) => ({ label: l, icon: "i-paper", k: v === st.bg ? "✓" : "", action: () => { st.bg = v; st.dirty = true; drawBg(); sync(); } })));
   });
   const onKey = (e) => {
@@ -4614,17 +5186,22 @@ async function openSketch({ target = "new", img = null } = {}) {
     e.stopPropagation();
     if (txt && e.target === txt) { if (e.key === "Escape") { e.preventDefault(); finishText(true); } return; }
     const mod = e.ctrlKey || e.metaKey, key = (e.key || "").toLowerCase();
-    if (e.key === "Escape") { e.preventDefault(); close(); }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (st.play) stopPlay(); else if (st.op || st.cur) dropStroke(); else if (st.sel.length) { st.sel = []; drawSel(); sync(); } else if (box.classList.contains("full")) full(false); else close();
+    }
     else if (mod && key === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
     else if (mod && (key === "y" || (key === "z" && e.shiftKey))) { e.preventDefault(); redo(); }
     else if (mod && key === "s") { e.preventDefault(); save(); }
+    else if (e.altKey && !mod && /^Digit\d$/.test(e.code || "")) { e.preventDefault(); const i = +e.code.slice(5) - 1; if (i < 0) setTool("text"); else if (st.rack[i]) { st.nib = i; setTool("draw"); } }
+    else if ((e.key === "Delete" || e.key === "Backspace") && st.sel.length) { e.preventDefault(); delSel(); }
+    else if (st.ruler && !mod && (e.code === "BracketLeft" || e.code === "BracketRight" || key === "[" || key === "]")) { e.preventDefault(); st.ruler.a += (e.code === "BracketLeft" || key === "[" ? -1 : 1) * (e.shiftKey ? 15 : 1); placeRuler(); }
   };
-  const onResize = () => { clearTimeout(rt); rt = setTimeout(() => { if (!st.cur) layout(); }, 150); };
+  const onResize = () => { clearTimeout(rt); rt = setTimeout(() => { if (!st.cur && !st.op) layout(); }, 150); };
   document.addEventListener("keydown", onKey, true);
   addEventListener("resize", onResize);
   sync(); layout();
-  const first = $(`[data-t="${st.tool}"]`, box);
-  if (first) first.focus({ preventScroll: true });
+  box.tabIndex = -1; box.focus({ preventScroll: true });
 }
 
 /* Player bar for voice notes (the note itself is never changed while it plays). */
@@ -4837,6 +5414,7 @@ function shareMenu(anchor) {
 function handleAction(b) {
   const d = b.dataset;
   if (d.taskToggle) { toggleTask(d.taskToggle); return true; }
+  if (d.taskUnlink) { const t = S.items.get(d.taskUnlink); if (t && !S.readOnly) { Store.put(d.taskUnlink, { ...t, noteId: "", updatedAt: Date.now() }); renderAll(true); toast(_t("Tolta dalla nota: l'attività resta in Attività.")); } return true; }
   if (d.taskEdit) { editTask(d.taskEdit); return true; }
   if (d.subToggle) { const [id, sid] = d.subToggle.split("|"); toggleSub(id, sid); return true; }
   if (d.subEdit) { const [id, sid] = d.subEdit.split("|"); editSub(id, sid); return true; }
@@ -7022,5 +7600,7 @@ Store.init().then(() => {
   if (startNote && S.items.get(startNote)) goNote(startNote);
   if (lsGet("quaderno.todoPending")) { lsSet("quaderno.todoPending", ""); setTimeout(todoConnect, 800); }
   else TODO.soon(3000);
+  if (lsGet("quaderno.onotePending")) { lsSet("quaderno.onotePending", ""); if (Cloud.NotesAuth.connected && !S.readOnly) { setPrefs({ onote: { ...ONOTE.cfg, on: true } }); toast(_t("Leggo le Note di Outlook…")); ONOTE.soon(1200, true); } }
+  else ONOTE.soon(5000);
 });
 })();
