@@ -264,7 +264,7 @@ E al contrario, il **calendario di Outlook** c'è solo qui: la versione su Claud
 
 Tra i modelli pronti c'è **WALLET** (Nuovo › Nota da modello…, oppure menu del tuo nome › **Sicurezza › Wallet delle password…**). È una nota con una tabella come un gestore delle password: Sito, Nome utente, Password, Note. Una riga per sito; per una riga nuova premi Tab nell'ultima cella.
 
-- **Aggiungere una password**: metti il cursore nella colonna Password e scegli **Inserisci (+) › Password cifrata** nella barra degli strumenti. Puoi scriverla tu o premere **Genera una password sicura** (16 caratteri a caso).
+- **Aggiungere una password**: tocca una casella vuota della colonna Password e scegli **Aggiungi la password cifrata…**. In qualunque altro punto di una nota: **Inserisci (+) › Password cifrata** nella barra degli strumenti. Puoi scriverla tu o premere **Genera una password sicura**, che apre il generatore.
 - **Vedere, copiare, cambiare, eliminare**: tocca la password (••••••••).
 - **La parola chiave del Wallet**: la scegli la prima volta che aggiungi una password e la ripeti per vedere le password. Resta aperta per 10 minuti, poi la richiede. Si chiude anche quando Quaderno si blocca con il PIN, e quando ricarichi la pagina.
 - **Non si può recuperare**: se dimentichi la parola chiave, le password salvate non si leggono più. Scegline una diversa dal PIN e dalla password di Microsoft.
@@ -273,6 +273,33 @@ Tra i modelli pronti c'è **WALLET** (Nuovo › Nota da modello…, oppure menu 
   - **Controllo password** trova le password riutilizzate su più siti e quelle deboli;
   - **Cambia la parola chiave…** cifra di nuovo tutte le password;
   - **Chiudi il Wallet adesso**.
+
+## Generatore di password
+
+Menu del tuo nome › **Sicurezza › Generatore di password…**, oppure **Genera una password sicura** quando aggiungi o cambi una password in una nota. Ha gli stessi due algoritmi e le stesse opzioni di KeePassDX:
+
+- **Caratteri casuali**: lunghezza da 1 a 64; maiuscole, minuscole, numeri, meno, trattino basso, spazio, speciali, parentesi, ASCII esteso; caratteri da aggiungere o da non usare; almeno un carattere di ciascun tipo; esclusione dei caratteri che si confondono (`iI|lLoO01`).
+- **Parole casuali**: da 1 a 20 parole inglesi dalla lista EFF di 7776 parole, con separatore e maiuscole a scelta.
+
+La barra mostra la robustezza stimata in bit. Tutto avviene sul dispositivo: Quaderno ricorda le opzioni scelte, mai le password generate. L'elenco delle parole (`parole-eff.js`) è della Electronic Frontier Foundation, licenza CC BY 3.0 US.
+
+## WIFI: le reti senza fili
+
+Tra i modelli pronti c'è anche **WIFI** (Nuovo › Nota da modello…), con gli stessi campi della voce Wi-Fi di KeePassDX: nome della rete (SSID), password e tipo. Una riga per rete, più una colonna per le note.
+
+- **Password**: tocca la casella vuota e scegli **Aggiungi la password cifrata…**. È protetta dalla parola chiave del Wallet, come nel modello WALLET.
+- **Tipo**: tocca la casella e scegli WPA3, WPA2 (già impostato), WPA o WEP.
+
+## CREDIT CARD, CRYPTO WALLET, SOCIAL e BANK
+
+Altri quattro modelli pronti (Nuovo › Nota da modello…). I campi sono quelli di KeePassDX, tranne SOCIAL che è di Quaderno. Le caselle cifrate si riempiono toccandole; le altre si scrivono normalmente e **non** sono cifrate.
+
+- **CREDIT CARD**: numero della carta, CVV e PIN (cifrati), titolare, scadenza, note.
+- **CRYPTO WALLET** (portafoglio di criptovalute): token, chiave pubblica, chiave privata e seed (cifrati), note.
+- **SOCIAL**: una riga per profilo, con nome utente, email o telefono, password (cifrata), note.
+- **BANK**: accesso online (banca, sito, nome utente, password cifrata) e conto (intestatario, BIC, IBAN, note).
+
+Il **Controllo password** del Wallet guarda solo le password: CVV, PIN, numeri di carta, chiavi e seed non vengono segnalati come deboli o riutilizzati.
 
 ## Promemoria
 

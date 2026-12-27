@@ -1328,7 +1328,12 @@ const BUILTIN_TPL = [
   { title: _t("Piano di progetto"), html: "<h2>Obiettivo</h2><p><br></p><h2>Tappe</h2><ol><li><br></li></ol><h2>Rischi</h2><ul><li><br></li></ul><h2>Risorse</h2><p><br></p>", noteTitle: () => "" },
   { title: _t("Ricetta"), html: _t("<h2>Ingredienti</h2><ul data-type=\"checklist\"><li data-checked=\"false\"><br></li></ul><h2>Preparazione</h2><ol><li><br></li></ol><h2>Note</h2><p><br></p>"), noteTitle: () => "" },
   { title: _t("Resoconto settimanale"), html: _t("<h2>Fatto questa settimana</h2><ul><li><br></li></ul><h2>Ostacoli</h2><ul><li><br></li></ul><h2>Piano per la prossima</h2><ul data-type=\"checklist\"><li data-checked=\"false\"><br></li></ul>"), noteTitle: () => _t("Settimana del ") + fFull.format(new Date()) },
-  { title: "WALLET", wallet: true, html: _t("<p>Le tue password, un sito per riga, come in un gestore delle password. Ogni password è <b>cifrata</b> con la parola chiave del Wallet: toccala per vederla, copiarla o cambiarla. Per aggiungerne una, metti il cursore nella colonna Password e premi il <b>lucchetto</b> nella barra degli strumenti; per una riga nuova premi Tab nell'ultima cella.</p><table><tbody><tr><th>Sito</th><th>Nome utente</th><th>Password</th><th>Note</th></tr><tr><td><br></td><td><br></td><td><br></td><td><br></td></tr><tr><td><br></td><td><br></td><td><br></td><td><br></td></tr><tr><td><br></td><td><br></td><td><br></td><td><br></td></tr></tbody></table><p><br></p>"), noteTitle: () => "WALLET" },
+  { title: "WALLET", wallet: true, html: _t("<p>Le tue password, un sito per riga, come in un gestore delle password. Ogni password è <b>cifrata</b> con la parola chiave del Wallet: toccala per vederla, copiarla o cambiarla. Per aggiungerne una, tocca una casella vuota della colonna <b>Password</b>; per una riga nuova premi Tab nell'ultima cella.</p><table><tbody><tr><th>Sito</th><th>Nome utente</th><th>Password</th><th>Note</th></tr><tr><td><br></td><td><br></td><td><br></td><td><br></td></tr><tr><td><br></td><td><br></td><td><br></td><td><br></td></tr><tr><td><br></td><td><br></td><td><br></td><td><br></td></tr></tbody></table><p><br></p>"), noteTitle: () => "WALLET" },
+  { title: "WIFI", html: _t("<p>Le tue reti Wi-Fi, una per riga. Tocca la casella <b>Password</b> per aggiungere la password, che viene <b>cifrata</b> con la parola chiave del Wallet. Tocca la casella <b>Tipo</b> per scegliere la protezione della rete. Per una riga nuova premi Tab nell'ultima cella.</p><table><tbody><tr><th>Nome della rete (SSID)</th><th>Password</th><th>Tipo</th><th>Note</th></tr><tr><td><br></td><td><br></td><td>WPA2</td><td><br></td></tr><tr><td><br></td><td><br></td><td>WPA2</td><td><br></td></tr><tr><td><br></td><td><br></td><td>WPA2</td><td><br></td></tr></tbody></table><p><br></p>"), noteTitle: () => "WIFI" },
+  { title: "CREDIT CARD", html: _t("<p>Una carta di credito o di debito. Tocca le caselle <b>Numero della carta</b>, <b>CVV</b> e <b>PIN</b> per riempirle: vengono <b>cifrate</b> con la parola chiave del Wallet. Le altre si scrivono normalmente e non sono cifrate. Per un'altra carta crea una nuova nota.</p><table><tbody><tr><th>Numero della carta</th><td><br></td></tr><tr><th>CVV</th><td><br></td></tr><tr><th>PIN</th><td><br></td></tr><tr><th>Titolare</th><td><br></td></tr><tr><th>Scadenza</th><td><br></td></tr><tr><th>Note</th><td><br></td></tr></tbody></table><p><br></p>"), noteTitle: () => "CREDIT CARD" },
+  { title: "CRYPTO WALLET", html: _t("<p>Un portafoglio di criptovalute. Tocca le caselle <b>Chiave privata</b> e <b>Seed</b> per riempirle: vengono <b>cifrate</b> con la parola chiave del Wallet. Le altre si scrivono normalmente e non sono cifrate.</p><table><tbody><tr><th>Token</th><td><br></td></tr><tr><th>Chiave pubblica</th><td><br></td></tr><tr><th>Chiave privata</th><td><br></td></tr><tr><th>Seed</th><td><br></td></tr><tr><th>Note</th><td><br></td></tr></tbody></table><p><br></p>"), noteTitle: () => "CRYPTO WALLET" },
+  { title: "SOCIAL", html: _t("<p>I tuoi profili social, uno per riga. Tocca la casella <b>Password</b> per aggiungere la password, che viene <b>cifrata</b> con la parola chiave del Wallet. Per una riga nuova premi Tab nell'ultima cella.</p><table><tbody><tr><th>Social</th><th>Nome utente</th><th>Email o telefono</th><th>Password</th><th>Note</th></tr><tr><td><br></td><td><br></td><td><br></td><td><br></td><td><br></td></tr><tr><td><br></td><td><br></td><td><br></td><td><br></td><td><br></td></tr><tr><td><br></td><td><br></td><td><br></td><td><br></td><td><br></td></tr></tbody></table><p><br></p>"), noteTitle: () => "SOCIAL" },
+  { title: "BANK", html: _t("<p>Un conto in banca. Tocca la casella <b>Password</b> per riempirla: viene <b>cifrata</b> con la parola chiave del Wallet. Le altre si scrivono normalmente e non sono cifrate. Per un'altra banca crea una nuova nota.</p><h3>Accesso online</h3><table><tbody><tr><th>Banca</th><td><br></td></tr><tr><th>Sito web</th><td><br></td></tr><tr><th>Nome utente</th><td><br></td></tr><tr><th>Password</th><td><br></td></tr></tbody></table><h3>Conto</h3><table><tbody><tr><th>Intestatario</th><td><br></td></tr><tr><th>BIC</th><td><br></td></tr><tr><th>IBAN</th><td><br></td></tr><tr><th>Note</th><td><br></td></tr></tbody></table><p><br></p>"), noteTitle: () => "BANK" },
 ];
 async function newFromTemplate(preset) {
   if (S.readOnly) return;
@@ -2150,7 +2155,7 @@ function acctMenu(anchor) {
     { label: _t("Aggiorna"), icon: "i-refresh", action: refreshApp },
     "Notification" in window && Notification.permission === "default" && { label: _t("Attiva le notifiche dei promemoria"), icon: "i-bell", action: askNotify },
     "-",
-    { label: _t("Sicurezza"), icon: "i-lock", k: _t("PIN · Wallet ›"), action: () => securityMenu(anchor) },
+    { label: _t("Sicurezza"), icon: "i-lock", k: _t("PIN · Wallet · Password ›"), action: () => securityMenu(anchor) },
     { label: _t("Avanzate"), icon: "i-tools", k: _t("backup · import · export"), action: () => advancedMenu(anchor) },
     "-",
     cloud && { label: _t("Cambia profilo…"), icon: "i-refresh", action: switchProfile },
@@ -2163,6 +2168,7 @@ function securityMenu(anchor) {
     { head: _t("Sicurezza") },
     { label: PIN.on ? _t("Blocco con PIN…") : _t("Imposta un PIN…"), icon: "i-hide", k: PIN.on ? _t("attivo") : _t("spento"), disabled: S.readOnly, action: () => pinMenu(anchor) },
     { label: _t("Wallet delle password…"), icon: "i-lock", k: !WALLET.set ? _t("da creare") : WALLET.open ? _t("aperto") : _t("chiuso"), action: () => walletMenu(anchor) },
+    { label: _t("Generatore di password…"), icon: "i-key", action: () => passwordGenerator() },
     "-",
     { label: _t("Torna al menu"), icon: "i-back", action: () => acctMenu(anchor) },
   ]);
@@ -5700,22 +5706,148 @@ const WALLET = {
     } catch (e) { toast(_t("Parola chiave sbagliata.")); return null; }
   },
 };
-function genPassword(len = 16) {
-  const sets = ["ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnopqrstuvwxyz", "23456789", "!#$%&*+-=?@_"], all = sets.join("");
-  const pick = (s) => s[crypto.getRandomValues(new Uint32Array(1))[0] % s.length];
-  const out = sets.map(pick);
-  while (out.length < len) out.push(pick(all));
-  for (let i = out.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [out[i], out[j]] = [out[j], out[i]]; }
-  return out.join("");
+/* ---------- password generator ----------
+   Two algorithms, with the options and limits of KeePassDX (own code): "chars" draws random characters from the chosen
+   groups, "words" draws random words from the EFF large word list (parole-eff.js, loaded on first use).
+   Randomness is crypto.getRandomValues without modulo bias. Only the options are kept (localStorage), never a password. */
+const PG_EXT = Array.from({ length: 95 }, (_, i) => String.fromCharCode(0xA1 + i)).filter((c) => c !== "\u00AD").join("");
+const PG_SETS = [
+  ["upper", _t("Maiuscole"), "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "A-Z"], ["lower", _t("Minuscole"), "abcdefghijklmnopqrstuvwxyz", "a-z"], ["digits", _t("Numeri"), "0123456789", "0-9"],
+  ["minus", _t("Meno"), "-", "-"], ["under", _t("Trattino basso"), "_", "_"], ["space", _t("Spazio"), " ", "␣"],
+  ["special", _t("Speciali"), "&/,^@.#:%\\='$!?*`;+\"|~", "&@#%!?"], ["brackets", _t("Parentesi"), "[]{}()<>", "[]{}"], ["ext", _t("ASCII esteso"), PG_EXT, "é ñ £"],
+];
+const PG_AMBIGUOUS = "iI|lLoO01", PG_DEF = { mode: "chars", len: 16, on: ["upper", "lower", "digits", "special"], add: "", skip: "", each: true, clear: true, words: 8, sep: "-", cas: "lower" };
+function randInt(n) {
+  const max = Math.floor(2 ** 32 / n) * n, a = new Uint32Array(1);
+  do crypto.getRandomValues(a); while (a[0] >= max);
+  return a[0] % n;
 }
-async function askSecret(title, value = "") {
+function pgOptions() {
+  let o = {};
+  try { o = JSON.parse(lsGet("quaderno.pwgen") || "{}") || {}; } catch (e) { o = {}; }
+  const r = { ...PG_DEF, ...o }, num = (v, a, b, d) => (Number.isFinite(+v) ? Math.min(b, Math.max(a, Math.round(+v))) : d);
+  r.len = num(r.len, 1, 64, 16); r.words = num(r.words, 1, 20, 8);
+  if (!Array.isArray(r.on)) r.on = PG_DEF.on;
+  r.add = String(r.add || ""); r.skip = String(r.skip || ""); r.sep = String(r.sep ?? "-").slice(0, 10);
+  return r;
+}
+/* → { text, bits } or { error } */
+function pgChars(o) {
+  const no = new Set([...o.skip, ...(o.clear ? PG_AMBIGUOUS : "")]);
+  const groups = [...PG_SETS.filter((g) => o.on.includes(g[0])).map((g) => g[2]), o.add].map((s) => [...new Set(s)].filter((c) => !no.has(c))).filter((g) => g.length);
+  const all = [...new Set(groups.flat())];
+  if (!all.length) return { error: _t("Scegli almeno un tipo di caratteri.") };
+  const out = [];
+  // One from each group first (in random order, so a very short password does not always favour the first ones).
+  if (o.each) { const left = [...groups]; while (left.length && out.length < o.len) { const g = left.splice(randInt(left.length), 1)[0]; if (!out.some((c) => g.includes(c))) out.push(g[randInt(g.length)]); } }
+  while (out.length < o.len) out.push(all[randInt(all.length)]);
+  for (let i = out.length - 1; i > 0; i--) { const j = randInt(i + 1); [out[i], out[j]] = [out[j], out[i]]; }
+  return { text: out.join(""), bits: o.len * Math.log2(all.length) };
+}
+let pgWordsLoading = null;
+function pgLoadWords() {
+  if (window.EFF_WORDS) return Promise.resolve(window.EFF_WORDS);
+  return (pgWordsLoading = pgWordsLoading || new Promise((res, rej) => {
+    const app = document.querySelector('script[src*="app.js"]'), s = document.createElement("script");
+    s.src = "parole-eff.js" + ((app && (app.getAttribute("src").match(/\?.*$/) || [""])[0]) || "");
+    s.onload = () => (window.EFF_WORDS && window.EFF_WORDS.length === 7776 ? res(window.EFF_WORDS) : rej(new Error("words")));
+    s.onerror = () => rej(new Error("words"));
+    document.head.appendChild(s);
+  }).catch((e) => { pgWordsLoading = null; throw e; }));
+}
+async function pgWords(o) {
+  let list;
+  try { list = await pgLoadWords(); } catch (e) { return { error: _t("Non riesco a caricare l'elenco delle parole. Controlla la connessione e riprova.") }; }
+  const cas = (w) => (o.cas === "upper" ? w.toUpperCase() : o.cas === "title" ? w[0].toUpperCase() + w.slice(1) : w);
+  return { text: Array.from({ length: o.words }, () => cas(list[randInt(list.length)])).join(o.sep), bits: o.words * Math.log2(list.length) };
+}
+const pgStrength = (bits) => (bits < 20 ? [0, _t("Rischiosa")] : bits < 40 ? [1, _t("Molto debole")] : bits < 66 ? [2, _t("Discreta")] : bits < 100 ? [3, _t("Robusta")] : [4, _t("Molto robusta")]);
+const pgPaint = (t) => [...t].map((c) => { const k = /[0-9]/.test(c) ? "n" : /[A-Za-z]/.test(c) ? "" : "s", h = c === " " ? "␣" : esc(c); return k ? `<i class="${k}">${h}</i>` : h; }).join("");
+/* The window. pick: opened to fill a password field, resolves with the chosen password (or null). */
+function passwordGenerator({ pick = false } = {}) {
+  return new Promise((resolve) => {
+    closeMenu();
+    let o = pgOptions(), cur = "", turn = 0;
+    const root = document.createElement("div");
+    root.className = "modal pwgen";
+    root.innerHTML = `<form role="dialog" aria-modal="true" aria-labelledby="pgTitle">
+      <h2 id="pgTitle">${_t("Generatore di password")}</h2>
+      <div class="seg pwg-mode"><button type="button" data-mode="chars">${_t("Caratteri casuali")}</button><button type="button" data-mode="words">${_t("Parole casuali")}</button></div>
+      <div class="pwg-out"><output id="pgOut" aria-live="polite"></output>
+        <button type="button" class="btn" data-pg="new" title="${_t("Genera un'altra")}" aria-label="${_t("Genera un'altra")}">${ic("i-refresh")}</button>
+        <button type="button" class="btn" data-pg="copy" title="${_t("Copia")}" aria-label="${_t("Copia")}">${ic("i-copy")}</button></div>
+      <div class="pwg-str"><span class="pwg-bar"><b></b></span><span id="pgInfo"></span></div>
+      <div class="pwg-pane" data-pane="chars">
+        <label class="fld">${_t("Lunghezza")}<span class="pwg-num"><input type="range" min="1" max="64" data-o="len"><input type="number" min="1" max="64" data-o="len" aria-label="${_t("Lunghezza")}"></span></label>
+        <div class="pwg-sets">${PG_SETS.map((g) => `<label class="chk-l"><input type="checkbox" data-set="${g[0]}"><span>${esc(g[1])} <small>${esc(g[3])}</small></span></label>`).join("")}</div>
+        <label class="chk-l"><input type="checkbox" data-o="each">${_t("Almeno un carattere di ciascun tipo")}</label>
+        <label class="chk-l"><input type="checkbox" data-o="clear"><span>${_t("Escludi i caratteri che si confondono")} <small>${esc(PG_AMBIGUOUS)}</small></span></label>
+        <div class="pwg-two"><label class="fld">${_t("Aggiungi questi caratteri")}<input type="text" maxlength="60" data-o="add" autocomplete="off" spellcheck="false"></label>
+        <label class="fld">${_t("Non usare questi caratteri")}<input type="text" maxlength="60" data-o="skip" autocomplete="off" spellcheck="false"></label></div>
+      </div>
+      <div class="pwg-pane" data-pane="words">
+        <label class="fld">${_t("Numero di parole")}<span class="pwg-num"><input type="range" min="1" max="20" data-o="words"><input type="number" min="1" max="20" data-o="words" aria-label="${_t("Numero di parole")}"></span></label>
+        <div class="pwg-two"><label class="fld">${_t("Separatore")}<input type="text" maxlength="10" data-o="sep" autocomplete="off" spellcheck="false"></label>
+        <label class="fld">${_t("Lettere")}<select data-o="cas"><option value="lower">${_t("minuscole")}</option><option value="upper">${_t("MAIUSCOLE")}</option><option value="title">${_t("Iniziali Maiuscole")}</option></select></label></div>
+        <p>${_t("Le parole sono in inglese: vengono dalla lista EFF di 7776 parole, la stessa di KeePassDX.")}</p>
+      </div>
+      <div class="row"><button class="btn" type="button" data-pg="close">${pick ? _t("Annulla") : _t("Chiudi")}</button><button class="btn primary" type="submit">${pick ? _t("Usa questa password") : _t("Copia la password")}</button></div></form>`;
+    const q = (s) => root.querySelector(s), qa = (s) => [...root.querySelectorAll(s)];
+    const back = document.activeElement;
+    const done = (v) => { root.remove(); if (back && back.isConnected && !pick) back.focus(); resolve(v); };
+    const show = () => {
+      qa("[data-mode]").forEach((b) => { b.classList.toggle("on", b.dataset.mode === o.mode); b.setAttribute("aria-pressed", b.dataset.mode === o.mode); });
+      qa("[data-pane]").forEach((p) => { p.hidden = p.dataset.pane !== o.mode; });
+      qa("[data-set]").forEach((c) => { c.checked = o.on.includes(c.dataset.set); });
+      qa("[data-o]").forEach((i) => { if (i === document.activeElement && i.type !== "range") return; if (i.type === "checkbox") i.checked = !!o[i.dataset.o]; else i.value = o[i.dataset.o]; });
+    };
+    const make = async () => {
+      const t = ++turn, r = o.mode === "words" ? await pgWords(o) : pgChars(o);
+      if (t !== turn) return;
+      cur = r.text || "";
+      const [lv, name] = cur ? pgStrength(r.bits) : [0, ""];
+      q("#pgOut").innerHTML = cur ? pgPaint(cur) : `<em>${esc(r.error)}</em>`;
+      q("#pgInfo").textContent = cur ? `${name} · ${_t("circa")} ${Math.floor(r.bits)} bit · ${cur.length} ${cur.length === 1 ? _t("carattere") : _t("caratteri")}` : "";
+      const bar = q(".pwg-bar b"); bar.style.width = (cur ? Math.min(100, Math.max(4, r.bits / 1.28)) : 0) + "%"; bar.dataset.lv = lv;
+      qa('[data-pg="copy"],[type="submit"]').forEach((b) => { b.disabled = !cur; });
+    };
+    const change = () => { lsSet("quaderno.pwgen", JSON.stringify(o)); show(); make(); };
+    const copy = async () => { if (cur) toast((await copyToClipboard(cur)) ? _t("Password copiata") : _t("Non riesco a copiare qui.")); };
+    root.addEventListener("input", (e) => {
+      const i = e.target;
+      if (i.dataset.set) o.on = PG_SETS.map((g) => g[0]).filter((k) => (k === i.dataset.set ? i.checked : o.on.includes(k)));
+      else if (i.dataset.o) {
+        const k = i.dataset.o;
+        if (i.type === "checkbox") o[k] = i.checked;
+        else if (i.type === "range" || i.type === "number") { const v = Math.round(+i.value); if (!i.value || !(v >= +i.min && v <= +i.max)) return; o[k] = v; }
+        else o[k] = i.value;
+      } else return;
+      change();
+    });
+    root.addEventListener("focusout", (e) => { if (e.target.type === "number") e.target.value = o[e.target.dataset.o]; });
+    root.addEventListener("click", (e) => {
+      if (e.target === root) { done(null); return; }
+      const m = e.target.closest("[data-mode]"), b = e.target.closest("[data-pg]");
+      if (m) { o.mode = m.dataset.mode; change(); }
+      else if (b) { if (b.dataset.pg === "new") make(); else if (b.dataset.pg === "copy") copy(); else done(null); }
+    });
+    root.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); done(null); } });
+    root.querySelector("form").onsubmit = (e) => { e.preventDefault(); if (!cur) return; if (pick) done(cur); else copy(); };
+    document.body.appendChild(root);
+    show(); make();
+    q('[data-pg="new"]').focus();
+  });
+}
+/* field: the heading of the cell when it is not a password (CVV, PIN, card number…). */
+const otherSecret = (field) => (field && SECRET_FIELD.test(field) && !PASS_FIELD.test(field) ? field : "");
+async function askSecret(title, value = "", field = "") {
   for (;;) {
-    const r = await dialog({ title, text: _t("La password viene cifrata con la parola chiave del Wallet."), fields: [{ name: "p", label: _t("Password"), value }], ok: _t("Salva"), extra: [{ label: _t("Genera una password sicura"), value: "gen" }] });
+    const r = await dialog({ title, text: field ? _t("Viene cifrato con la parola chiave del Wallet.") : _t("La password viene cifrata con la parola chiave del Wallet."), fields: [{ name: "p", label: field || _t("Password"), value }], ok: _t("Salva"), extra: field ? [] : [{ label: _t("Genera una password sicura"), value: "gen" }] });
     if (!r) return null;
-    if (r.action === "gen") { value = genPassword(); continue; }
+    if (r.action === "gen") { value = (await passwordGenerator({ pick: true })) || String(r.values.p || ""); continue; }
     const p = String(r.values.p || "");
-    if (!p) { toast(_t("Scrivi la password.")); return null; }
-    if (p.length > 500) { toast(_t("La password è troppo lunga.")); return null; }
+    if (!p) { toast(field ? _t("La casella è vuota: non ho salvato niente.") : _t("Scrivi la password.")); return null; }
+    if (p.length > 500) { toast(field ? _t("Il testo è troppo lungo: al massimo 500 caratteri.") : _t("La password è troppo lunga.")); return null; }
     return p;
   }
 }
@@ -5725,11 +5857,12 @@ function secretEl(enc) {
   s.className = "secret"; s.dataset.enc = enc; s.contentEditable = "false"; s.textContent = SECRET_DOTS;
   return s;
 }
-async function insertSecret() {
+async function insertSecret(name = "") {
+  const field = otherSecret(name);
   const range = saveRange();
   const key = await WALLET.unlock();
   if (!key) return;
-  const p = await askSecret(_t("Nuova password"));
+  const p = await askSecret(field || _t("Nuova password"), "", field);
   if (p == null) return;
   const el = secretEl(await WALLET.enc(key, p));
   restoreRange(range);
@@ -5741,7 +5874,7 @@ async function insertSecret() {
   const nr = document.createRange(); nr.setStartAfter(sp); nr.collapse(true);
   const s = getSelection(); s.removeAllRanges(); s.addRange(nr);
   scheduleSave();
-  toast(_t("Password cifrata e salvata"));
+  toast(field ? field + ": " + _t("cifrato e salvato") : _t("Password cifrata e salvata"));
 }
 async function readSecret(el) {
   const key = await WALLET.unlock();
@@ -5750,36 +5883,65 @@ async function readSecret(el) {
   catch (e) { toast(_t("Non riesco a leggere questa password con la parola chiave attuale.")); return null; }
 }
 function secretMenu(el) {
-  const ro = S.readOnly || !edBody.isContentEditable;
+  const ro = S.readOnly || !edBody.isContentEditable, f = otherSecret(cellField(el.closest("td")).name);
+  const copy = async (p) => toast((await copyToClipboard(p)) ? (f ? f + ": " + _t("copiato") : _t("Password copiata")) : _t("Non riesco a copiare qui."));
   openMenu(el, [
-    { head: _t("Password cifrata") },
-    { label: _t("Mostra la password"), icon: "i-hide", action: async () => {
+    { head: f ? f + _t(" (cifrato)") : _t("Password cifrata") },
+    { label: f ? _t("Mostra") : _t("Mostra la password"), icon: "i-hide", action: async () => {
       const p = await readSecret(el);
       if (p == null) return;
-      const r = await dialog({ title: _t("Password"), fields: [{ name: "p", label: _t("Password"), value: p }], ok: _t("Chiudi"), cancel: null, extra: [{ label: _t("Copia"), value: "copy" }] });
-      if (r && r.action === "copy") toast((await copyToClipboard(p)) ? _t("Password copiata") : _t("Non riesco a copiare qui."));
+      const r = await dialog({ title: f || _t("Password"), fields: [{ name: "p", label: f || _t("Password"), value: p }], ok: _t("Chiudi"), cancel: null, extra: [{ label: _t("Copia"), value: "copy" }] });
+      if (r && r.action === "copy") copy(p);
     } },
-    { label: _t("Copia la password"), icon: "i-copy", action: async () => { const p = await readSecret(el); if (p != null) toast((await copyToClipboard(p)) ? _t("Password copiata") : _t("Non riesco a copiare qui.")); } },
-    { label: _t("Cambia la password…"), icon: "i-edit", disabled: ro, action: async () => {
+    { label: f ? _t("Copia") : _t("Copia la password"), icon: "i-copy", action: async () => { const p = await readSecret(el); if (p != null) copy(p); } },
+    { label: f ? _t("Cambia…") : _t("Cambia la password…"), icon: "i-edit", disabled: ro, action: async () => {
       const cur = await readSecret(el);
       if (cur == null) return;
-      const p = await askSecret(_t("Cambia la password"), cur);
+      const p = await askSecret(f || _t("Cambia la password"), cur, f);
       if (p == null || p === cur) return;
       el.dataset.enc = await WALLET.enc(WALLET.key, p);
-      scheduleSave(); toast(_t("Password cambiata"));
+      scheduleSave(); toast(f ? f + ": " + _t("cambiato") : _t("Password cambiata"));
     } },
-    { label: _t("Elimina la password"), icon: "i-trash", danger: true, disabled: ro, action: () => { el.remove(); scheduleSave(); } },
+    { label: f ? _t("Elimina") : _t("Elimina la password"), icon: "i-trash", danger: true, disabled: ro, action: () => { el.remove(); scheduleSave(); } },
   ]);
 }
-/* Every password in every note (trash and templates included), with the row it sits in. */
+/* The ready-made tables with secrets: WALLET, WIFI, CREDIT CARD, CRYPTO WALLET, SOCIAL, BANK. Fields follow the KeePassDX
+   templates (SOCIAL is ours). The heading says what a cell holds: on its row (a form) or above it (one item per row). */
+const WIFI_TYPES = ["WPA3", "WPA2", "WPA", "WEP"];
+const PASS_FIELD = /^password$/i, SECRET_FIELD = /^(password|cvv|pin|seed|numero della carta|card number|chiave privata|private key)$/i;
+const READY_TABLE = /\bSSID\b|^(CVV|Seed|Social|Sito|Site|Banca|Bank)$/;
+const cellText = (c) => (c ? c.textContent.replace(/\s+/g, " ").trim() : "");
+function cellField(cell) {
+  const tr = cell && cell.parentElement, table = cell && cell.closest("table");
+  if (!table || cell.tagName !== "TD") return { name: "", form: false };
+  if (tr.cells[0].tagName === "TH") return { name: cellText(tr.cells[0]), form: true };
+  const h = table.rows[0].cells[cell.cellIndex];
+  return { name: h && h.tagName === "TH" ? cellText(h) : "", form: false };
+}
+function readyCellMenu(cell) {
+  const f = cellField(cell).name, now = cellText(cell);
+  if (!f || ![...cell.closest("table").querySelectorAll("th")].some((h) => READY_TABLE.test(cellText(h)))) return false;
+  if (SECRET_FIELD.test(f) && !now) {
+    openMenu(cell, [{ head: f }, { label: PASS_FIELD.test(f) ? _t("Aggiungi la password cifrata…") : _t("Scrivi e cifra…"), icon: "i-lock", action: () => insertSecret(f) }]);
+    return true;
+  }
+  if (/^(tipo|type)$/i.test(f) && (!now || WIFI_TYPES.includes(now))) {
+    openMenu(cell, [{ head: _t("Protezione della rete") }, ...WIFI_TYPES.map((v) => ({ label: v, k: v === now ? "✓" : "", action: () => { cell.textContent = v; scheduleSave(); } }))]);
+    return true;
+  }
+  return false;
+}
+/* Every password in every note (trash and templates included), with the row it sits in. CVV, PIN and other secrets are
+   not passwords one chooses: the password check leaves them out. */
 function walletEntries() {
   const out = [];
   for (const n of notes()) {
     if (!n.html || !n.html.includes("data-enc")) continue;
     const t = document.createElement("template"); t.innerHTML = n.html;
     t.content.querySelectorAll("span.secret[data-enc]").forEach((el, i) => {
-      const tr = el.closest("tr"), cells = tr ? [...tr.children] : [];
-      const site = (cells[0] && cells[0] !== el.closest("td,th") ? cells[0].textContent : "").replace(/\s+/g, " ").trim();
+      const tr = el.closest("tr"), cells = tr ? [...tr.children] : [], fld = cellField(el.closest("td"));
+      if (otherSecret(fld.name)) return;
+      const site = (!fld.form && cells[0] && cells[0] !== el.closest("td,th") ? cells[0].textContent : "").replace(/\s+/g, " ").trim();
       out.push({ note: n, i, enc: el.dataset.enc, site: site || (n.title || _t("Senza titolo")) });
     });
   }
@@ -7321,6 +7483,8 @@ edBody.addEventListener("click", (e) => {
   }
   const sec = e.target.closest("span.secret[data-enc]");
   if (sec) { e.preventDefault(); secretMenu(sec); return; }
+  const cell = e.target.closest("td");
+  if (cell && !S.readOnly && edBody.isContentEditable && readyCellMenu(cell)) return;
   const vc = e.target.closest("a.att.voice");
   if (vc) { e.preventDefault(); playVoice(vc); return; }
   const skImg = e.target.closest('img[data-od]:is([alt^="Schizzo"],[alt^="Sketch"])');
