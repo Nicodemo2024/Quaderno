@@ -67,6 +67,7 @@ function parsed(id, html) {
   const t = document.createElement("template");
   t.innerHTML = html || "";
   t.content.querySelectorAll("div.toc").forEach((x) => x.remove());
+  t.content.querySelectorAll("div.fcx").forEach((x) => { const d = flowParse(x.dataset.flow); x.textContent = d ? flowText(d) : ""; });
   const atts = [];
   t.content.querySelectorAll("img, a[data-asset], a[data-od]").forEach((el) => {
     const od = el.dataset.od || "";
@@ -477,7 +478,7 @@ function fillOd(img) {
   Files.url(p).then((u) => { if (u && img.dataset.od === p && !img.getAttribute("src")) img.src = u; }).catch(() => {});
 }
 const odObserver = "IntersectionObserver" in window ? new IntersectionObserver((ents) => ents.forEach((en) => { if (en.isIntersecting) { odObserver.unobserve(en.target); fillOd(en.target); } }), { rootMargin: "300px" }) : null;
-function hydrate(root, lazy) { root.querySelectorAll("img[data-od]:not([src])").forEach((img) => (lazy && odObserver ? odObserver.observe(img) : fillOd(img))); }
+function hydrate(root, lazy) { root.querySelectorAll("div.fcx").forEach((x) => flowFill(x)); root.querySelectorAll("img[data-od]:not([src])").forEach((img) => (lazy && odObserver ? odObserver.observe(img) : fillOd(img))); }
 async function openAttachment(a) {
   const p = a.dataset.od, name = a.dataset.name || a.textContent.trim() || "file";
   if (!p) { if (a.href) openUrl(a.href); return; }
@@ -5287,6 +5288,7 @@ function stopVoice() {
 /* ---------- share ---------- */
 function plainText(html) {
   const t = document.createElement("template"); t.innerHTML = html || "";
+  t.content.querySelectorAll("div.fcx").forEach((x) => { const d = flowParse(x.dataset.flow); x.textContent = d ? flowText(d) : ""; });
   t.content.querySelectorAll('ul[data-type="checklist"] > li').forEach((li) => li.prepend(li.dataset.checked === "true" ? "☑ " : "☐ "));
   t.content.querySelectorAll("ul:not([data-type]) > li").forEach((li) => li.prepend("• "));
   t.content.querySelectorAll("ol").forEach((ol) => [...ol.children].forEach((li, i) => li.prepend(i + 1 + ". ")));
@@ -5477,7 +5479,7 @@ const TOOLS = [
   ["undo", _t("Annulla (Ctrl+Z)"), "i-undo"], ["redo", _t("Ripeti (Ctrl+Y)"), "i-redo"], "|",
   ["sketch", _t("Scrittura a mano: pennino o dito"), "i-pen", "hot qn-pen"], ["voice", _t("Nota vocale: registra con il microfono"), "i-mic", "hot qn-mic"], "|",
   { grp: "text", label: _t("Testo: stile del paragrafo, barrato, rimuovi formattazione"), face: "T" },
-  ["bold", _t("Grassetto (Ctrl+B)"), "B", "t-b"], ["italic", _t("Corsivo (Ctrl+I)"), "I", "t-i"], ["underline", _t("Sottolineato (Ctrl+U)"), "U", "t-u tb-wide"], ["color", _t("Colore del testo"), "i-palette", "t-color"], ["mark", _t("Evidenzia"), "i-hl", "tb-wide"], ["table", _t("Inserisci una tabella"), "i-table", "tb-wide"], ["borders", _t("Bordi delle celle"), "i-bd-box", "tb-wide"], "|",
+  ["bold", _t("Grassetto (Ctrl+B)"), "B", "t-b"], ["italic", _t("Corsivo (Ctrl+I)"), "I", "t-i"], ["underline", _t("Sottolineato (Ctrl+U)"), "U", "t-u tb-wide"], ["color", _t("Colore del testo"), "i-palette", "t-color"], ["mark", _t("Evidenzia"), "i-hl", "tb-wide"], ["table", _t("Inserisci una tabella"), "i-table", "tb-wide"], ["borders", _t("Bordi delle celle"), "i-bd-box", "tb-wide"], ["flow", _t("Diagramma di flusso"), "i-flow", "tb-wide"], "|",
   { grp: "list", label: _t("Elenchi e rientri"), face: "i-ul" },
   { grp: "insert", label: _t("Inserisci: tabella, link, immagine, allegato…"), face: "i-plus" },
 ];
@@ -5486,7 +5488,7 @@ const TOOL_GROUPS = {
     ["strike", _t("Barrato"), "", "S"], ["underline", _t("Sottolineato"), "", "U", "", "phone"], ["mark", _t("Evidenzia"), "i-hl", "", "", "phone"], ["clear", _t("Rimuovi formattazione"), "i-clear"]],
   list: [["ul", _t("Elenco puntato"), "i-ul"], ["ol", _t("Elenco numerato"), "i-ol"], ["check", _t("Lista di controllo"), "i-check", "", "Ctrl+Maiusc+C"], "-",
     ["outdent", _t("Riduci rientro"), "i-outdent", "", "Maiusc+Tab"], ["indent", _t("Aumenta rientro"), "i-indent", "", "Tab"]],
-  insert: [["table", _t("Tabella"), "i-table", "", "", "phone"], ["borders", _t("Bordi delle celle"), "i-bd-box", "", "", "phone"], ["toc", _t("Sommario delle sezioni"), "i-ol"], ["link", _t("Link"), "i-link", "", "Ctrl+K"], ["notelink", _t("Collega un'altra nota"), "i-notelink"], ["hr", _t("Linea divisoria"), "i-hr"], ["secret", _t("Password cifrata (Wallet)"), "i-lock"], "-",
+  insert: [["table", _t("Tabella"), "i-table", "", "", "phone"], ["borders", _t("Bordi delle celle"), "i-bd-box", "", "", "phone"], ["flow", _t("Diagramma di flusso"), "i-flow", "", "", "phone"], ["toc", _t("Sommario delle sezioni"), "i-ol"], ["link", _t("Link"), "i-link", "", "Ctrl+K"], ["notelink", _t("Collega un'altra nota"), "i-notelink"], ["hr", _t("Linea divisoria"), "i-hr"], ["secret", _t("Password cifrata (Wallet)"), "i-lock"], "-",
     ["image", _t("Immagine"), "i-image"], ["attach", _t("Allega file"), "i-clip"]],
 };
 const TB_ON = {};                                       // the state updateToolbarState() found, also for the commands inside the groups
@@ -5620,6 +5622,238 @@ function tocClick(e, t) {
   if (e.target.closest(".toc-tg")) { li.classList.toggle("shut"); return; }
   const to = tocHeads(edBody)[[...t.querySelectorAll("li")].indexOf(li)];
   if (to) { to.scrollIntoView({ behavior: "smooth", block: "start" }); to.classList.add("toc-flash"); setTimeout(() => to.classList.remove("toc-flash"), 1200); }
+}
+/* ---------- flowcharts ----------
+   A block of the note: <div class="fcx" data-flow='{"n":[[id,type,x,y,text]],"e":[[from,to,label]]}'> with its drawing (svg)
+   inside, so previews, versions and the readable copies show it as it is. x and y are the centre of a shape.
+   The drawing is always made here from the data: a pasted or imported svg is never kept. */
+const FLOW_KINDS = { s: ["#2f9e5b", _t("Inizio o fine")], a: ["#4a7de0", _t("Azione")], d: ["#d9822b", _t("Decisione")], i: ["#8a63d2", _t("Dati")] };
+const FLOW_MAX = 60;
+function flowParse(raw) {
+  let o; try { o = typeof raw === "string" ? JSON.parse(raw) : raw; } catch (e) { return null; }
+  if (!o || !Array.isArray(o.n) || !Array.isArray(o.e)) return null;
+  const num = (v) => Math.max(0, Math.min(6000, Math.round(+v || 0))), ids = new Set(), n = [], e = [];
+  for (const x of o.n.slice(0, FLOW_MAX)) {
+    if (!Array.isArray(x) || !Number.isInteger(x[0]) || x[0] < 0 || ids.has(x[0]) || !Object.prototype.hasOwnProperty.call(FLOW_KINDS, x[1])) continue;
+    ids.add(x[0]); n.push([x[0], x[1], num(x[2]), num(x[3]), String(x[4] == null ? "" : x[4]).slice(0, 120)]);
+  }
+  for (const x of o.e.slice(0, FLOW_MAX * 3)) if (Array.isArray(x) && x[0] !== x[1] && ids.has(x[0]) && ids.has(x[1]) && !e.some((y) => y[0] === x[0] && y[1] === x[1])) e.push([x[0], x[1], String(x[2] == null ? "" : x[2]).slice(0, 40)]);
+  return n.length ? { n, e } : null;
+}
+function flowLines(text, max) {
+  const out = []; let cur = "";
+  for (let w of String(text).trim().split(/\s+/)) {
+    while (w.length > max) { if (cur) { out.push(cur); cur = ""; } out.push(w.slice(0, max)); w = w.slice(max); }
+    if (cur && (cur + " " + w).length > max) { out.push(cur); cur = w; } else cur = cur ? cur + " " + w : w;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+/* a shape's box, sized on its text */
+function flowBox([id, k, x, y, text]) {
+  const lines = flowLines(text, k === "d" ? 13 : 18), h = lines.length * 19;
+  const [w, hh] = k === "d" ? [Math.max(150, 120 + lines.length * 16), Math.max(84, h * 1.7 + 34)] : [k === "i" ? 176 : 160, Math.max(46, h + 24)];
+  return { id, k, x, y, w, h: hh, lines, l: x - w / 2, r: x + w / 2, t: y - hh / 2, b: y + hh / 2 };
+}
+/* the way of an arrow: among a few simple routes, the first that crosses no shape and leaves from a side still free */
+function flowRoute(a, b, boxes, used) {
+  const right = b.x >= a.x, my = (a.b + b.t) / 2, sx = right ? a.r : a.l, ex = right ? b.l : b.r, mx = (sx + ex) / 2;
+  const far = Math.max(...boxes.map((q) => q.r)) + 26, near = Math.min(...boxes.map((q) => q.l)) - 26, r0 = Math.max(a.r, b.r) + 26, l0 = Math.min(a.l, b.l) - 26;
+  const loop = (x, s) => ({ s, p: [[s === "r" ? a.r : a.l, a.y], [x, a.y], [x, b.y], [s === "r" ? b.r : b.l, b.y]] });
+  const ways = [
+    { s: "b", p: a.x === b.x ? [[a.x, a.b], [b.x, b.t]] : [[a.x, a.b], [a.x, my], [b.x, my], [b.x, b.t]], bad: b.t < a.b + 14 },
+    { s: right ? "r" : "l", p: [[sx, a.y], [b.x, a.y], [b.x, b.t]], bad: b.t < a.y + 14 || (right ? b.x < a.r + 10 : b.x > a.l - 10) },
+    { s: right ? "r" : "l", p: a.y === b.y ? [[sx, a.y], [ex, b.y]] : [[sx, a.y], [mx, a.y], [mx, b.y], [ex, b.y]], bad: right ? ex < sx + 20 : ex > sx - 20 },
+    loop(r0, "r"), loop(l0, "l"), loop(far, "r"), loop(near, "l"),
+  ];
+  const cost = (w) => {
+    let c = w.bad ? 100 : 0;
+    for (const q of boxes) for (let i = 1; i < w.p.length; i++) {
+      const [x1, y1] = w.p[i - 1], [x2, y2] = w.p[i];
+      if (Math.max(x1, x2) > q.l + 2 && Math.min(x1, x2) < q.r - 2 && Math.max(y1, y2) > q.t + 2 && Math.min(y1, y2) < q.b - 2) { c += 10; break; }
+    }
+    return c + (used.has(a.id + w.s) ? 6 : 0);
+  };
+  const best = ways.map((w, i) => [cost(w) + i * 0.5, w]).sort((x, y) => x[0] - y[0])[0][1];
+  used.add(a.id + best.s);
+  return best.p;
+}
+/* the drawing. opt (only in the editor): sel = what is selected, from = the shape an arrow starts from, view = the visible area */
+function flowSvg(d, opt) {
+  const boxes = d.n.map(flowBox), by = new Map(boxes.map((q) => [q.id, q])), used = new Set(), f = (v) => Math.round(v * 10) / 10;
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity, wires = "", shapes = "";
+  const seen = (x, y) => { x1 = Math.min(x1, x); y1 = Math.min(y1, y); x2 = Math.max(x2, x); y2 = Math.max(y2, y); };
+  d.e.forEach(([from, to, label], i) => {
+    const p = flowRoute(by.get(from), by.get(to), boxes, used), [px, py] = p[p.length - 2], [ex, ey] = p[p.length - 1], dx = Math.sign(ex - px), dy = Math.sign(ey - py);
+    p.forEach(([x, y]) => seen(x, y));
+    const on = opt && opt.sel === "e" + i, line = p.map(([x, y]) => f(x) + "," + f(y)).join(" "), col = on ? "var(--accent)" : "currentColor";
+    let t = "";
+    if (label) {
+      const [ax, ay] = p[0], side = p[1][0] !== ax, left = p[1][0] < ax, w = label.length * 7.5;
+      const lx = side ? ax + (left ? -8 : 8) : ax + 8, ly = side ? ay - 7 : ay + 17;
+      seen(left ? lx - w : lx + w, ly - 12);
+      t = `<text x="${f(lx)}" y="${f(ly)}" font-size="13" text-anchor="${side && left ? "end" : "start"}" fill="${col}" stroke="none">${esc(label)}</text>`;
+    }
+    wires += `<g${opt ? ` data-e="${i}"` : ""}>${opt ? `<polyline points="${line}" fill="none" stroke="transparent" stroke-width="18"/>` : ""}<polyline points="${line}" fill="none" stroke="${col}" stroke-width="${on ? 2.6 : 1.6}" stroke-linejoin="round"/><path d="M${f(ex)} ${f(ey)}L${f(ex - dx * 9 - dy * 4.5)} ${f(ey - dy * 9 - dx * 4.5)}L${f(ex - dx * 9 + dy * 4.5)} ${f(ey - dy * 9 + dx * 4.5)}Z" fill="${col}" stroke="none"/>${t}</g>`;
+  });
+  for (const q of boxes) {
+    seen(q.l, q.t); seen(q.r, q.b);
+    const c = FLOW_KINDS[q.k][0], on = opt && (opt.sel === "n" + q.id || opt.from === q.id), st = `fill="${c}" fill-opacity=".16" stroke="${on ? "var(--accent)" : c}" stroke-width="${on ? 3 : 1.8}"${opt && opt.from === q.id ? ' stroke-dasharray="6 4"' : ""}`;
+    const pts = q.k === "d" ? [[q.x, q.t], [q.r, q.y], [q.x, q.b], [q.l, q.y]] : [[q.l + 16, q.t], [q.r, q.t], [q.r - 16, q.b], [q.l, q.b]];
+    const shape = q.k === "s" || q.k === "a" ? `<rect x="${f(q.l)}" y="${f(q.t)}" width="${f(q.w)}" height="${f(q.h)}" rx="${q.k === "s" ? f(q.h / 2) : 8}" ${st}/>` : `<polygon points="${pts.map(([x, y]) => f(x) + "," + f(y)).join(" ")}" stroke-linejoin="round" ${st}/>`;
+    shapes += `<g${opt ? ` data-n="${q.id}"` : ""}>${shape}<text font-size="14.5" text-anchor="middle" fill="currentColor" stroke="none">${q.lines.map((l, i) => `<tspan x="${f(q.x)}" y="${f(q.y + 5 + (i - (q.lines.length - 1) / 2) * 19)}">${esc(l)}</tspan>`).join("")}</text></g>`;
+  }
+  const v = opt && opt.view ? opt.view(x2, y2) : { x: Math.floor(x1 - 6), y: Math.floor(y1 - 6), w: Math.ceil(x2 - x1 + 12), h: Math.ceil(y2 - y1 + 12), k: 1 };
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${v.x} ${v.y} ${v.w} ${v.h}" width="${Math.round(v.w * v.k)}" height="${Math.round(v.h * v.k)}" role="img" font-family="'Segoe UI',system-ui,sans-serif"${opt ? "" : ' style="max-width:100%;height:auto"'}><title>${_t("Diagramma di flusso")}</title>${wires}${shapes}</svg>`;
+}
+/* the same diagram in words, for the shared text and the search */
+function flowText(d) {
+  const nm = new Map(d.n.map((x) => [x[0], x[4].trim() || FLOW_KINDS[x[1]][1]])), tied = new Set(d.e.flatMap((e) => [e[0], e[1]]));
+  return [_t("Diagramma di flusso") + ":", ...d.n.filter((x) => !tied.has(x[0])).map((x) => nm.get(x[0])), ...d.e.map(([a, b, l]) => nm.get(a) + (l ? " (" + l + ")" : "") + " → " + nm.get(b))].join("\n");
+}
+/* Mermaid code: GitHub, Obsidian and others draw it from the exported Markdown */
+function flowMermaid(d) {
+  const q = (s) => '"' + String(s).replace(/"/g, "#quot;") + '"', wrap = { s: ["([", "])"], a: ["[", "]"], d: ["{", "}"], i: ["[/", "/]"] };
+  return "```mermaid\nflowchart TD\n" + [...d.n.map((x) => `  n${x[0]}${wrap[x[1]][0]}${q(x[4] || " ")}${wrap[x[1]][1]}`), ...d.e.map(([a, b, l]) => `  n${a} -->${l ? "|" + q(l) + "|" : ""} n${b}`)].join("\n") + "\n```";
+}
+function flowFill(el, force) { if (!force && el.querySelector("svg")) return; const d = flowParse(el.dataset.flow); if (d) el.innerHTML = flowSvg(d); }
+
+const FLOW_START = () => [
+  [_t("Sequenza"), { n: [[1, "s", 180, 50, _t("Inizio")], [2, "a", 180, 150, _t("Primo passo")], [3, "a", 180, 250, _t("Secondo passo")], [4, "s", 180, 350, _t("Fine")]], e: [[1, 2, ""], [2, 3, ""], [3, 4, ""]] }],
+  [_t("Con una decisione"), { n: [[1, "s", 180, 50, _t("Inizio")], [2, "d", 180, 170, _t("Va bene?")], [3, "a", 180, 300, _t("Procedi")], [4, "a", 410, 300, _t("Correggi")], [5, "s", 180, 410, _t("Fine")]], e: [[1, 2, ""], [2, 3, _t("Sì")], [2, 4, _t("No")], [3, 5, ""], [4, 5, ""]] }],
+  [_t("Con una ripetizione"), { n: [[1, "s", 180, 50, _t("Inizio")], [2, "a", 180, 150, _t("Fai un passo")], [3, "d", 180, 275, _t("Finito?")], [4, "s", 180, 400, _t("Fine")]], e: [[1, 2, ""], [2, 3, ""], [3, 4, _t("Sì")], [3, 2, _t("No")]] }],
+];
+/* the editor. el: the diagram to change, or null for a new one, put where the cursor is */
+function flowEditor(el) {
+  if (!ed.id || S.readOnly || !edBody.isContentEditable || document.querySelector(".fxe")) return;
+  const range = el ? null : saveRange(), noteId = ed.id, was = el ? el.getAttribute("data-flow") : "";
+  const NEW = () => ({ n: [[1, "s", 180, 50, _t("Inizio")]], e: [] });
+  let d = (el && flowParse(was)) || NEW(), sel = el ? "" : "n1", from = null, drag = null, sure = false;
+  const past = [], first = JSON.stringify(d), root = document.createElement("div");
+  root.className = "modal fxe";
+  const face = { s: '<rect x="2" y="6" width="20" height="12" rx="6"/>', a: '<rect x="2" y="5" width="20" height="14" rx="2"/>', d: '<path d="M12 3l10 9-10 9L2 12z"/>', i: '<path d="M7 5h15l-5 14H2z"/>' };
+  root.innerHTML = `<form role="dialog" aria-modal="true" aria-labelledby="fxeT"><h2 id="fxeT">${_t("Diagramma di flusso")}</h2>
+    <div class="fxe-bar">${Object.keys(FLOW_KINDS).map((k) => `<button class="btn" type="button" data-add="${k}"><svg class="ic" viewBox="0 0 24 24" style="color:${FLOW_KINDS[k][0]}" aria-hidden="true">${face[k]}</svg>${FLOW_KINDS[k][1]}</button>`).join("")}<span class="sep"></span><button class="btn" type="button" data-x="link">${ic("i-flow-arrow")}${_t("Freccia")}</button><button class="btn" type="button" data-x="undo">${ic("i-undo")}${_t("Annulla modifica")}</button><button class="btn" type="button" data-x="tpl" aria-haspopup="menu">${ic("i-tpl")}${_t("Schemi pronti")}</button></div>
+    <div class="fxe-area" tabindex="0" aria-label="${_t("Diagramma di flusso")}"></div>
+    <div class="fxe-edit"><input type="text" maxlength="120" autocomplete="off"><button class="btn danger" type="button" data-x="del">${ic("i-trash")}${_t("Elimina")}</button></div>
+    <p class="hv-note"></p>
+    <div class="row">${el ? `<button class="btn danger" type="button" data-x="drop">${_t("Togli dalla nota")}</button><span class="sp"></span>` : ""}<button class="btn" type="button" data-x="close">${_t("Chiudi")}</button><button class="btn primary" type="submit">${el ? _t("Salva") : _t("Inserisci")}</button></div></form>`;
+  const q = (s) => root.querySelector(s), area = q(".fxe-area"), inp = q(".fxe-edit input"), hint = q(".hv-note");
+  const node = (id) => d.n.find((x) => x[0] === id), selN = () => sel[0] === "n" ? node(+sel.slice(1)) : null, selE = () => sel[0] === "e" ? d.e[+sel.slice(1)] : null;
+  const k = isNarrow() ? 0.82 : 1;
+  const view = (x2, y2) => ({ x: -40, y: -10, w: Math.max((area.offsetWidth - 22) / k, x2 + 160), h: Math.max((area.offsetHeight - 22) / k, y2 + 120), k });
+  const draw = () => { area.innerHTML = flowSvg(d, { sel, from, view }); };
+  const keep = () => { const s = JSON.stringify(d); if (past[past.length - 1] !== s) past.push(s); if (past.length > 60) past.shift(); };
+  const paint = () => {
+    draw();
+    const n = selN(), e = selE();
+    q(".fxe-edit").classList.toggle("off", !n && !e); inp.disabled = !n && !e; q('[data-x="del"]').disabled = !n && !e;
+    inp.value = n ? n[4] : e ? e[2] : ""; inp.placeholder = n ? _t("Testo della forma") : e ? _t("Testo sulla freccia, per esempio Sì o No") : _t("Tocca una forma o una freccia per scrivere"); inp.setAttribute("aria-label", inp.placeholder);
+    q('[data-x="undo"]').disabled = !past.length;
+    q('[data-x="link"]').classList.toggle("primary", from !== null);
+    hint.textContent = from !== null ? _t("Ora tocca la forma a cui deve arrivare la freccia.") : n ? _t("Scegli una forma qui sopra: si aggiunge già collegata a quella selezionata. Trascina una forma per spostarla.") : _t("Tocca una forma per selezionarla, trascinala per spostarla. Con Freccia colleghi due forme.");
+    sure = false; q('[data-x="close"]').textContent = _t("Chiudi");
+  };
+  const focusText = () => { if (!matchMedia("(pointer: coarse)").matches) { inp.focus(); inp.select(); } };
+  const reveal = () => { const n = selN(), g = n && area.querySelector(`[data-n="${n[0]}"]`); if (g) g.scrollIntoView({ block: "nearest", inline: "nearest" }); };
+  const add = (kind) => {
+    if (d.n.length >= FLOW_MAX) { toast(_t("Il diagramma ha già il numero massimo di forme: ") + FLOW_MAX); return; }
+    keep();
+    const a = selN(), id = Math.max(0, ...d.n.map((x) => x[0])) + 1, outs = a ? d.e.filter((e) => e[0] === a[0]).length : 0;
+    const x = [id, kind, 180, 50, kind === "s" ? (d.n.length ? _t("Fine") : _t("Inizio")) : FLOW_KINDS[kind][1]], boxes = d.n.map(flowBox);
+    if (a) { const A = flowBox(a); x[2] = a[2] + (a[1] === "d" && outs ? 220 : 0); x[3] = Math.round((A.b + 46 + flowBox(x).h / 2) / 10) * 10; }
+    else if (d.n.length) x[3] = Math.round((Math.max(...boxes.map((b) => b.b)) + 46 + flowBox(x).h / 2) / 10) * 10;
+    for (let i = 0; i < 40; i++) { const b = flowBox(x); if (!boxes.some((o) => b.l < o.r + 12 && b.r > o.l - 12 && b.t < o.b + 12 && b.b > o.t - 12)) break; x[2] += 220; }
+    d.n.push(x);
+    if (a) d.e.push([a[0], id, a[1] === "d" ? (outs === 0 ? _t("Sì") : outs === 1 ? _t("No") : "") : ""]);
+    sel = "n" + id; from = null; paint(); reveal(); focusText();
+  };
+  const remove = () => {
+    const n = selN(), e = selE();
+    if (!n && !e) return;
+    keep();
+    if (n) { d.n = d.n.filter((x) => x !== n); d.e = d.e.filter((x) => x[0] !== n[0] && x[1] !== n[0]); } else d.e = d.e.filter((x) => x !== e);
+    sel = ""; from = null; paint(); area.focus();
+  };
+  const undo = () => { if (past.length) { d = JSON.parse(past.pop()); sel = ""; from = null; paint(); } };
+  const done = () => { root.remove(); };
+  const close = () => { if (JSON.stringify(d) !== first && !sure) { sure = true; q('[data-x="close"]').textContent = _t("Esci senza salvare"); hint.textContent = _t("Hai modifiche non salvate: premi di nuovo per scartarle."); return; } done(); };
+  /* the note may have been drawn again meanwhile (a sync): the block is then found by its data */
+  const target = () => (el && el.isConnected ? el : el ? [...edBody.querySelectorAll("div.fcx")].find((x) => x.getAttribute("data-flow") === was) : null);
+  root.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.add) { add(b.dataset.add); return; }
+    const x = b.dataset.x;
+    if (x === "undo") undo();
+    else if (x === "del") remove();
+    else if (x === "close") close();
+    else if (x === "link") {
+      if (from !== null) from = null;
+      else if (selN()) from = selN()[0];
+      else { toast(_t("Tocca prima la forma da cui parte la freccia.")); return; }
+      paint();
+    } else if (x === "tpl") openMenu(b, FLOW_START().map(([l, v]) => ({ label: l, icon: "i-flow", action: () => { keep(); d = flowParse(v); sel = ""; from = null; paint(); } })));
+    else if (x === "drop") { const t = target(); if (t && ed.id === noteId) { t.remove(); scheduleSave(); toast(_t("Diagramma tolto. Lo ritrovi nella cronologia della nota.")); Hist.keep(noteId, S.items.get(noteId)); } done(); }
+  });
+  area.addEventListener("pointerdown", (e) => {
+    const g = e.target.closest("[data-n]"), w = e.target.closest("[data-e]");
+    if (e.button) return;
+    if (g) {
+      const id = +g.dataset.n;
+      if (from !== null) {
+        e.preventDefault();
+        if (from !== id && !d.e.some((x) => x[0] === from && x[1] === id)) { keep(); const o = d.e.filter((x) => x[0] === from).length; d.e.push([from, id, node(from)[1] === "d" ? (o === 0 ? _t("Sì") : o === 1 ? _t("No") : "") : ""]); sel = "e" + (d.e.length - 1); }
+        from = null; paint(); return;
+      }
+      e.preventDefault();
+      sel = "n" + id; paint(); area.focus({ preventScroll: true });
+      const m = area.querySelector("svg").getScreenCTM(), n = node(id);
+      drag = { id: e.pointerId, n, m, dx: n[2] - (e.clientX - m.e) / m.a, dy: n[3] - (e.clientY - m.f) / m.d, x: e.clientX, y: e.clientY, on: false };
+      area.setPointerCapture(e.pointerId);
+    } else if (w) { sel = "e" + w.dataset.e; from = null; paint(); }
+    else if (sel || from !== null) { sel = ""; from = null; paint(); }
+  });
+  area.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.on) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return; drag.on = true; keep(); }
+    const b = flowBox(drag.n), snap = (v, lo) => Math.max(Math.ceil(lo / 10) * 10, Math.min(5000, Math.round(v / 10) * 10));
+    drag.n[2] = snap((e.clientX - drag.m.e) / drag.m.a + drag.dx, b.w / 2); drag.n[3] = snap((e.clientY - drag.m.f) / drag.m.d + drag.dy, b.h / 2);
+    draw();
+  });
+  const drop = () => { if (drag) { drag = null; paint(); } };
+  area.addEventListener("pointerup", drop); area.addEventListener("pointercancel", drop);
+  /* a finger that starts on a shape moves it; elsewhere it scrolls the area */
+  area.addEventListener("touchstart", (e) => { if (e.target.closest("[data-n]")) e.preventDefault(); }, { passive: false });
+  area.addEventListener("dblclick", () => { if (sel) { inp.focus(); inp.select(); } });
+  let typing = false;
+  inp.addEventListener("focus", () => { typing = false; });
+  inp.addEventListener("input", () => { const n = selN(), e = selE(); if (!n && !e) return; if (!typing) { keep(); typing = true; q('[data-x="undo"]').disabled = false; } if (n) n[4] = inp.value; else e[2] = inp.value.slice(0, 40); draw(); });
+  root.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Escape") { e.preventDefault(); if (from !== null) { from = null; paint(); } else close(); }
+    else if (e.key === "Enter" && e.target === inp) { e.preventDefault(); area.focus(); }
+    else if (e.target === inp) return;
+    else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); remove(); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); }
+  });
+  q("form").onsubmit = (e) => {
+    e.preventDefault();
+    const v = flowParse(d);
+    if (!v) { toast(_t("Il diagramma è vuoto: aggiungi almeno una forma.")); return; }
+    if (ed.id !== noteId || S.readOnly) { toast(_t("La nota è cambiata: riapri quella giusta e riprova.")); return; }
+    const raw = JSON.stringify(v), t = target();
+    done();
+    if (t) { t.setAttribute("data-flow", raw); flowFill(t, true); }
+    else {
+      restoreRange(range && range.startContainer.isConnected ? range : null);
+      exec("insertHTML", `<div class="fcx" contenteditable="false" data-flow="${esc(raw)}"></div><p><br></p>`);
+      edBody.querySelectorAll("div.fcx").forEach((x) => flowFill(x));
+    }
+    scheduleSave();
+  };
+  document.body.appendChild(root);
+  paint();
+  if (el) area.focus(); else focusText();
 }
 /* table: the size is chosen before inserting */
 async function tablePicker() {
@@ -6116,6 +6350,7 @@ async function runCmd(cmd, btn) {
     case "secret": insertSecret(); return;
     case "table": if (closestSel("td,th")) { tableMenu(btn && btn.isConnected && btn.offsetParent ? btn : $('[data-grp="insert"]')); return; } await tablePicker(); return;
     case "borders": borderMenu(btn && btn.isConnected && btn.offsetParent ? btn : $('[data-grp="insert"]')); return;
+    case "flow": flowEditor(null); return;
     case "toc": insertToc(); break;
     case "notelink": await addNoteLink(); break;
     case "indent": if (closestSel("li")) exec("indent"); else { toast(_t("Il rientro si usa negli elenchi: crea prima un elenco.")); return; } break;
@@ -6342,6 +6577,11 @@ function sanitize(html, rich) {
         const enc = c.getAttribute("data-enc"); [...c.attributes].forEach((a) => c.removeAttribute(a.name));
         c.className = "secret"; c.setAttribute("data-enc", enc); c.setAttribute("contenteditable", "false"); c.textContent = SECRET_DOTS; return;
       }
+      if (t === "DIV" && c.getAttribute("class") === "fcx") {
+        const d = flowParse(c.getAttribute("data-flow")); if (!d) { c.remove(); return; }
+        [...c.attributes].forEach((a) => c.removeAttribute(a.name));
+        c.className = "fcx"; c.setAttribute("contenteditable", "false"); c.setAttribute("data-flow", JSON.stringify(d)); c.innerHTML = flowSvg(d); return;
+      }
       if (t === "DIV" && c.getAttribute("class") === "toc") {
         const v = {}, ok = { toc: /^(num|dot|tog)$/, bg: TOC_COL, fg: TOC_COL };
         Object.keys(ok).forEach((k) => { const x = c.getAttribute("data-" + k) || ""; if (ok[k].test(x)) v[k] = x; });
@@ -6412,6 +6652,7 @@ function toMarkdown(title, html) {
       } else if (g === "BLOCKQUOTE") out.push(inline(c).trim().split("\n").map((l) => "> " + l).join("\n"));
       else if (g === "PRE") out.push("```\n" + c.textContent + "\n```");
       else if (g === "HR") out.push("---");
+      else if (c.classList.contains("fcx")) { const d = flowParse(c.dataset.flow); if (d) out.push(flowMermaid(d)); }
       else if (g === "TABLE") {
         const rows = [...c.querySelectorAll("tr")].map((tr) => "| " + [...tr.children].map((td) => inline(td).trim().replace(/\|/g, "\\|").replace(/\n/g, " ")).join(" | ") + " |");
         if (rows.length) { const n = (rows[0].match(/ \| /g) || []).length + 1; rows.splice(1, 0, "|" + " --- |".repeat(n)); out.push(rows.join("\n")); }
@@ -7747,6 +7988,8 @@ function openUrl(href) {
 edBody.addEventListener("click", (e) => {
   const toc = e.target.closest("div.toc");
   if (toc) { tocClick(e, toc); return; }
+  const fl = e.target.closest("div.fcx");
+  if (fl) { e.preventDefault(); flowEditor(fl); return; }
   const li = e.target.closest('ul[data-type="checklist"] > li');
   if (li && e.target === li && edBody.isContentEditable) {
     const r = li.getBoundingClientRect();

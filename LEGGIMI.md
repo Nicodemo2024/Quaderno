@@ -429,6 +429,17 @@ Il tasto **Bordi delle celle**, accanto a Tabella (sul telefono in **+ ▾ Inser
 
 Un menu si colora quando, nel punto dove sei, è attivo uno dei suoi stili, e dentro il menu quello stile ha la spunta. Le scorciatoie da tastiera restano le stesse.
 
+### Diagramma di flusso
+
+Il tasto **Diagramma di flusso** (sul telefono in **+ ▾ Inserisci**) apre un foglio dove costruirlo:
+
+- **Inizio o fine**, **Azione**, **Decisione**, **Dati** aggiungono una forma, già collegata a quella selezionata. Da una decisione partono le frecce «Sì» e «No».
+- Tocca una forma o una freccia per scriverne il testo o eliminarla; trascina le forme per spostarle, le frecce le seguono.
+- **Freccia** collega due forme: tocca quella di partenza, **Freccia**, poi quella di arrivo.
+- **Schemi pronti**: sequenza, con una decisione, con una ripetizione. Sostituiscono il disegno (si torna indietro con **Annulla modifica**).
+
+Nella nota, un tocco sul diagramma lo riapre per modificarlo. Il testo delle forme si trova con la ricerca; nell'esportazione Markdown diventa codice Mermaid.
+
 ### Sommario
 
 **+ ▾ Inserisci › Sommario delle sezioni** aggiunge un riquadro con l'elenco dei titoli della nota (Titolo, Sottotitolo). Si aggiorna da solo mentre scrivi; un tocco su una voce porta a quel titolo.

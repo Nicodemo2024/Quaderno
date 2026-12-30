@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=20261230b">
+<link rel="stylesheet" href="app.css?v=20261230c">
 <!-- With a PIN, nothing of the notes is drawn until it is typed: the lock is on before the page appears. -->
 <script>try { if (localStorage.getItem("quaderno.pinon") === "1") document.documentElement.classList.add("pin-locked"); } catch (e) {}</script>
 </head>
@@ -69,6 +69,8 @@
   <symbol id="i-bd-t" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM12 4v16M4 12h16" opacity=".35" stroke-width="1.2"/><path d="M4 4h16" stroke-width="2.6"/></symbol>
   <symbol id="i-bd-b" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM12 4v16M4 12h16" opacity=".35" stroke-width="1.2"/><path d="M4 20h16" stroke-width="2.6"/></symbol>
   <symbol id="i-bd-tb" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM12 4v16M4 12h16" opacity=".35" stroke-width="1.2"/><path d="M4 4h16M4 20h16" stroke-width="2.6"/></symbol>
+  <symbol id="i-flow" viewBox="0 0 24 24"><rect x="8" y="2.5" width="8" height="5" rx="2.5"/><path d="M12 7.5v3M12 10.5l4.5 3.5-4.5 3.5L7.5 14zM12 17.5V21M16.5 14H21v5"/></symbol>
+  <symbol id="i-flow-arrow" viewBox="0 0 24 24"><path d="M4 5v7h15M14 7l5 5-5 5"/></symbol>
   <symbol id="i-table" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10M15 9.5v10"/></symbol>
   <symbol id="i-palette" viewBox="0 0 24 24"><path d="M7 20 12 4l5 16M8.6 15h6.8"/></symbol>
   <symbol id="i-notelink" viewBox="0 0 24 24"><path d="M5 3h8l4 4v6"/><path d="M5 3v18h7"/><path d="m15 17 3 3-3 3M18 20h-5a2 2 0 0 1-2-2v-1"/></symbol>
@@ -289,9 +291,9 @@
 <input type="file" id="enexInput" accept=".enex,application/enex+xml,application/xml,text/xml" multiple hidden>
 <input type="file" id="backupInput" accept=".json,application/json" hidden>
 
-<script src="i18n.js?v=20261230b"></script>
-<script src="config.js?v=20261230b"></script>
-<script src="cloud.js?v=20261230b"></script>
-<script src="app.js?v=20261230b"></script>
+<script src="i18n.js?v=20261230c"></script>
+<script src="config.js?v=20261230c"></script>
+<script src="cloud.js?v=20261230c"></script>
+<script src="app.js?v=20261230c"></script>
 </body>
 </html>
