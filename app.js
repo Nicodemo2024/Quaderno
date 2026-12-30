@@ -253,6 +253,7 @@ const Store = {
     if (mode === "cloud") {
       this.sync();
       this.loopTimer = setInterval(() => this.sync(), 60000);
+      AutoBackup.start();
       addEventListener("online", () => { this.offline = false; this.sync(); });
       addEventListener("offline", () => { this.offline = true; updateSync(); });
       document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - this.lastPull > 15000) this.sync(); });
@@ -273,7 +274,9 @@ const Store = {
   },
   async wipeLocal() {
     await PostIt.clearAll();                               // the notes leave this device: their post-its too
+    await Hist.settle();                                   // nothing of this profile may be written after the wipe
     await idb.wipe();
+    Hist.chain.clear();
     this.recs = new Map(); S.items = new Map(); this.pending = new Set(); this.upq = [];
     Files.forget();
   },
@@ -286,6 +289,7 @@ const Store = {
     const rec = { data: clean, eTag: old.eTag || null, dirty: true, deleted: false, ver: (old.ver || 0) + 1 };
     this.recs.set(id, rec); this.pending.add(id);
     idb.set("items", id, rec).catch(() => toast(_t("Non riesco a salvare su questo dispositivo: lo spazio del browser è pieno o bloccato.")));
+    Hist.onPut(id, prev, clean);
     OD.onPut(id, clean, prev);
     PostIt.onPut(id, clean);
     this.schedulePush();
@@ -300,7 +304,7 @@ const Store = {
       const rec = { data: null, eTag: old.eTag, dirty: true, deleted: true, ver: (old.ver || 0) + 1 };
       this.recs.set(id, rec); this.pending.add(id); idb.set("items", id, rec).catch(() => {});
     }
-    if (prev && prev.kind === "note") OD.schedule(id);
+    if (prev && prev.kind === "note") { OD.schedule(id); Hist.drop(id); }
     PostIt.onRemove(id);
     this.schedulePush();
   },
@@ -323,6 +327,7 @@ const Store = {
     try {
       await this.uploadFiles();
       await this.push();
+      await Hist.push();
       if (!pushOnly || Date.now() - this.lastPull > 60000) await this.pull();
       this.lastSync = Date.now(); this.offline = false; this.syncErr = "";
       OD.retryNow();
@@ -386,9 +391,10 @@ const Store = {
           let remote = null; try { remote = txt ? JSON.parse(txt) : null; } catch (er) {}
           if (remote && remote.kind && (remote.updatedAt || 0) > (rec.data.updatedAt || 0)) {
             const cur = this.recs.get(id);
-            if (cur && cur.ver === ver) { this.applyRemote(id, remote, meta.eTag); this.pending.delete(id); renderAll(true); }
+            if (cur && cur.ver === ver) { if (rec.data.kind === "note" && !Hist.same(rec.data, remote)) Hist.keep(id, rec.data); this.applyRemote(id, remote, meta.eTag); this.pending.delete(id); renderAll(true); }
             return;
           }
+          if (remote && remote.kind === "note" && !Hist.same(rec.data, remote)) Hist.keep(id, remote);
           item = await Cloud.Drive.putJson(path, rec.data, {});
         }
         const cur = this.recs.get(id);
@@ -407,7 +413,7 @@ const Store = {
     for (const it of list) { const m = /^([\w.~-]{1,200})\.json$/.exec(it.name || ""); if (m && it.file) remote.set(m[1], it); }
     let changed = 0;
     for (const [id, rec] of [...this.recs]) {
-      if (rec.eTag && !rec.dirty && !remote.has(id)) { this.recs.delete(id); S.items.delete(id); await idb.del("items", id); PostIt.onRemove(id); changed++; }
+      if (rec.eTag && !rec.dirty && !remote.has(id)) { this.recs.delete(id); S.items.delete(id); await idb.del("items", id); PostIt.onRemove(id); Hist.drop(id, true); changed++; }
     }
     const want = [];
     for (const [id, it] of remote) { const rec = this.recs.get(id); if (!rec || (!rec.dirty && rec.eTag !== it.eTag)) want.push([id, it]); }
@@ -520,7 +526,7 @@ function hideWelcome() { $("#welcome").hidden = true; }
 
 /* What belongs to the previous profile besides the notes: last note, PIN lock, the calendar, To Do and Google sign-ins. */
 function forgetProfile() {
-  ["quaderno.last", "quaderno.pinon", "quaderno.pinfail", "quaderno.calmode", "quaderno.todoPending", "quaderno.todoAsked", "quaderno.onotePending", "quaderno.gcal"].forEach((k) => lsSet(k, ""));
+  ["quaderno.last", "quaderno.pinon", "quaderno.pinfail", "quaderno.calmode", "quaderno.todoPending", "quaderno.todoAsked", "quaderno.onotePending", "quaderno.gcal", "quaderno.abk", "quaderno.abktry", "quaderno.abkerr"].forEach((k) => lsSet(k, ""));
   Cloud.CalAuth.signOut(); Cloud.TodoAuth.signOut(); Cloud.NotesAuth.signOut(); Cloud.GAuth.signOut();
 }
 /* "Cambia profilo…": saves what is waiting, then Microsoft's page lets the user pick another account.
@@ -2194,6 +2200,7 @@ function backupMenu(anchor) {
     { head: _t("Backup e ripristino") },
     { head: _t("Su OneDrive (cartella App › Quaderno › Backup)") },
     { label: _t("Salva il backup su OneDrive"), icon: "i-cloud", k: od ? "" : _t("collega OneDrive"), disabled: !od, action: backupToOneDrive },
+    { label: _t("Backup automatico…"), icon: "i-clock", k: od ? AutoBackup.label() : _t("collega OneDrive"), disabled: !od, action: () => AutoBackup.menu(anchor) },
     { label: _t("Ripristina da OneDrive…"), icon: "i-import", disabled: ro || !od, action: restoreFromOneDrive },
     "-",
     { head: _t("Su questo dispositivo (cartella Download)") },
@@ -2256,6 +2263,7 @@ function noteMenu(anchor) {
     { label: _t("Aggiungi evento collegato…"), icon: "i-cal", disabled: locked, action: () => newEvent(todayStr(), ed.id) },
     { label: _t("Allega file…"), icon: "i-clip", disabled: locked || !Store.assets, action: () => $("#fileInput").click() },
     "-",
+    { label: _t("Cronologia della nota…"), icon: "i-clock", action: () => noteHistory(ed.id) },
     { label: _t("Esporta in Markdown"), icon: "i-download", action: exportNote },
     { label: _t("Scarica come pagina .html"), icon: "i-download", action: saveToOneDrive },
     OD.on && { label: _t("Apri la copia leggibile in OneDrive"), icon: "i-cloud", action: () => OD.open(ed.id) },
@@ -5446,7 +5454,7 @@ const TOOLS = [
   ["undo", _t("Annulla (Ctrl+Z)"), "i-undo"], ["redo", _t("Ripeti (Ctrl+Y)"), "i-redo"], "|",
   ["sketch", _t("Scrittura a mano: pennino o dito"), "i-pen", "hot qn-pen"], ["voice", _t("Nota vocale: registra con il microfono"), "i-mic", "hot qn-mic"], "|",
   { grp: "text", label: _t("Testo: stile del paragrafo, barrato, rimuovi formattazione"), face: "T" },
-  ["bold", _t("Grassetto (Ctrl+B)"), "B", "t-b"], ["italic", _t("Corsivo (Ctrl+I)"), "I", "t-i"], ["underline", _t("Sottolineato (Ctrl+U)"), "U", "t-u tb-wide"], ["color", _t("Colore del testo"), "i-palette", "t-color"], ["mark", _t("Evidenzia"), "i-hl", "tb-wide"], ["table", _t("Inserisci una tabella"), "i-table", "tb-wide"], "|",
+  ["bold", _t("Grassetto (Ctrl+B)"), "B", "t-b"], ["italic", _t("Corsivo (Ctrl+I)"), "I", "t-i"], ["underline", _t("Sottolineato (Ctrl+U)"), "U", "t-u tb-wide"], ["color", _t("Colore del testo"), "i-palette", "t-color"], ["mark", _t("Evidenzia"), "i-hl", "tb-wide"], ["table", _t("Inserisci una tabella"), "i-table", "tb-wide"], ["borders", _t("Bordi delle celle"), "i-bd-box", "tb-wide"], "|",
   { grp: "list", label: _t("Elenchi e rientri"), face: "i-ul" },
   { grp: "insert", label: _t("Inserisci: tabella, link, immagine, allegato…"), face: "i-plus" },
 ];
@@ -5455,7 +5463,7 @@ const TOOL_GROUPS = {
     ["strike", _t("Barrato"), "", "S"], ["underline", _t("Sottolineato"), "", "U", "", "phone"], ["mark", _t("Evidenzia"), "i-hl", "", "", "phone"], ["clear", _t("Rimuovi formattazione"), "i-clear"]],
   list: [["ul", _t("Elenco puntato"), "i-ul"], ["ol", _t("Elenco numerato"), "i-ol"], ["check", _t("Lista di controllo"), "i-check", "", "Ctrl+Maiusc+C"], "-",
     ["outdent", _t("Riduci rientro"), "i-outdent", "", "Maiusc+Tab"], ["indent", _t("Aumenta rientro"), "i-indent", "", "Tab"]],
-  insert: [["table", _t("Tabella"), "i-table", "", "", "phone"], ["toc", _t("Sommario delle sezioni"), "i-ol"], ["link", _t("Link"), "i-link", "", "Ctrl+K"], ["notelink", _t("Collega un'altra nota"), "i-notelink"], ["hr", _t("Linea divisoria"), "i-hr"], ["secret", _t("Password cifrata (Wallet)"), "i-lock"], "-",
+  insert: [["table", _t("Tabella"), "i-table", "", "", "phone"], ["borders", _t("Bordi delle celle"), "i-bd-box", "", "", "phone"], ["toc", _t("Sommario delle sezioni"), "i-ol"], ["link", _t("Link"), "i-link", "", "Ctrl+K"], ["notelink", _t("Collega un'altra nota"), "i-notelink"], ["hr", _t("Linea divisoria"), "i-hr"], ["secret", _t("Password cifrata (Wallet)"), "i-lock"], "-",
     ["image", _t("Immagine"), "i-image"], ["attach", _t("Allega file"), "i-clip"]],
 };
 const TB_ON = {};                                       // the state updateToolbarState() found, also for the commands inside the groups
@@ -5625,6 +5633,66 @@ function tableMenu(btn) {
     { label: _t("Elimina riga"), icon: "i-trash", action: run("del-row") },
     { label: _t("Elimina colonna"), icon: "i-trash", action: run("del-col") },
     { label: _t("Elimina tabella"), icon: "i-trash", danger: true, action: run("del-table") },
+  ]);
+}
+/* cell borders to stand out: data-bd on the cell holds the marked sides (t, r, b, l). They are drawn by the style sheet.
+   Neighbouring cells share a line, so taking a side away also takes the facing side of the cell next to it. */
+const BD_RE = /^(?=.)t?r?b?l?$/;
+const BD_OPS = [["box", _t("Quadrato attorno")], ["cross", _t("Crociato (linee interne)")], ["l", _t("Bordo sinistro")], ["r", _t("Bordo destro")], ["t", _t("Bordo sopra")], ["b", _t("Bordo sotto")], ["tb", _t("Sopra e sotto")]];
+const BD_SCOPES = [["cell", _t("Questa cella")], ["row", _t("Tutta la riga")], ["col", _t("Tutta la colonna")], ["table", _t("Tutta la tabella")]];
+let bdScope = "cell";
+const bdHas = (c, s) => (c.dataset.bd || "").includes(s);
+function bdPut(c, s, on) {
+  const set = new Set(c.dataset.bd || ""); if (on) set.add(s); else set.delete(s);
+  const v = [..."trbl"].filter((x) => set.has(x)).join("");
+  if (v) c.dataset.bd = v; else c.removeAttribute("data-bd");
+}
+/* the cells to work on, as a rectangle: the selected ones when more than one, otherwise those of the chosen scope */
+function bdArea(range) {
+  const cellOf = (n) => { const c = (n.nodeType === 3 ? n.parentNode : n).closest("td,th"); return c && edBody.contains(c) ? c : null; };
+  const a = range && cellOf(range.startContainer);
+  if (!a) return null;
+  const table = a.closest("table"), rows = [...table.rows], at = (c) => [rows.indexOf(c.parentElement), c.cellIndex];
+  const [r, k] = at(a), last = rows.length - 1, wide = Math.max(...rows.map((x) => x.cells.length)) - 1;
+  let z = range.collapsed ? null : cellOf(range.endContainer);
+  if (z && z.closest("table") !== table) z = null;
+  // a triple click ends at the start of the next cell without taking anything of it
+  const own = a.textContent.trim();
+  if (z && z !== a && !(own && range.toString().trim() === own)) { const [r2, k2] = at(z); return { rows, many: true, r1: Math.min(r, r2), r2: Math.max(r, r2), c1: Math.min(k, k2), c2: Math.max(k, k2) }; }
+  const all = { r1: 0, r2: last, c1: 0, c2: wide }, cur = { r1: r, r2: r, c1: k, c2: k };
+  return { rows, many: false, ...cur, ...(bdScope === "table" ? all : bdScope === "row" ? { c1: 0, c2: wide } : bdScope === "col" ? { r1: 0, r2: last } : {}) };
+}
+/* the lines an option stands for, as [row, column, side] */
+function bdLines(a, op) {
+  const out = [];
+  for (let r = a.r1; r <= a.r2; r++) for (let c = a.c1; c <= a.c2; c++) {
+    if (!a.rows[r].cells[c]) continue;
+    const edge = { t: r === a.r1, b: r === a.r2, l: c === a.c1, r: c === a.c2 };
+    if (op === "cross") { if (!edge.b) out.push([r, c, "b"]); if (!edge.r) out.push([r, c, "r"]); }
+    else for (const s of op === "box" ? "trbl" : op === "all" ? "trbl" : op) if (op === "all" || edge[s]) out.push([r, c, s]);
+  }
+  return out;
+}
+const bdFacing = (a, [r, c, s]) => { const row = a.rows[r + (s === "b" ? 1 : s === "t" ? -1 : 0)], cell = row && row.cells[c + (s === "r" ? 1 : s === "l" ? -1 : 0)]; return cell ? [cell, { t: "b", b: "t", l: "r", r: "l" }[s]] : null; };
+const bdOn = (a, op) => { const ls = bdLines(a, op); return ls.length > 0 && ls.every((l) => { const f = bdFacing(a, l); return bdHas(a.rows[l[0]].cells[l[1]], l[2]) || !!(f && bdHas(...f)); }); };
+function bdApply(range, op) {
+  const a = bdArea(range);
+  if (!a) return;
+  const on = op !== "all" && !bdOn(a, op);
+  bdLines(a, op).forEach((l) => { bdPut(a.rows[l[0]].cells[l[1]], l[2], on); const f = on ? null : bdFacing(a, l); if (f) bdPut(f[0], f[1], false); });
+  scheduleSave();
+}
+function borderMenu(btn) {
+  const range = saveRange(), a = bdArea(range);
+  if (!a) { toast(_t("Metti il cursore in una cella della tabella, poi tocca Bordi.")); return; }
+  const n = (a.r2 - a.r1 + 1) * (a.c2 - a.c1 + 1);
+  openMenu(btn, [
+    { head: a.many ? _t("Celle selezionate: ") + n : _t("Applica a") },
+    ...(a.many ? [] : BD_SCOPES.map(([v, l]) => ({ label: l, k: v === bdScope ? "✓" : "", action: () => { bdScope = v; restoreRange(range); borderMenu(btn); } }))),
+    { head: _t("Bordi da rimarcare") },
+    ...BD_OPS.map(([op, l]) => ({ label: l, icon: "i-bd-" + op, disabled: op === "cross" && n < 2, k: op === "cross" && n < 2 ? _t("più celle") : bdOn(a, op) ? "✓" : "", action: () => { restoreRange(range); bdApply(range, op); } })),
+    "-",
+    { label: _t("Annulla i bordi rimarcati"), icon: "i-clear", action: () => { restoreRange(range); bdApply(range, "all"); } },
   ]);
 }
 async function addNoteLink() {
@@ -5984,7 +6052,8 @@ async function walletChangeKey() {
     }
     changes.push([n.id, t.innerHTML]);
   }
-  changes.forEach(([id, html]) => patchNote(id, { html }, false));
+  Hist.quiet = true;                                       // same text, new encryption: not a version
+  try { changes.forEach(([id, html]) => patchNote(id, { html }, false)); } finally { Hist.quiet = false; }
   setPrefs({ wallet: nw.rec });
   WALLET.key = nw.key; WALLET.touch();
   if (ed.id && changes.some(([id]) => id === ed.id)) loadEditor();
@@ -6023,6 +6092,7 @@ async function runCmd(cmd, btn) {
     case "color": colorMenu(btn || $('[data-cmd="color"]')); return;
     case "secret": insertSecret(); return;
     case "table": if (closestSel("td,th")) { tableMenu(btn && btn.isConnected && btn.offsetParent ? btn : $('[data-grp="insert"]')); return; } await tablePicker(); return;
+    case "borders": borderMenu(btn && btn.isConnected && btn.offsetParent ? btn : $('[data-grp="insert"]')); return;
     case "toc": insertToc(); break;
     case "notelink": await addNoteLink(); break;
     case "indent": if (closestSel("li")) exec("indent"); else { toast(_t("Il rientro si usa negli elenchi: crea prima un elenco.")); return; } break;
@@ -6273,6 +6343,7 @@ function sanitize(html, rich) {
         if (richImg && ((a.name === "src" && !odOk && /^https:/i.test(a.value.trim())) || (a.name === "data-od" && odOk) || a.name === "data-asset" || a.name === "alt")) return;
         if (rich && t === "UL" && a.name === "data-type" && a.value === "checklist") return;
         if (rich && t === "LI" && a.name === "data-checked") return;
+        if ((t === "TD" || t === "TH") && a.name === "data-bd" && BD_RE.test(a.value)) return;
         c.removeAttribute(a.name);
       });
       if (t === "A" && c.hasAttribute("href")) { c.setAttribute("target", "_blank"); c.setAttribute("rel", "noopener"); }
@@ -6366,7 +6437,7 @@ async function exportBackup() {
   catch (e) { if (e && e.code !== "dismissed" && e.code !== "declined") toast(_t("Backup non riuscito.")); }
 }
 /* The whole Quaderno in one .json: every record, plus every image and attachment as base64. */
-async function buildBackup() {
+async function buildBackup(quiet) {
   const items = {};
   for (const [id, d] of S.items) { if (!d || !BACKUP_KINDS.has(d.kind)) continue; const c = { ...d }; delete c._shared; items[id] = c; }
   // Every image and attachment of every note (trash included) travels inside the backup, as base64.
@@ -6376,7 +6447,8 @@ async function buildBackup() {
   await pool(paths, 3, async (path) => {
     let b = null;
     try { b = await Files.blob(path); } catch (e) {}
-    toast(`${_t("Preparo il backup: immagini e allegati")} ${++n} ${_t("di")} ${paths.length}…`);
+    ++n;
+    if (!quiet) toast(`${_t("Preparo il backup: immagini e allegati")} ${n} ${_t("di")} ${paths.length}…`);
     if (!b) { missing++; return; }
     const entry = { name: path.replace(/^files\/[^-]*-/, ""), type: b.type || "application/octet-stream", size: b.size };
     const b64 = await blobToB64(b);
@@ -6428,6 +6500,180 @@ async function restoreFromOneDrive() {
   importBackup(blob);
 }
 
+/* ---------- history of each note ----------
+   Before a note changes, the text it had is kept as a version: one per working session (10 minutes), and always when a
+   large part of the text, an attachment or an encrypted password disappears. Versions are [{ t, s, title, html }]: t = when
+   that text was written, s = when the version was taken. They live on this device (meta "hist:<id>") and in OneDrive
+   (Cronologia/<id>.json, joined with those of the other devices). The ids still to upload are in meta "histq". */
+const HIST_GAP = 10 * 60000, HIST_MAX = 30, HIST_DIR = "Cronologia", HIST_CHARS = 3e6;
+const Hist = {
+  chain: new Map(), quiet: false,
+  /* one thing at a time for each note, in order */
+  run(key, fn) { const p = (this.chain.get(key) || Promise.resolve()).then(fn).catch(() => null); this.chain.set(key, p); return p; },
+  settle() { return Promise.all([...this.chain.values()]); },
+  async load(id) { const h = await idb.get("meta", "hist:" + id); return Array.isArray(h) ? h : []; },
+  same: (a, b) => (a.html || "") === (b.html || "") && (a.title || "") === (b.title || ""),
+  text: (h) => String(h || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(),
+  bulk(prev, next) {
+    const a = this.text(prev.html).length, b = this.text(next.html).length, k = (h) => (String(h || "").match(/data-(od|enc)=/g) || []).length;
+    return (a - b >= 60 && b < a * 0.7) || k(next.html) < k(prev.html);
+  },
+  /* newest first; the last 10 all stay, before them one a day; at most 30 */
+  tidy(list) {
+    const seen = new Set(), days = new Set(), out = [];
+    let chars = 0;
+    for (const v of list.filter((v) => v && +v.t && typeof v.html === "string").sort((a, b) => b.t - a.t)) {
+      const key = (v.title || "") + "\n" + v.html, day = new Date(v.t).toDateString();
+      if (seen.has(key) || (out.length >= 10 && days.has(day))) continue;
+      if (out.length >= HIST_MAX || (out.length && chars + key.length > HIST_CHARS)) break;
+      seen.add(key); days.add(day); chars += key.length; out.push(v);
+    }
+    return out;
+  },
+  async queue(id, on) { await this.run("queue", async () => { const q = new Set((await idb.get("meta", "histq")) || []); if (on) q.add(id); else q.delete(id); await idb.set("meta", "histq", [...q]); }); },
+  onPut(id, prev, next) {
+    if (this.quiet || !prev || prev.kind !== "note" || next.kind !== "note" || this.same(prev, next)) return;
+    this.take(id, prev, this.bulk(prev, next));
+  },
+  keep(id, note) { return this.take(id, note, true); },
+  take(id, note, force) {
+    if (!note || (!this.text(note.html) && !/<img|data-od/.test(note.html || ""))) return Promise.resolve();
+    const v = { t: note.updatedAt || Date.now(), s: Date.now(), title: note.title || "", html: note.html || "" };
+    return this.run(id, async () => {
+      const h = await this.load(id), last = h.reduce((m, x) => Math.max(m, x.s || x.t), note.createdAt || 0);
+      if (!force && v.s - last < HIST_GAP) return;
+      if (h.some((x) => this.same(x, v))) return;
+      while (h.some((x) => x.t === v.t)) v.t++;
+      await idb.set("meta", "hist:" + id, this.tidy([...h, v]));
+      await this.queue(id, true);
+    });
+  },
+  /* the note is gone for ever: its versions too. here: deleted by another device, which takes care of OneDrive */
+  drop(id, here) { this.run(id, async () => { await idb.del("meta", "hist:" + id); await this.queue(id, !here); }); },
+  /* joins this device's versions with those in OneDrive; true when they are both up to date */
+  join(id, upload) {
+    return this.run(id, async () => {
+      const path = `${HIST_DIR}/${id}.json`, here = await this.load(id);
+      let meta = null, there = [];
+      try { meta = await Cloud.Drive.meta(path); } catch (e) { if (e.status !== 404) throw e; }
+      if (meta) { try { there = JSON.parse(await Cloud.Drive.downloadText(meta)).versions; } catch (e) { if (!(e instanceof SyntaxError)) throw e; } }
+      const list = this.tidy([...here, ...(Array.isArray(there) ? there : [])]);
+      await idb.set("meta", "hist:" + id, list);
+      if (upload && list.length) await Cloud.Drive.putJson(path, { note: id, versions: list }, { ifMatch: meta ? meta.eTag : "" });
+      return true;
+    });
+  },
+  async push() {
+    await this.settle();                                        // versions being taken right now go too
+    for (const id of (await idb.get("meta", "histq")) || []) {
+      const gone = !S.items.has(id);
+      const ok = gone ? await Cloud.Drive.remove(`${HIST_DIR}/${id}.json`).then(() => true, () => false) : await this.join(id, true);
+      if (ok) await this.queue(id, false); else break;               // offline or full: next time
+    }
+  },
+};
+async function noteHistory(id) {
+  if (id === ed.id) flushEditor();
+  const n0 = S.items.get(id);
+  if (!n0) return;
+  await Hist.settle();
+  let shared = true;
+  if (Store.mode === "cloud") { toast(_t("Cerco le versioni precedenti…")); shared = !!(await Hist.join(id, false)); $("#toast").hidden = true; }
+  const list = (await Hist.load(id)).filter((v) => !Hist.same(v, S.items.get(id) || {}));
+  if (!list.length) { dialog({ title: _t("Cronologia della nota"), text: _t("Non ci sono ancora versioni precedenti di questa nota. Quaderno ne conserva una ogni volta che riprendi a scriverci, e sempre quando cancelli una parte grande del testo.") + (shared ? "" : "\n\n" + _t("Non riesco a leggere OneDrive adesso: potrebbero esserci versioni salvate da altri dispositivi.")), ok: _t("Chiudi"), cancel: null }); return; }
+  closeMenu();
+  const root = document.createElement("div"), locked = S.readOnly || !!n0.trashed;
+  root.className = "modal hv-win";
+  const words = (h) => { const t = Hist.text(h); return t ? t.split(" ").length : 0; };
+  root.innerHTML = `<form role="dialog" aria-modal="true" aria-labelledby="hvTitle"><h2 id="hvTitle">${_t("Cronologia della nota")}</h2>
+    ${shared ? "" : `<p>${_t("Non riesco a leggere OneDrive adesso: potrebbero esserci versioni salvate da altri dispositivi.")}</p>`}
+    <div class="hv-cols"><div class="hv-list" role="listbox" aria-label="${_t("Versioni")}">${list.map((v, i) => { const w = words(v.html); return `<button type="button" role="option" data-v="${i}"><b>${esc(fWhen.format(new Date(v.t)))}</b><span>${w} ${w === 1 ? _t("parola") : _t("parole")}</span></button>`; }).join("")}</div>
+    <div class="hv-view" tabindex="0"><h3></h3><div class="ed-body"></div></div></div>
+    <p class="hv-note">${n0.trashed ? _t("La nota è nel cestino: per riportare una versione, prima ripristina la nota.") : _t("Ripristinando una versione, il testo di adesso resta nella cronologia.")}</p>
+    <div class="row"><button class="btn" type="button" data-h="close">${_t("Chiudi")}</button><button class="btn" type="button" data-h="copy"${S.readOnly ? " disabled" : ""}>${_t("Apri come nuova nota")}</button><button class="btn primary" type="submit"${locked ? " disabled" : ""}>${_t("Ripristina questa versione")}</button></div></form>`;
+  const q = (s) => root.querySelector(s), done = () => root.remove();
+  let cur = 0;
+  const show = (i) => {
+    cur = i;
+    root.querySelectorAll("[data-v]").forEach((b) => { const on = +b.dataset.v === i; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+    q(".hv-view h3").textContent = list[i].title || _t("Senza titolo");
+    const body = q(".hv-view .ed-body"); body.innerHTML = sanitize(list[i].html, true); hydrate(body, false); q(".hv-view").scrollTop = 0;
+  };
+  root.addEventListener("click", (e) => {
+    const v = e.target.closest("[data-v]"), h = e.target.closest("[data-h]");
+    if (e.target === root) done();
+    else if (v) show(+v.dataset.v);
+    else if (h && h.dataset.h === "close") done();
+    else if (h) { const x = list[cur]; done(); newNote({ title: (x.title || _t("Senza titolo")) + " (" + fWhen.format(new Date(x.t)) + ")", html: sanitize(x.html, true), tags: [...(n0.tags || [])] }); toast(_t("Versione aperta come nuova nota")); }
+    else if (e.target.closest(".hv-view a")) e.preventDefault();
+  });
+  root.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.stopPropagation(); done(); return; }
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && e.target.closest(".hv-list")) { e.preventDefault(); const i = Math.min(list.length - 1, Math.max(0, cur + (e.key === "ArrowDown" ? 1 : -1))); show(i); root.querySelector(`[data-v="${i}"]`).focus(); }
+  });
+  q("form").onsubmit = async (e) => {
+    e.preventDefault();
+    const x = list[cur], now = S.items.get(id);
+    done();
+    if (!now || now.trashed || S.readOnly) return;
+    if (id === ed.id) flushEditor();
+    await Hist.keep(id, S.items.get(id));
+    patchNote(id, { title: x.title, html: sanitize(x.html, true) }, true);
+    if (id === ed.id) loadEditor();
+    toast(_t("Versione ripristinata. Quella di prima resta nella cronologia."));
+  };
+  document.body.appendChild(root);
+  show(0); root.querySelector('[data-v="0"]').focus();
+}
+
+/* ---------- automatic backup in OneDrive ----------
+   The full backup by itself, every week unless another rhythm is chosen (prefs.autoBackup), in the same Backup folder.
+   Only the last 4 automatic ones stay; the backups made by hand are never touched. The dates are read from the file
+   names, so all the devices share the same rhythm. A phone does it only when no computer has for twice the time. */
+const ABK_DAYS = { day: 1, week: 7, month: 30 }, ABK_KEEP = 4, ABK_NAME = "Quaderno backup automatico ", ABK_RE = /^Quaderno backup automatico (\d{4})-(\d\d)-(\d\d) (\d\d)\.(\d\d)\.json$/;
+const AutoBackup = {
+  running: false,
+  get mode() { const m = P().autoBackup; return m === "off" || ABK_DAYS[m] ? m : "week"; },
+  get last() { return +lsGet("quaderno.abk") || 0; },
+  start() { setTimeout(() => this.check(), 60000); setInterval(() => this.check(), 30 * 60000); },
+  time(name) { const m = ABK_RE.exec(name || ""); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]).getTime() : 0; },
+  async check() {
+    if (this.running || this.mode === "off" || S.readOnly || Store.mode !== "cloud" || Store.needAuth || Store.offline || Store.leaving || !Store.lastSync || Store.upq.length) return;
+    const phone = WebPostIt.phone, net = navigator.connection || {};
+    if (phone && (net.saveData || net.type === "cellular")) return;
+    // an hour of tolerance, so a daily backup does not slip later and later
+    const every = ABK_DAYS[this.mode] * 86400000 * (phone ? 2 : 1) - 3600000;
+    if (Date.now() - this.last < every || Date.now() - (+lsGet("quaderno.abktry") || 0) < 6 * 3600000 || !notes().length) return;
+    this.running = true;
+    const who = S.me;
+    try {
+      const files = async () => (await Cloud.Drive.list(OD_BACKUP)).map((f) => ({ name: f.name, t: this.time(f.name) })).filter((f) => f.t).sort((a, b) => b.t - a.t);
+      const newest = (await files())[0];
+      if (newest && Date.now() - newest.t < every) { lsSet("quaderno.abk", String(newest.t)); return; }
+      flushEditor();
+      const b = await buildBackup(true), now = new Date();
+      if (Store.leaving || S.me !== who) return;
+      await Cloud.Drive.put(`${OD_BACKUP}/${ABK_NAME}${todayStr()} ${hm(now).replace(":", ".")}.json`, b.blob, { contentType: "application/json" });
+      lsSet("quaderno.abk", String(now.getTime())); lsSet("quaderno.abktry", ""); lsSet("quaderno.abkerr", "");
+      for (const f of (await files()).slice(ABK_KEEP)) await Cloud.Drive.remove(`${OD_BACKUP}/${f.name}`);
+      toast(backupMsg(_t("Backup automatico salvato su OneDrive"), b.ok, b.missing));
+    } catch (e) {
+      if (!+lsGet("quaderno.abk") || Date.now() - this.last >= every) { lsSet("quaderno.abktry", String(Date.now())); lsSet("quaderno.abkerr", e && (e.status === 507 || e.code === "quotaLimitReached") ? "full" : "err"); }
+    } finally { this.running = false; }
+  },
+  label() { return { day: _t("ogni giorno"), week: _t("ogni settimana"), month: _t("ogni mese"), off: _t("spento") }[this.mode]; },
+  menu(anchor) {
+    const err = lsGet("quaderno.abkerr"), set = (m) => { setPrefs({ autoBackup: m }); lsSet("quaderno.abktry", ""); toast(m === "off" ? _t("Backup automatico spento") : _t("Backup automatico: ") + this.label()); if (m !== "off") setTimeout(() => this.check(), 3000); };
+    openMenu(anchor, [
+      { head: _t("Backup automatico su OneDrive") },
+      { head: this.last ? _t("Ultimo: ") + fWhen.format(new Date(this.last)) : _t("Ancora nessuno") },
+      err && { head: err === "full" ? _t("L'ultimo tentativo non è riuscito: OneDrive è pieno.") : _t("L'ultimo tentativo non è riuscito: riprovo da solo.") },
+      ...[["day", _t("Ogni giorno")], ["week", _t("Ogni settimana")], ["month", _t("Ogni mese")], ["off", _t("Mai")]].map(([m, l]) => ({ label: l, icon: "i-clock", k: m === this.mode ? "✓" : "", disabled: S.readOnly, action: () => set(m) })),
+      "-",
+      { label: _t("Torna a Backup e ripristino"), icon: "i-back", action: () => backupMenu(anchor) },
+    ]);
+  },
+};
 /* ---------- Google Drive: the same full backup, saved in and restored from the user's Google Drive ---------- */
 function gErr(e, what) {
   const c = e && e.code;
@@ -6522,6 +6768,8 @@ async function importBackup(file) {
     const d = { ...d0 };
     if (d.kind === "note") { d.html = sanitize(await adoptAssets(String(d.html || ""), files, adopted, fstats), true); d.tags = Array.isArray(d.tags) ? d.tags.map(String).slice(0, 50) : []; }
     if (JSON.stringify(d).length > MAX_DOC) continue;
+    const was = S.items.get(id);
+    if (d.kind === "note" && was && was.kind === "note" && !Hist.same(was, d)) Hist.keep(id, was);   // a wrong restore can be undone
     Store.put(id, d);
     done++;
     while (Store.inflight.size >= 8) await sleep(150);
@@ -6689,7 +6937,7 @@ h1.t{font:700 30px/1.2 "Segoe UI",system-ui,sans-serif;margin:0 0 8px}.m{font:13
 a.att{display:inline-block;border:1px solid #e2e6ed;border-radius:8px;padding:3px 10px;font:14px "Segoe UI",system-ui,sans-serif;color:#1a1f29;text-decoration:none}a.att::before{content:"\\1F4CE  "}
 blockquote{border-left:3px solid #2f54d4;margin:.8em 0;padding-left:1em;color:#646d7e;font-style:italic}pre{background:#f4f6f9;padding:12px 14px;border-radius:8px;white-space:pre-wrap;font:14px/1.55 Consolas,monospace}
 .c-red{color:#c53030}.c-orange{color:#c05621}.c-yellow{color:#a17a00}.c-green{color:#2f855a}.c-teal{color:#1f7a7a}.c-blue{color:#2b6cb0}.c-purple{color:#6b46c1}.c-pink{color:#c2337a}.c-brown{color:#8a5a2b}.c-gray{color:#718096}
-mark{background:#fff0a3}hr{border:0;border-top:1px solid #e2e6ed;margin:1.4em 0}td,th{border:1px solid #e2e6ed;padding:4px 8px}table{border-collapse:collapse}
+mark{background:#fff0a3}hr{border:0;border-top:1px solid #e2e6ed;margin:1.4em 0}td,th{border:1px solid #e2e6ed;padding:4px 8px}table{border-collapse:collapse}[data-bd*="t"]{border-top:2.5px solid currentColor}[data-bd*="r"]{border-right:2.5px solid currentColor}[data-bd*="b"]{border-bottom:2.5px solid currentColor}[data-bd*="l"]{border-left:2.5px solid currentColor}
 ul[data-type=checklist]{list-style:none;padding-left:.2em}ul[data-type=checklist]>li::before{content:"\\2610  "}ul[data-type=checklist]>li[data-checked=true]::before{content:"\\2611  "}ul[data-type=checklist]>li[data-checked=true]{text-decoration:line-through;color:#646d7e}
 @media(prefers-color-scheme:dark){body{background:#12151b;color:#e6e9ef}.tag{background:#232835}pre{background:#181c24}mark{background:#5e5316}a{color:#84a0ff}a.att{color:#e6e9ef;border-color:#272c37}}
 ${paperCss(n)}

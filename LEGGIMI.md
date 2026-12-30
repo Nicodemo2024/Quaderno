@@ -142,11 +142,30 @@ Si trova in **menu del tuo nome › Avanzate › Backup e ripristino**, con tre 
   - **Ripristina da Google Drive…** lo riporta indietro.
   - Serve l'ID client di Google: vedi la sezione "Google" più sotto.
 
+### Backup automatico
+
+Con le note collegate a OneDrive, Quaderno salva da solo un backup completo **ogni settimana** nella stessa cartella **Backup**, mentre lo usi. In **Backup e ripristino › Backup automatico…** scegli ogni giorno, ogni settimana, ogni mese o mai, e vedi quando è stato fatto l'ultimo.
+
+- Restano gli **ultimi 4** backup automatici (`Quaderno backup automatico …`); i più vecchi si cancellano da soli. Quelli fatti a mano non vengono mai toccati.
+- La scelta vale per tutti i dispositivi. Lo fa il PC; il telefono solo se nessun PC l'ha fatto per il doppio del tempo, e mai con la rete cellulare o il risparmio dati (dove il browser lo segnala).
+- Si riporta con **Ripristina da OneDrive…**, come gli altri.
+
 Da sapere:
 - Ogni backup su OneDrive e su Google Drive è un file nuovo, con data e ora nel nome.
 - Nel ripristino Quaderno mostra l'elenco dei backup, dal più recente, e chiede conferma prima di cambiare qualcosa. Tornano le note e i loro file; quelli che sono già in OneDrive non vengono ricaricati.
 - Con molti allegati il file può diventare grande e la preparazione richiede qualche minuto: lascia Quaderno aperto finché compare "Backup salvato".
 - Se un'immagine non è ancora arrivata da un altro dispositivo, il messaggio finale lo dice ("… file non trovati").
+
+## Cronologia della nota
+
+Nella nota, menu **⋯ › Cronologia della nota…** mostra le versioni precedenti, con data e anteprima. **Ripristina questa versione** la riporta nella nota (il testo di adesso resta nella cronologia); **Apri come nuova nota** la mette in una nota a parte.
+
+- Quaderno conserva il testo di prima quando riprendi a scrivere in una nota (al massimo una versione ogni 10 minuti), e **sempre** quando sparisce una parte grande del testo, un allegato o una password cifrata. Anche quando una nota cambia su due dispositivi, o un backup la sostituisce, la versione scartata resta qui.
+- Per ogni nota restano fino a 30 versioni: le ultime 10, poi una al giorno.
+- Vale per titolo e testo, con immagini e allegati; non per tag, taccuino e promemoria. Parte da quando usi questa versione di Quaderno: le modifiche fatte prima non ci sono.
+- Le versioni stanno sul dispositivo e in OneDrive (cartella `Cronologia`), quindi si vedono da tutti i dispositivi. Non fanno parte del backup.
+- Eliminando una nota per sempre si elimina anche la sua cronologia. Nel cestino invece resta.
+- Una password cifrata tolta dalla nota resta, sempre cifrata, nelle versioni precedenti. Se cambi la parola chiave del Wallet, le password dentro le versioni più vecchie non si leggono più.
 
 ## Google: Calendar e Drive (facoltativo)
 
@@ -204,10 +223,12 @@ In `OneDrive › App › Quaderno` (su alcuni account: `Apps › Quaderno`):
 |---|---|
 | `items` | I dati dell'app: un file per ogni nota, taccuino, attività, evento. **Non modificarli a mano.** |
 | `files` | Immagini e allegati delle note. |
+| `Backup` | I backup completi, fatti a mano o in automatico. |
+| `Cronologia` | Le versioni precedenti delle note. |
 | `Leggibili` | Una pagina `.html` per ogni nota, divisa per taccuino: si apre con un doppio clic, anche senza Quaderno. Si può disattivare dal menu del tuo nome. |
 
 Ogni dispositivo tiene anche una copia delle note, così Quaderno si apre subito e funziona senza internet. Sui PC questa copia sta in `%LOCALAPPDATA%\Quaderno`.
-Le modifiche fatte offline vengono inviate a OneDrive appena torna la connessione. Se la stessa nota viene modificata su due dispositivi, vale la modifica più recente.
+Le modifiche fatte offline vengono inviate a OneDrive appena torna la connessione. Se la stessa nota viene modificata su due dispositivi, vale la modifica più recente; l'altra resta nella cronologia della nota.
 
 ## Regalarla
 
@@ -402,6 +423,8 @@ Su una riga sola: **annulla** e **ripeti**, **penna** e **microfono**, **grasset
 - **+ ▾ Inserisci**: tabella (sul telefono), sommario, link, collega un'altra nota, linea divisoria, password cifrata, immagine, allegato.
 
 Sul PC il tasto **Tabella** è sempre a vista nella barra: scegli quante colonne e righe, poi la tabella compare dove sei. Se il cursore è già in una tabella, lo stesso tasto aggiunge o toglie righe e colonne.
+
+Il tasto **Bordi delle celle**, accanto a Tabella (sul telefono in **+ ▾ Inserisci**), rimarca i bordi con una linea più spessa: quadrato attorno, crociato (le linee interne), sinistro, destro, sopra, sotto, sopra e sotto. Scegli se vale per la cella, la riga, la colonna o tutta la tabella, oppure seleziona prima più celle. La stessa voce una seconda volta toglie quel bordo; **Annulla i bordi rimarcati** li toglie tutti.
 
 Un menu si colora quando, nel punto dove sei, è attivo uno dei suoi stili, e dentro il menu quello stile ha la spunta. Le scorciatoie da tastiera restano le stesse.
 
