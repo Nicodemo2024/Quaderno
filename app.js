@@ -802,7 +802,9 @@ function sectionCount(key) {
     default: return 0;
   }
 }
-const kid = (attrs, icon, label, n, active) => `<button class="nav-item${active ? " active" : ""}" type="button" ${attrs} title="${esc(label)}">${ic(icon)}<span class="lbl">${esc(label)}</span>${n ? `<span class="n">${n}</span>` : ""}</button>`;
+/* the colour chosen for a notebook's icon, as a class to add to it */
+const nbTint = (nb) => nb && TOC_COL.test(nb.color || "") ? " nbk-" + nb.color : "";
+const kid = (attrs, icon, label, n, active, tint) => `<button class="nav-item${active ? " active" : ""}" type="button" ${attrs} title="${esc(label)}">${ic(icon, "ic" + (tint || ""))}<span class="lbl">${esc(label)}</span>${n ? `<span class="n">${n}</span>` : ""}</button>`;
 
 function kidsHtml(key) {
   const f = S.filter, live = liveNotes();
@@ -814,12 +816,12 @@ function kidsHtml(key) {
     const items = shortcutItems();
     if (!items.length) return `<div class="nav-empty">${_t("Tocca la stella in una nota, o usa il tasto destro su un taccuino o un tag.")}</div>`;
     return items.map((s) => kid(scAttr(s), scIcon[s.t], s.label, "",
-      s.t === "note" ? S.activeId === s.id && LIST_TYPES.has(f.type) : s.t === "tag" ? f.type === "tag" && f.tag === s.id : (f.type === "notebook" || f.type === "space") && f.id === s.id)).join("");
+      s.t === "note" ? S.activeId === s.id && LIST_TYPES.has(f.type) : s.t === "tag" ? f.type === "tag" && f.tag === s.id : (f.type === "notebook" || f.type === "space") && f.id === s.id, s.t === "notebook" ? nbTint(S.items.get(s.id)) : "")).join("");
   }
   if (key === "notebooks") {
     const nbs = notebooks();
     if (!nbs.length) return `<div class="nav-empty">${_t("Nessun taccuino.")}</div>`;
-    const nbBtn = (nb) => kid(`data-nb="${esc(nb.id)}"`, "i-book", nb.name || _t("Senza nome"), live.filter((n) => n.notebookId === nb.id && !n.spaceId).length || "", f.type === "notebook" && f.id === nb.id);
+    const nbBtn = (nb) => kid(`data-nb="${esc(nb.id)}"`, "i-book", nb.name || _t("Senza nome"), live.filter((n) => n.notebookId === nb.id && !n.spaceId).length || "", f.type === "notebook" && f.id === nb.id, nbTint(nb));
     const stacks = [...new Set(nbs.map((n) => n.stack).filter(Boolean))].sort((a, b) => a.localeCompare(b, "it"));
     let h = "";
     for (const st of stacks) {
@@ -2071,7 +2073,27 @@ async function deleteTag(t) {
   toast(_t("Tag eliminato"));
 }
 
+/* the colour of a notebook's icon; at: where its menu was, so this one opens in the same place */
+function notebookColorMenu(id, at) {
+  const nb = S.items.get(id);
+  if (!nb) return;
+  const set = (v) => () => {
+    const cur = S.items.get(id);
+    if (!cur || S.readOnly) return;
+    const next = { ...cur, updatedAt: Date.now() };
+    if (v) next.color = v; else delete next.color;
+    Store.put(id, next); renderAll();
+  };
+  openMenu(at, [
+    { head: _t("Colore dell'icona") + ": " + (nb.name || _t("Senza nome")) },
+    ...COLORS.map(([k, l]) => ({ label: l, swatch: k, k: nb.color === k.slice(2) ? "✓" : "", action: set(k.slice(2)) })),
+    "-",
+    { label: _t("Nessun colore"), icon: "i-clear", action: set("") },
+  ]);
+}
 function notebookMenu(id) {
+  // openMenu closes this menu before running an entry: its place is read when it is drawn
+  const at = { get x() { return parseFloat($("#pop").style.left) || 8; }, get y() { return parseFloat($("#pop").style.top) || 8; } };
   const nb = S.items.get(id);
   if (!nb) return [];
   const isSpace = nb.kind === "space", t = isSpace ? "space" : "notebook";
@@ -2084,6 +2106,7 @@ function notebookMenu(id) {
     "-",
     { label: isShortcut(t, id) ? _t("Togli dalle scorciatoie") : _t("Aggiungi alle scorciatoie"), icon: "i-star", disabled: ro, action: () => toggleShortcut(t, id) },
     !isSpace && { label: nb.stack ? _t("Cambia pila…") : _t("Aggiungi a una pila…"), icon: "i-stack", disabled: ro, action: () => setStack(id) },
+    !isSpace && { label: _t("Colore dell'icona…"), icon: "i-palette", disabled: ro, action: () => notebookColorMenu(id, at) },
     { label: _t("Rinomina…"), icon: "i-edit", disabled: ro, action: () => renameNotebook(id) },
     "-",
     { label: isSpace ? _t("Elimina spazio…") : _t("Elimina taccuino…"), icon: "i-trash", danger: true, disabled: ro, action: () => deleteNotebook(id) },
@@ -3106,7 +3129,7 @@ function pageNotebooks() {
   const chev = (key, open, label) => `<button class="nbx-x${open ? " on" : ""}" type="button" data-nb-x="${esc(key)}" aria-expanded="${open}" aria-label="${esc(label)}">${ic("i-caret", "ic sm")}</button>`;
   const row = (nb, inStack) => {
     const { ns, last } = info.get(nb.id), open = nbOpen.has(nb.id), nm = nb.name || _t("Senza nome");
-    let h = `<tr class="nbx-nb${inStack ? " in-st" : ""}" data-q="${esc(nm.toLowerCase())}"${inStack ? ` data-st="${esc(inStack)}"` : ""}><td><div class="nbx-t">${chev(nb.id, open, (open ? _t("Nascondi le note di ") : _t("Mostra le note di ")) + nm)}<button class="nm" type="button" data-nb="${esc(nb.id)}">${ic("i-book", "ic sm")}<span>${esc(nm)}</span></button><span class="nbx-n">${ns.length}</span>${isShortcut("notebook", nb.id) ? ic("i-star", "ic sm star") : ""}</div></td><td class="num hide-s">${day(nb.createdAt)}</td><td class="num">${day(last)}</td><td class="act"><button class="icon-btn" type="button" data-menu-nb="${esc(nb.id)}" aria-haspopup="menu" aria-label="${_t("Azioni per")} ${esc(nm)}">${ic("i-more")}</button></td></tr>`;
+    let h = `<tr class="nbx-nb${inStack ? " in-st" : ""}" data-q="${esc(nm.toLowerCase())}"${inStack ? ` data-st="${esc(inStack)}"` : ""}><td><div class="nbx-t">${chev(nb.id, open, (open ? _t("Nascondi le note di ") : _t("Mostra le note di ")) + nm)}<button class="nm" type="button" data-nb="${esc(nb.id)}">${ic("i-book", "ic sm" + nbTint(nb))}<span>${esc(nm)}</span></button><span class="nbx-n">${ns.length}</span>${isShortcut("notebook", nb.id) ? ic("i-star", "ic sm star") : ""}</div></td><td class="num hide-s">${day(nb.createdAt)}</td><td class="num">${day(last)}</td><td class="act"><button class="icon-btn" type="button" data-menu-nb="${esc(nb.id)}" aria-haspopup="menu" aria-label="${_t("Azioni per")} ${esc(nm)}">${ic("i-more")}</button></td></tr>`;
     if (open && (!inStack || nbOpen.has("st:" + inStack))) {
       const top = ns.slice().sort(byUpdated).slice(0, 8);
       h += top.map((n) => `<tr class="nbx-note"><td colspan="2"><button class="nm" type="button" data-note="${esc(n.id)}">${ic("i-notes", "ic sm")}<span>${esc(n.title || _t("Senza titolo"))}</span></button></td><td class="num">${day(n.updatedAt)}</td><td></td></tr>`).join("")

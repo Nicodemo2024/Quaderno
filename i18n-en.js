@@ -1712,5 +1712,7 @@ window.QUADERNO_EN = {
 "più celle": "more cells",
 "Annulla i bordi rimarcati": "Clear highlighted borders",
 "Bordi delle celle": "Cell borders",
+"Colore dell'icona…": "Icon colour…",
+"Colore dell'icona": "Icon colour",
 "🔔 Promemoria: ": "🔔 Reminder: "
 };

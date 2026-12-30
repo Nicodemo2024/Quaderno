@@ -412,6 +412,7 @@ Il menu si chiude con Esc o facendo clic altrove. Sullo schermo del PC la barra 
 
 - In alto: **Nuovo taccuino**, il tasto per **ordinare** (titolo A-Z o Z-A, aggiornati o creati di recente) e **Trova taccuini…**, che filtra l'elenco mentre scrivi.
 - L'elenco è una tabella con **Titolo** (un tocco sull'intestazione inverte l'ordine), **Creato** e **Aggiornato**; accanto al nome il numero di note.
+- **Colore dell'icona**: tasto destro sul taccuino nel menu a sinistra (o **⋯** nella pagina Taccuini) › **Colore dell'icona…**. Il colore si vede su tutti i dispositivi; **Nessun colore** torna a quello normale.
 - La **freccetta** di un taccuino mostra lì sotto le sue note più recenti; quella di una **pila** mostra i suoi taccuini. Il nome apre il taccuino, **⋯** le sue azioni.
 
 ## Barra degli strumenti delle note

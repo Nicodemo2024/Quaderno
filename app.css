@@ -1340,6 +1340,17 @@ img[data-od]:not([src]) { min-height: 60px; min-width: 60px; background: var(--c
 }
 
 /* ---------- Taccuini page: search, sort and the table in a rounded box ---------- */
+/* colour of a notebook's icon: the side menu is always dark, so there the light shades are used */
+.nm .ic.nbk-red { color: var(--c-red); } .side .nav-item .ic.nbk-red { color: #fc8181; }
+.nm .ic.nbk-orange { color: var(--c-orange); } .side .nav-item .ic.nbk-orange { color: #f6ad55; }
+.nm .ic.nbk-green { color: var(--c-green); } .side .nav-item .ic.nbk-green { color: #68d391; }
+.nm .ic.nbk-blue { color: var(--c-blue); } .side .nav-item .ic.nbk-blue { color: #63b3ed; }
+.nm .ic.nbk-purple { color: var(--c-purple); } .side .nav-item .ic.nbk-purple { color: #b794f4; }
+.nm .ic.nbk-gray { color: var(--c-gray); } .side .nav-item .ic.nbk-gray { color: #a0aec0; }
+.nm .ic.nbk-yellow { color: var(--c-yellow); } .side .nav-item .ic.nbk-yellow { color: #f6e05e; }
+.nm .ic.nbk-teal { color: var(--c-teal); } .side .nav-item .ic.nbk-teal { color: #4fd1c5; }
+.nm .ic.nbk-pink { color: var(--c-pink); } .side .nav-item .ic.nbk-pink { color: #f687b3; }
+.nm .ic.nbk-brown { color: var(--c-brown); } .side .nav-item .ic.nbk-brown { color: #d6a66f; }
 .nbx-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .nbx-new { border-radius: 999px; }
 .nbx-new .ic { color: #2f9e5b; }
