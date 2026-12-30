@@ -997,9 +997,9 @@ const ed = { id: null, stamp: 0, dirty: false, timer: null };
    The active window holds the real editor (#edWrap is moved into it), with every tool; the other windows show
    their note and become active with a click. Layouts: "tile" (side by side), "cascade" (overlapping windows to
    drag and resize); any window can be minimised to the strip at the bottom. This device only, not saved. */
-const MV_MAX = 5;
+const MV_MAX = 5, MV_COL = 200; // most windows; narrowest column when dragged
 const MV = {
-  on: false, ids: [], active: null, layout: "tile", min: new Set(), pos: {}, z: [], wins: new Map(), replace: false, stamps: new Map(),
+  on: false, ids: [], active: null, layout: "tile", min: new Set(), pos: {}, cols: {}, z: [], wins: new Map(), replace: false, stamps: new Map(),
   el: (s) => document.getElementById(s),
   _e: null,
   get edw() { return this._e || (this._e = document.getElementById("edWrap")); },
@@ -1010,7 +1010,7 @@ const MV = {
     if (isNarrow()) { toast(_t("La vista multipla serve uno schermo più largo: usala sul PC o sul tablet.")); return; }
     if (!ed.id) { toast(_t("Apri prima una nota.")); return; }
     flushEditor();
-    this.on = true; this.ids = [ed.id]; this.active = ed.id; this.min.clear(); this.pos = {}; this.z = [ed.id]; this.stamps.clear();
+    this.on = true; this.ids = [ed.id]; this.active = ed.id; this.min.clear(); this.pos = {}; this.cols = {}; this.z = [ed.id]; this.stamps.clear();
     $("#editorPane").classList.add("mv");
     this.el("mvBar").hidden = false; this.el("mvArea").hidden = false;
     this.render();
@@ -1060,7 +1060,7 @@ const MV = {
   close(id, gone) {
     if (id === ed.id) flushEditor();
     if (!gone) discardIfEmpty(id);
-    this.ids = this.ids.filter((x) => x !== id); this.min.delete(id); delete this.pos[id];
+    this.ids = this.ids.filter((x) => x !== id); this.min.delete(id); delete this.pos[id]; delete this.cols[id];
     const w = this.wins.get(id);
     if (w) { if (w.contains(this.edw)) $("#editorPane").insertBefore(this.edw, this.el("mvBar")); w.remove(); this.wins.delete(id); }
     if (!this.ids.length) { this.active = null; ed.id = null; this.stop(); return; }
@@ -1079,8 +1079,47 @@ const MV = {
   setLayout(l) {
     if (l === "min") { flushEditor(); this.ids.forEach((x) => this.min.add(x)); this.render(); return; }
     if (l === "restore") { this.min.clear(); this.render(); return; }
-    this.layout = l; this.min.clear(); if (l === "cascade") this.pos = {};
+    this.layout = l; this.min.clear(); if (l === "cascade") this.pos = {}; else this.cols = {};
     this.render();
+  },
+  /* Side by side: the columns; "cols" holds the widths chosen by dragging the border between two notes. */
+  tileCols() {
+    const shown = this.ids.filter((id) => !this.min.has(id)), known = Object.values(this.cols);
+    if (known.length) { const avg = known.reduce((a, b) => a + b, 0) / known.length; shown.forEach((id) => { if (!this.cols[id]) this.cols[id] = avg; }); }
+    this.el("mvArea").style.gridTemplateColumns = shown.map((id) => (known.length ? `minmax(${MV_COL}px, ${Math.round(this.cols[id])}fr)` : id === this.active ? "minmax(300px, 1.6fr)" : "minmax(240px, 1fr)")).join(" ") || "1fr";
+  },
+  /* Drag of a border or a corner (dir: letters of n, s, e, w). */
+  resizeFrom(e, w, h) {
+    const area = this.el("mvArea"), id = w.dataset.id, dir = h.dataset.edge, sx = e.clientX, sy = e.clientY;
+    let move;
+    if (this.layout === "tile") {
+      const shown = this.ids.filter((x) => !this.min.has(x)), next = shown[shown.indexOf(id) + 1];
+      if (!next) return;
+      const measure = () => shown.forEach((x) => (this.cols[x] = this.wins.get(x).offsetWidth));
+      measure(); this.tileCols(); measure();
+      const a = this.cols[id], sum = a + this.cols[next];
+      move = (ev) => {
+        this.cols[id] = Math.max(MV_COL, Math.min(sum - MV_COL, a + ev.clientX - sx)); this.cols[next] = sum - this.cols[id];
+        this.tileCols();
+      };
+    } else {
+      const W = area.clientWidth, H = area.clientHeight, x0 = w.offsetLeft, y0 = w.offsetTop, w0 = w.offsetWidth, h0 = w.offsetHeight;
+      const fit = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const p = this.pos[id] = { x: x0, y: y0, w: w0, h: h0 };
+      move = (ev) => {
+        const dx = ev.clientX - sx, dy = ev.clientY - sy;
+        if (dir.includes("e")) p.w = fit(w0 + dx, 280, Math.min(W - 8, Math.max(w0, W - x0)));
+        if (dir.includes("w")) { p.w = fit(w0 - dx, 280, Math.min(W - 8, x0 + w0)); p.x = x0 + w0 - p.w; }
+        if (dir.includes("s")) p.h = fit(h0 + dy, 200, Math.min(H - 8, Math.max(h0, H - y0)));
+        if (dir.includes("n")) { p.h = fit(h0 - dy, 200, Math.min(H - 8, y0 + h0)); p.y = y0 + h0 - p.h; }
+        Object.assign(w.style, { left: p.x + "px", top: p.y + "px", width: p.w + "px", height: p.h + "px" });
+      };
+    }
+    try { h.setPointerCapture(e.pointerId); } catch (_) {}
+    h.classList.add("drag");
+    const end = () => { h.classList.remove("drag"); h.removeEventListener("pointermove", move); ["pointerup", "pointercancel", "lostpointercapture"].forEach((t) => h.removeEventListener(t, end)); };
+    h.addEventListener("pointermove", move);
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach((t) => h.addEventListener(t, end));
   },
   preview(w, n) {
     const body = w.querySelector(".mv-body");
@@ -1105,13 +1144,13 @@ const MV = {
       if (!w) {
         w = document.createElement("section");
         w.className = "mv-win"; w.dataset.id = id;
-        w.innerHTML = `<header class="mv-head"><span class="mv-t"></span><button type="button" class="mv-b" data-mv="min" title="${_t("Riduci")}" aria-label="${_t("Riduci")}">–</button><button type="button" class="mv-b" data-mv="close" title="${_t("Chiudi questa finestra")}" aria-label="${_t("Chiudi questa finestra")}">×</button></header><div class="mv-body"></div>`;
+        w.innerHTML = `<header class="mv-head"><span class="mv-t"></span><button type="button" class="mv-b" data-mv="min" title="${_t("Riduci")}" aria-label="${_t("Riduci")}">–</button><button type="button" class="mv-b" data-mv="close" title="${_t("Chiudi questa finestra")}" aria-label="${_t("Chiudi questa finestra")}">×</button></header><div class="mv-body"></div>` + ["n", "s", "e", "w", "ne", "nw", "sw", "se"].map((d) => `<i class="mv-edge" data-edge="${d}"></i>`).join("");
         area.appendChild(w); this.wins.set(id, w);
       }
       const n = S.items.get(id), act = id === this.active;
       w.querySelector(".mv-t").textContent = (n.title || _t("Senza titolo"));
       w.classList.toggle("active", act);
-      w.hidden = this.min.has(id);
+      w.hidden = this.min.has(id); w.classList.toggle("last", id === shown[shown.length - 1]);
       w.style.order = i;
       w.setAttribute("aria-label", n.title || _t("Senza titolo"));
       const body = w.querySelector(".mv-body");
@@ -1122,7 +1161,7 @@ const MV = {
     area.classList.toggle("tile", this.layout === "tile"); area.classList.toggle("cascade", this.layout === "cascade");
     if (this.layout === "tile") {
       // side by side: one column per note, full height; the active one a little wider; scrolls sideways if they do not fit
-      area.style.gridTemplateColumns = this.ids.filter((id) => !this.min.has(id)).map((id) => (id === this.active ? "minmax(300px, 1.6fr)" : "minmax(240px, 1fr)")).join(" ") || "1fr";
+      this.tileCols();
       this.wins.forEach((w) => { w.style.left = w.style.top = w.style.width = w.style.height = w.style.zIndex = ""; });
     } else {
       area.style.gridTemplateColumns = "";
@@ -2833,7 +2872,7 @@ const HERO = {
     const img = this.ok ? ` style="background-image:url(&quot;${esc(this.src)}&quot;)"` : "";
     return `<div class="hero"><div class="hero-art" aria-hidden="true">${landscapeSvg(this.seed)}</div><div class="hero-img${this.ok ? " on" : ""}" id="heroImg"${img}></div><div class="hero-shade"></div>`
       + `<div class="hero-in"><div class="hero-top"><button class="icon-btn menu-btn" type="button" data-pg="menu" aria-label="${_t("Apri il menu")}">${ic("i-menu")}</button><div class="acts">${acts}</div></div>`
-      + `<div class="hero-bot"><div class="ttl"><div class="eyebrow">${esc(eyebrow)}</div><h1>${esc(title)}</h1>${sub ? `<div class="hero-sub">${esc(sub)}</div>` : ""}</div>`
+      + `<div class="hero-bot"><div class="ttl"><div class="eyebrow">${esc(eyebrow)}<time class="hero-clock" id="heroClock">${hm(new Date())}</time></div><h1>${esc(title)}</h1>${sub ? `<div class="hero-sub">${esc(sub)}</div>` : ""}</div>`
       + `<button class="hero-btn" type="button" data-pg="hero-next" title="${_t("Cambia immagine")}" aria-label="${_t("Cambia immagine")}">${ic("i-image", "ic sm")}</button></div></div></div>`;
   },
 };
@@ -8159,6 +8198,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) flush
 setInterval(() => { OD.render(); if (!S.ready) return; if (app.classList.contains("paged")) renderPage(); else { renderList(); const n = ed.id && S.items.get(ed.id); if (n) updateFoot(n); } }, 60000);
 
 setInterval(checkReminders, 30000);
+setInterval(() => { const c = $("#heroClock"), t = hm(new Date()); if (c && c.textContent !== t) c.textContent = t; }, 1000); // the clock of the Home, 24 hours
 setTimeout(checkReminders, 4000);
 try { document.execCommand("defaultParagraphSeparator", false, "p"); document.execCommand("styleWithCSS", false, false); } catch (e) {}
 updateImageTool();
@@ -8244,12 +8284,17 @@ $("#mvArea").addEventListener("click", (e) => {
   if (!w) return;
   const b = e.target.closest("[data-mv]");
   if (b) { e.stopPropagation(); if (b.dataset.mv === "close") MV.close(w.dataset.id); else MV.minimize(w.dataset.id); return; }
+  if (MV.layout === "tile" && e.target.closest(".mv-edge")) return;
   if (w.dataset.id !== MV.active) MV.activate(w.dataset.id);
 });
-/* cascade: drag a window by its title bar; resizing (bottom-right corner) is remembered when released */
+$("#mvArea").addEventListener("dblclick", (e) => { if (MV.layout === "tile" && e.target.closest(".mv-edge")) { MV.cols = {}; MV.tileCols(); } });
+/* borders and corners resize; cascade: drag a window by its title bar */
 $("#mvArea").addEventListener("pointerdown", (e) => {
   const w = e.target.closest(".mv-win");
-  if (!w || MV.layout !== "cascade") return;
+  if (!w) return;
+  const edge = e.button === 0 && e.target.closest(".mv-edge");
+  if (edge) { e.preventDefault(); MV.resizeFrom(e, w, edge); }
+  if (MV.layout !== "cascade") return;
   const id = w.dataset.id;
   MV.z = MV.z.filter((x) => x !== id).concat(id); w.style.zIndex = 1 + MV.z.indexOf(id) + 50;
   const head = e.target.closest(".mv-head");
@@ -8264,10 +8309,6 @@ $("#mvArea").addEventListener("pointerdown", (e) => {
   };
   const upd = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", upd); MV.pos[id] = { ...p, w: w.offsetWidth, h: w.offsetHeight }; };
   addEventListener("pointermove", move); addEventListener("pointerup", upd);
-});
-$("#mvArea").addEventListener("pointerup", (e) => {
-  const w = e.target.closest(".mv-win");
-  if (w && MV.layout === "cascade" && MV.pos[w.dataset.id]) Object.assign(MV.pos[w.dataset.id], { w: w.offsetWidth, h: w.offsetHeight });
 });
 edTitle.addEventListener("input", () => { if (MV.on) { const w = MV.wins.get(ed.id); if (w) w.querySelector(".mv-t").textContent = edTitle.value || _t("Senza titolo"); } });
 addEventListener("resize", () => { if (MV.on && isNarrow()) MV.stop(); else if (MV.on) MV.render(); });

@@ -463,7 +463,7 @@ Sul telefono la barra entra tutta in una riga: per fare spazio, **sottolineato**
 
 - Apri una nota e premi il pulsante **Vista multipla** (due finestre sovrapposte) in alto nella nota. Poi tocca altre note nell'elenco: si aprono accanto, **fino a 5**.
 - In alto vedi quante sono aperte (per esempio **3 di 5**). Alla sesta Quaderno avvisa che il limite è raggiunto e il contatore diventa rosso: chiudi una finestra con **×** per aprirne un'altra. Una nota nuova creata con 5 finestre aperte prende il posto di quella attiva.
-- Disposizioni (barra in alto): **Affiancate** (una colonna per nota, la nota attiva un po' più larga), **Cascata** (finestre sovrapposte: trascinale dalla barra del titolo e allargale dall'angolo in basso a destra), **Riduci tutte** / **Ripristina tutte**. Con **–** riduci una sola finestra: le note ridotte stanno nella striscia in basso, un clic le riapre.
+- Disposizioni (barra in alto): **Affiancate** (una colonna per nota, la nota attiva un po' più larga; trascina il bordo tra due note per cambiarne la larghezza, doppio clic per tornare alla misura normale), **Cascata** (finestre sovrapposte: trascinale dalla barra del titolo e cambiane la misura da qualsiasi bordo o angolo), **Riduci tutte** / **Ripristina tutte**. Con **–** riduci una sola finestra: le note ridotte stanno nella striscia in basso, un clic le riapre.
 - Si scrive nella finestra attiva (bordo colorato), con tutti gli strumenti. Un clic su un'altra finestra la rende attiva; le modifiche si salvano come sempre.
 - **Esci dalla vista** torna alla nota singola. La vista multipla vale per questo dispositivo e si chiude ricaricando Quaderno. Sul telefono non c'è, perché lo schermo è troppo stretto.
 
@@ -523,7 +523,7 @@ La versione si legge da sola dal codice `?v=` di `app.js` in `index.html`: basta
   - importa da Evernote;
   - esporta tutte le note (.md);
   - con OneDrive, le copie leggibili (.html).
-- **Fascia in alto**: una foto di un paesaggio naturale scelta a caso a ogni apertura, con la data, il saluto (Buongiorno, Buon pomeriggio, Buonasera), il nome dell'account e il meteo. Il pulsante con l'immagine in basso a destra della fascia cambia foto. Le foto arrivano da picsum.photos (foto libere di Unsplash). Se non sono raggiungibili, per esempio offline, compare un paesaggio disegnato con i colori dell'ora del giorno.
+- **Fascia in alto**: una foto di un paesaggio naturale scelta a caso a ogni apertura, con la data e l'ora (24 ore, sempre aggiornata), il saluto (Buongiorno, Buon pomeriggio, Buonasera), il nome dell'account e il meteo. Il pulsante con l'immagine in basso a destra della fascia cambia foto. Le foto arrivano da picsum.photos (foto libere di Unsplash). Se non sono raggiungibili, per esempio offline, compare un paesaggio disegnato con i colori dell'ora del giorno.
 - **Sfondo della Home** (menu del tuo nome › Personalizza › Colore e sfondo della Home): dodici sfondi, oltre a Nessuno.
   - **Sughero chiaro**: la trama di una bacheca di sughero, con granelli di toni diversi.
   - Delicati, che prendono il tono dai colori dell'app: Acquerello, Maiolica, Terrazzo, Tartan, Venature.
